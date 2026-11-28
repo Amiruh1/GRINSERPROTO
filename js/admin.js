@@ -299,6 +299,18 @@
       'Gramaje mínimo de papel',
       'Gramaje máximo de papel',
     ],
+    plotter: [
+      'Marca',
+      'Modelo',
+      'Tecnología',
+      'Color/B&N',
+      'Formato estándar',
+      'Ancho máximo de impresión',
+      'Velocidad de impresión',
+      'Resolución de impresión',
+      'Conectividad',
+      'Funciones',
+    ],
     toner: [
       'Marca',
       'Código de producto',
