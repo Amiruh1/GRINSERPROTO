@@ -599,6 +599,7 @@ body.no-scroll .wa { display: none; }
 .order-address b { margin-bottom: 2px; }
 .order-address span { color: var(--ink); font-size: 14px; font-weight: 700; }
 .order-address small { color: var(--muted); line-height: 1.45; }
+.label-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .category-name { display: flex; align-items: center; gap: 11px; color: var(--blue); }
 .category-name b { color: var(--navy); }
 .stock-dialog { width: min(820px, calc(100% - 24px)); max-height: min(92vh, 880px); overflow: auto; }

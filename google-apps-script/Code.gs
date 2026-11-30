@@ -80,7 +80,6 @@ const DEFAULT_CATEGORIES = [
 
 const DEFAULT_PRODUCTS = [
   ['p-005', 'Fotocopiadora bizhub C250i', 'fotocopiadoras', 'Konica Minolta', 12900, '', 2, 'Color A3, 25 ppm, panel táctil y seguridad empresarial.', '', true],
-  ['p-007', 'Botella de tinta 544 negra', 'toner', 'Epson', 45, 39, 60, 'Tinta original de 65 ml, rinde hasta 4 500 páginas.', '', true],
   ['p-010', 'Unidad de imagen (drum) DR-2340', 'repuestos', 'Brother', 349, 315, 7, 'Tambor original, hasta 12 000 páginas.', '', true],
   ['p-011', 'Kit de fusor para MP 2554', 'repuestos', 'Ricoh', 780, '', 4, 'Repuesto original. Incluye instalación con nuestro servicio técnico.', '', true],
   ['p-012', 'Papel bond A4 75 g (paquete x 500)', 'papeleria', 'Surco', 21.9, 19.5, 150, 'Blancura alta, ideal para impresión láser y fotocopiado.', '', true],
