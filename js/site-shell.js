@@ -82,6 +82,7 @@
       </div>
     </div>
     <div class="footer-bottom"><div class="wrap">© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.</div></div>`;
+  GR.setLanguage(GR.getLanguage());
 
   const userArea = document.querySelector('#user-area');
   const renderUser = () => {

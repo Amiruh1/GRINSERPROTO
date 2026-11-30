@@ -1622,7 +1622,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
   .addr-dialog { width: 100%; }
 }
 
-/* ── Selector de idioma (solo visual por ahora) ────────────────────────── */
+/* ── Selector de idioma ────────────────────────────────────────────────── */
 .lang-menu { position: relative; margin-left: auto; }
 .lang-menu + .account { margin-left: 0; }
 .lang-btn { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; user-select: none; }
@@ -1634,6 +1634,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .lang-pop button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-weight: 500; text-align: left; cursor: pointer; }
 .lang-pop button:hover, .lang-pop button.on { background: var(--bg); }
 .lang-pop button.on { font-weight: 700; }
+.admin-language { position: fixed; top: 14px; right: 18px; z-index: 80; margin: 0; }
 @media (max-width: 720px) { .lang-btn { padding: 0 8px; font-size: 0; gap: 4px; } .lang-btn { gap: 6px; } }
 
 /* ── Redes sociales en el pie ──────────────────────────────────────────── */
