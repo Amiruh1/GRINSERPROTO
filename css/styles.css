@@ -595,6 +595,10 @@ body.no-scroll .wa { display: none; }
 .order-detail li { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; }
 .order-detail li small { color: var(--blue); font-weight: 600; }
 .order-detail li b { color: var(--ink); white-space: nowrap; }
+.order-address { display: grid; gap: 4px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.order-address b { margin-bottom: 2px; }
+.order-address span { color: var(--ink); font-size: 14px; font-weight: 700; }
+.order-address small { color: var(--muted); line-height: 1.45; }
 .category-name { display: flex; align-items: center; gap: 11px; color: var(--blue); }
 .category-name b { color: var(--navy); }
 .stock-dialog { width: min(820px, calc(100% - 24px)); max-height: min(92vh, 880px); overflow: auto; }

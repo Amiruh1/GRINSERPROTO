@@ -5,7 +5,9 @@
   const $ = (s) => document.querySelector(s);
   let products = [];
   let remoteUsers = [];
+  let remoteOrders = [];
   let usersLoaded = false;
+  let ordersLoaded = false;
   let editing = null; // id del producto que se edita (null = nuevo)
   let stockEditing = null;
   let categoryEditing = null;
@@ -183,7 +185,7 @@
   const orderStatusLabel = (status) => status.charAt(0).toUpperCase() + status.slice(1);
 
   function filteredOrders() {
-    const storedOrders = GR.read('pedidos', []);
+    const storedOrders = GR.sheetsConfigured ? (ordersLoaded ? remoteOrders : []) : GR.read('pedidos', []);
     const clientQuery = $('#s-client').value.trim().toLowerCase();
     const productQuery = $('#s-product').value.trim().toLowerCase();
     const status = $('#s-status').value;
@@ -241,6 +243,8 @@
           <tr class="order-detail-row" id="order-detail-${GR.esc(order.id)}" hidden><td colspan="6">
             <div class="order-detail"><b>Productos del pedido</b>
               ${items.length ? `<ul>${items.map((item) => `<li><span>${GR.esc(item.nombre)} <small>× ${Number(item.cantidad) || 0}</small></span><b>${GR.money(Number(item.precio || 0) * Number(item.cantidad || 0))}</b></li>`).join('')}</ul>` : '<p class="muted">No hay detalle de productos disponible.</p>'}
+              ${order.direccion ? `<div class="order-address"><b>Datos de envío</b><span>${GR.esc(order.direccion.destinatario || customer)}</span><small>DNI: ${GR.esc(order.cliente?.dni || '—')} · Tel: ${GR.esc(order.cliente?.telefono || order.direccion.telefono_contacto || '—')}</small><small>${GR.esc([order.direccion.direccion_linea1, order.direccion.distrito, order.direccion.provincia, order.direccion.departamento, order.direccion.referencia].filter(Boolean).join(', ') || 'Sin dirección')}</small></div>` : ''}
+              <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}">Imprimir rótulo</button>
             </div>
           </td></tr>`;
       }).join('') : '<tr><td colspan="6" class="muted center">No hay pedidos para estos filtros.</td></tr>'}</tbody>`;
@@ -506,14 +510,64 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  function updateOrderStatus(id, status) {
+  async function updateOrderStatus(id, status) {
     if (!ORDER_STATUSES.includes(status)) return GR.toast('Estado de pedido no válido.', 'error');
+    if (GR.sheetsConfigured) {
+      try {
+        await GR.updateOrderStatusInSheets(ensureSheetsWriteKey('actualizar el estado del pedido'), id, status);
+        remoteOrders = remoteOrders.map((order) => order.id === id ? { ...order, estado: status } : order);
+        GR.toast('Estado del pedido actualizado.');
+        renderSales();
+        return;
+      } catch (error) {
+        sheetsWriteKey = '';
+        GR.toast(`No se pudo actualizar el pedido: ${error.message}`, 'error');
+        renderSales();
+        return;
+      }
+    }
     const orders = GR.read('pedidos', []);
     const order = orders.find((item) => item.id === id);
     if (!order) return GR.toast('No se encontró el pedido. Actualiza la lista.', 'error');
     GR.write('pedidos', orders.map((item) => item.id === id ? { ...item, estado: status } : item));
     GR.toast('Estado del pedido actualizado.');
     renderSales();
+  }
+
+  function printOrderLabel(orderId) {
+    const orders = GR.sheetsConfigured ? remoteOrders : GR.read('pedidos', []);
+    const order = orders.find((item) => item.id === orderId);
+    if (!order) return GR.toast('No se encontró el pedido.', 'error');
+    const address = order.direccion || {};
+    const client = order.cliente || {};
+    const customer = order.nombre || address.destinatario || 'Cliente';
+    const dni = client.dni || '';
+    const phone = client.telefono || address.telefono_contacto || '';
+    const fullAddress = [address.direccion_linea1, address.distrito, address.provincia, address.departamento, address.referencia].filter(Boolean).join(', ');
+    const popup = window.open('', '_blank', 'width=760,height=560');
+    if (!popup) return GR.toast('Permite ventanas emergentes para imprimir el rótulo.', 'error');
+    const logo = GR.assetPath('img/logo-grinser.png');
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Rótulo ${GR.esc(order.id)}</title>
+      <style>
+        *{box-sizing:border-box} body{margin:0;font-family:Arial,sans-serif;color:#111}
+        .label{position:relative;width:210mm;height:105mm;overflow:hidden;border:1px solid #aaa;padding:12mm 14mm;background:#fff}
+        .watermark{position:absolute;left:50%;top:50%;width:105mm;transform:translate(-50%,-50%);opacity:.065;z-index:0}
+        .content{position:relative;z-index:1}.header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #215f9a;padding-bottom:5mm}
+        .header img{width:48mm;height:auto}.order{font-size:10pt;color:#215f9a;font-weight:bold}
+        .to{margin-top:7mm}.to h1{margin:0 0 2mm;font-size:19pt}.to p{margin:1.5mm 0;font-size:13pt;line-height:1.35}
+        .province{font-size:17pt;font-weight:bold;margin-top:3mm;text-transform:uppercase}
+        .footer{position:absolute;left:14mm;right:14mm;bottom:8mm;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #cbd5df;padding-top:4mm;font-size:12pt}
+        .web{font-weight:bold;color:#215f9a}        .wa{display:flex;align-items:center;gap:3mm;font-weight:bold}
+        .wa svg{width:8mm;height:8mm}
+        @media print{body{margin:0}.label{border:0}}
+      </style></head><body><main class="label">
+        <img class="watermark" src="${logo}" alt="">
+        <div class="content"><div class="header"><img src="${logo}" alt="Grinser"><span class="order">PEDIDO ${GR.esc(order.id)}</span></div>
+        <div class="to"><h1>${GR.esc(customer)}</h1><p><b>DNI:</b> ${GR.esc(dni || '—')}</p><p>${GR.esc(fullAddress || 'Dirección no disponible')}</p>
+        <p class="province">${GR.esc(address.provincia || '')}${address.departamento ? ' - ' + GR.esc(address.departamento) : ''}</p></div></div>
+        <div class="footer"><span class="web">grinser.com.pe</span><span class="wa"><svg viewBox="0 0 24 24" fill="#25d366" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.47-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.42.25-.69.25-1.29.18-1.41-.08-.13-.27-.2-.57-.35M12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88a9.88 9.88 0 0 1 9.88 9.9c0 5.45-4.44 9.88-9.88 9.88"/></svg><span>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</span></span></div>
+      </main><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+    popup.document.close();
   }
 
   function exportSales() {
@@ -760,6 +814,27 @@
     }
   }
 
+  async function loadOrders(forceKey = false) {
+    if (!GR.sheetsConfigured) {
+      remoteOrders = GR.read('pedidos', []);
+      ordersLoaded = true;
+      renderSales();
+      renderStats();
+      return;
+    }
+    try {
+      const result = await GR.listOrdersFromSheets(ensureSheetsWriteKey(forceKey ? 'consultar los pedidos remotos' : 'consultar los pedidos'));
+      if (!result.data || !Array.isArray(result.data.orders)) throw new Error('Google Sheets devolvió una lista de pedidos no válida.');
+      remoteOrders = result.data.orders;
+      ordersLoaded = true;
+      renderSales();
+      renderStats();
+    } catch (error) {
+      sheetsWriteKey = '';
+      GR.toast(`No se pudieron cargar los pedidos: ${error.message}`, 'error');
+    }
+  }
+
   async function updateUser(id, change) {
     const users = GR.sheetsConfigured ? remoteUsers : GR.getUsers();
     const cur = users.find((u) => u.id === id);
@@ -897,7 +972,10 @@
     document.querySelectorAll('.tab').forEach((section) => { section.hidden = section.id !== `tab-${tab}`; });
     $('#stats').hidden = tab !== 'productos';
     $('#as-title').textContent = ({ productos: 'Catálogo admin', ventas: 'Ventas', categorias: 'Categorías', eventos: 'Eventos', usuarios: 'Usuarios y roles' })[tab] || 'Panel de empresa';
-    if (tab === 'ventas') renderSales();
+    if (tab === 'ventas') {
+      if (GR.sheetsConfigured) loadOrders();
+      else renderSales();
+    }
     if (tab === 'categorias') renderCategories();
     if (tab === 'eventos') renderEvents();
     if (tab === 'usuarios') loadUsers();
@@ -940,7 +1018,13 @@
       $('#s-client').value = ''; $('#s-product').value = ''; $('#s-status').value = '';
       $('#s-from').value = ''; $('#s-to').value = ''; salesPeriod = 'todo'; renderSales();
     });
-    $('#s-refresh').addEventListener('click', () => { products = GR.getProducts(); renderSales(); renderStats(); renderProducts(); });
+    $('#s-refresh').addEventListener('click', () => {
+      products = GR.getProducts();
+      if (GR.sheetsConfigured) loadOrders(true);
+      else renderSales();
+      renderStats();
+      renderProducts();
+    });
     $('#s-export').addEventListener('click', exportSales);
     $('#p-new').addEventListener('click', () => openProduct(null));
     $('#u-new').addEventListener('click', () => { $('#u-form').reset(); $('#u-err').hidden = true; $('#u-dialog').showModal(); });
@@ -1032,6 +1116,7 @@
       if (t.dataset.edit) openProduct(t.dataset.edit);
       if (t.dataset.categoryEdit) openCategory(t.dataset.categoryEdit);
       if (t.dataset.categoryDelete) deleteCategory(t.dataset.categoryDelete);
+      if (t.dataset.printLabel) printOrderLabel(t.dataset.printLabel);
       if (t.dataset.orderToggle) {
         const detail = document.getElementById(`order-detail-${t.dataset.orderToggle}`);
         if (detail) {

@@ -384,6 +384,18 @@
 
   GR.listUsersFromSheets = (adminKey) => postToSheets({ action: 'list-users', adminKey });
 
+  GR.saveOrderToSheets = ({ pedido }) => postToSheets({
+    action: 'save-order',
+    email: pedido.email,
+    pedido: JSON.stringify(pedido),
+  });
+
+  GR.listOrdersFromSheets = (adminKey) => postToSheets({ action: 'list-orders', adminKey });
+
+  GR.updateOrderStatusInSheets = (adminKey, orderId, status) => postToSheets({
+    action: 'update-order-status', adminKey, orderId, status,
+  });
+
   GR.createUserInSheets = (adminKey, user) => postToSheets({
     action: 'admin-create-user',
     adminKey,

@@ -71,6 +71,6 @@ Si la tienda muestra un error `401`, revisa en **Gestionar implementaciones** qu
 - **Productos**, **Categorias** y el estado habilitado de **Eventos**: son datos públicos porque afectan lo que aparece en la tienda.
 - **Clientes**: nombre, correo, teléfono opcional y fecha de registro, en las columnas `id`, `nombre`, `email`, `telefono` y `creado`. La pestaña permanece privada; el endpoint solo permite registrar perfiles y no expone la lista.
 - **Usuarios**: credenciales con salt y verificador, rol, estado y datos básicos de cuenta. La pestaña permanece privada; el endpoint público permite crear cuentas cliente e iniciar sesión, pero solo la clave administrativa autoriza consultar o modificar la lista.
-- El stock actualizado desde el panel se refleja en Productos; el historial de movimientos y los pedidos siguen guardándose localmente.
+- El stock actualizado desde el panel se refleja en Productos y los pedidos aprobados o pendientes se guardan en la pestaña privada **Pedidos**. Desde el panel de Ventas pueden consultarse, cambiarse de estado e imprimirse como rótulo.
 
 La URL de la aplicación web es pública y cualquiera puede intentar registrar o iniciar sesión. El script valida los campos y evita duplicar correos. La clave de administración no está en los archivos del sitio, pero se transmite desde el navegador para operaciones protegidas; no la compartas. Es una protección básica para este prototipo, no sustituye autenticación robusta con backend. No publiques ni compartas la hoja de cálculo.

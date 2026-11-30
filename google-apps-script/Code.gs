@@ -13,6 +13,8 @@ const CULQI_CHARGES_URL = 'https://api.culqi.com/v2/charges';
 const ORDER_HEADERS = [
   'id', 'fecha', 'estado', 'cliente', 'dni', 'telefono', 'email', 'direccion', 'comprobante',
   'ruc', 'razon_social', 'items', 'total', 'metodo', 'culqi_cargo', 'notas',
+  'direccion_linea1', 'distrito', 'provincia', 'departamento', 'referencia',
+  'destinatario', 'codigo_postal', 'telefono_contacto',
 ];
 const ADMIN_KEY_PROPERTY = 'GRINSER_ADMIN_KEY';
 
@@ -104,6 +106,16 @@ function ensureSheet_(spreadsheet, name, headers, seedRows) {
     if (seedRows.length) sheet.getRange(2, 1, seedRows.length, headers.length).setValues(seedRows);
     sheet.setFrozenRows(1);
     sheet.autoResizeColumns(1, headers.length);
+  } else {
+    const existingHeaders = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).getValues()[0];
+    headers.forEach((header, index) => {
+      if (!existingHeaders.includes(header)) {
+        const column = index + 1;
+        if (sheet.getMaxColumns() < column) sheet.insertColumnsAfter(sheet.getMaxColumns(), column - sheet.getMaxColumns());
+        sheet.getRange(1, column).setValue(header);
+      }
+    });
+    sheet.setFrozenRows(1);
   }
 }
 
@@ -212,6 +224,19 @@ function doPost(event) {
       verifyAdminKey_(parameters.adminKey);
       const result = updateUserRecord_(parameters);
       return registrationResult_(nonce, true, 'Usuario actualizado.', result);
+    }
+    if (parameters.action === 'save-order') {
+      const result = saveOrderRemote_(parameters);
+      return registrationResult_(nonce, true, 'Pedido registrado.', result);
+    }
+    if (parameters.action === 'list-orders') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Pedidos cargados.', { orders: listOrdersRemote_() });
+    }
+    if (parameters.action === 'update-order-status') {
+      verifyAdminKey_(parameters.adminKey);
+      updateOrderStatusRemote_(parameters);
+      return registrationResult_(nonce, true, 'Estado actualizado.');
     }
     if (parameters.action === 'culqi-order') return createCulqiOrder_(parameters, nonce);
     if (parameters.action === 'culqi-charge') return chargeWithCulqi_(parameters, nonce);
@@ -711,6 +736,121 @@ function readCheckout_(parameters) {
   };
 }
 
+function orderAddressColumns_(data) {
+  const address = data.address || {};
+  return [
+    String(address.direccion_linea1 || '').trim().slice(0, 220),
+    String(address.distrito || '').trim().slice(0, 100),
+    String(address.provincia || '').trim().slice(0, 100),
+    String(address.departamento || '').trim().slice(0, 100),
+    String(address.referencia || '').trim().slice(0, 220),
+    String(address.destinatario || data.name).trim().slice(0, 120),
+    String(address.codigo_postal || '').trim().slice(0, 20),
+    String(address.telefono_contacto || data.phone).trim().slice(0, 20),
+  ];
+}
+
+function saveOrderRemote_(parameters) {
+  const data = readCheckout_(parameters);
+  const order = data.order || {};
+  const orderId = /^GR-[A-Z0-9]{8}$/.test(String(order.id || ''))
+    ? String(order.id)
+    : newOrderId_();
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheet_(spreadsheet, SHEETS.orders, ORDER_HEADERS, []);
+  const sheet = spreadsheet.getSheetByName(SHEETS.orders);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const lastRow = sheet.getLastRow();
+    const idColumn = ORDER_HEADERS.indexOf('id') + 1;
+    if (lastRow > 1) {
+      const ids = sheet.getRange(2, idColumn, lastRow - 1, 1).getValues();
+      if (ids.some((row) => String(row[0]) === orderId)) {
+        return { pedido: orderId };
+      }
+    }
+    const priced = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
+    const receipt = data.receipt || {};
+    const payment = order.pago || {};
+    sheet.appendRow([
+      orderId, new Date().toISOString(), String(order.estado || 'pendiente').slice(0, 30),
+      data.name, data.dni, data.phone, data.email, data.addressText, data.receiptType,
+      data.receiptType === 'factura' ? String(receipt.ruc || '') : '',
+      data.receiptType === 'factura' ? String(receipt.razon_social || '').trim().slice(0, 150) : '',
+      priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
+      priced.total, String(payment.metodo || 'Por coordinar').slice(0, 100),
+      String(payment.cargo || '').slice(0, 100), String(order.notas || '').trim().slice(0, 500),
+      ...orderAddressColumns_(data),
+    ]);
+    SpreadsheetApp.flush();
+    return { pedido: orderId, total: priced.total };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listOrdersRemote_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheet_(spreadsheet, SHEETS.orders, ORDER_HEADERS, []);
+  const sheet = spreadsheet.getSheetByName(SHEETS.orders);
+  if (sheet.getLastRow() < 2) return [];
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, ORDER_HEADERS.length).getValues();
+  return values.map((row) => {
+    const order = {};
+    ORDER_HEADERS.forEach((header, index) => { order[header] = row[index]; });
+    const items = String(order.items || '').split(' | ').filter(Boolean).map((text) => {
+      const match = text.match(/^(\d+) x (.+) \(([A-Za-z0-9_-]+)\) @ ([0-9.]+)$/);
+      return match ? { cantidad: Number(match[1]), nombre: match[2], id: match[3], precio: Number(match[4]) } : { nombre: text };
+    });
+    const address = {
+      direccion_linea1: String(order.direccion_linea1 || ''),
+      distrito: String(order.distrito || ''),
+      provincia: String(order.provincia || ''),
+      departamento: String(order.departamento || ''),
+      referencia: String(order.referencia || ''),
+      destinatario: String(order.destinatario || ''),
+      codigo_postal: String(order.codigo_postal || ''),
+      telefono_contacto: String(order.telefono_contacto || ''),
+    };
+    if (!address.direccion_linea1) address.direccion_linea1 = String(order.direccion || '').split(',')[0];
+    return {
+      id: String(order.id || ''),
+      fecha: order.fecha,
+      estado: String(order.estado || 'pendiente'),
+      nombre: String(order.cliente || ''),
+      cliente: { nombre: String(order.cliente || ''), dni: String(order.dni || ''), telefono: String(order.telefono || '') },
+      email: String(order.email || ''),
+      direccion: address,
+      comprobante: { tipo: String(order.comprobante || 'boleta'), ruc: String(order.ruc || ''), razon_social: String(order.razon_social || '') },
+      items,
+      total: Number(order.total || 0),
+      notas: String(order.notas || ''),
+      pago: { metodo: String(order.metodo || '') },
+    };
+  }).filter((order) => order.id);
+}
+
+function updateOrderStatusRemote_(parameters) {
+  const orderId = String(parameters.orderId || '').trim();
+  const status = String(parameters.status || '').trim();
+  if (!/^GR-[A-Z0-9]{8}$/.test(orderId) || !['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado'].includes(status)) {
+    throw new Error('Datos de estado no válidos.');
+  }
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = spreadsheet.getSheetByName(SHEETS.orders);
+  if (!sheet) throw new Error('Falta la pestaña Pedidos.');
+  const idColumn = ORDER_HEADERS.indexOf('id') + 1;
+  const statusColumn = ORDER_HEADERS.indexOf('estado') + 1;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error('No existe ese pedido.');
+  const ids = sheet.getRange(2, idColumn, lastRow - 1, 1).getValues();
+  const rowIndex = ids.findIndex((row) => String(row[0]) === orderId);
+  if (rowIndex < 0) throw new Error('No existe ese pedido.');
+  sheet.getRange(rowIndex + 2, statusColumn).setValue(status);
+  SpreadsheetApp.flush();
+}
+
 /** Precio final y stock de cada producto pedido, según la hoja. */
 function priceLines_(rows, requested) {
   const lines = requested.map((item) => {
@@ -816,6 +956,7 @@ function chargeWithCulqi_(parameters, nonce) {
       data.receiptType === 'factura' ? String(data.receipt.razon_social).trim().slice(0, 150) : '',
       priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
       priced.total, payment.method, payment.id, String(data.order.notas || '').trim().slice(0, 500),
+      ...orderAddressColumns_(data),
     ]);
     SpreadsheetApp.flush();
     return registrationResult_(nonce, true, 'Pago aprobado.', {

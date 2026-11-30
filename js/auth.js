@@ -334,7 +334,6 @@
           <form novalidate>
             ${field('af-nombre', 'Nombre completo', 'user', 'name="nombre" autocomplete="name" maxlength="80"', 'register')}
             ${field('af-email', 'Correo', 'mail', 'name="email" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" maxlength="120"')}
-            ${field('af-telefono', 'Teléfono (opcional)', 'phone', 'name="telefono" type="tel" autocomplete="tel" maxlength="20"', 'register')}
             <div class="af-field">
               <label for="af-pass">Contraseña</label>
               <div class="af-input">
@@ -354,7 +353,7 @@
     document.body.appendChild(wrap);
 
     const $ = (s) => wrap.querySelector(s);
-    ui = { wrap, $, svg: $('.persona'), form: $('form'), err: $('.err'), pass: $('#af-pass'), pass2: $('#af-pass2'), email: $('#af-email'), nombre: $('#af-nombre'), telefono: $('#af-telefono'), eye: $('.af-eye') };
+    ui = { wrap, $, svg: $('.persona'), form: $('form'), err: $('.err'), pass: $('#af-pass'), pass2: $('#af-pass2'), email: $('#af-email'), nombre: $('#af-nombre'), eye: $('.af-eye') };
 
     wrap.querySelector('[data-close]').addEventListener('click', close);
     wrap.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => go(b.dataset.mode)));
@@ -396,7 +395,7 @@
     $('#auth-title').textContent = empresa ? 'Acceso empresa' : reg ? 'Crear cuenta' : 'Iniciar sesión';
     $('.auth-sub').textContent = reg
       ? GR.sheetsConfigured
-        ? 'Tu cuenta se guarda en este navegador. Nombre, correo y teléfono opcional se registran en la hoja; la contraseña no se comparte.'
+        ? 'Tu cuenta se guarda en este navegador. Nombre y correo se registran en la hoja; la contraseña no se comparte.'
         : 'Tu cuenta se guarda en este navegador para facilitar tus pedidos.'
       : empresa ? 'Solo para administradores: ingresa al panel de gestión de Grinser.'
       : 'Ingresa para finalizar tus pedidos.';
@@ -436,7 +435,6 @@
     const fail = (msg, el) => { showErr(msg); st.failed = true; render(); el?.focus(); };
     if (reg && ui.nombre.value.trim().length < 3) return fail('Escribe tu nombre completo.', ui.nombre);
     if (!EMAIL_RE.test(ui.email.value.trim())) return fail('Escribe un correo válido.', ui.email);
-    if (reg && ui.telefono.value.trim() && !/^[0-9+()\s.-]{7,20}$/.test(ui.telefono.value.trim())) return fail('Escribe un teléfono válido.', ui.telefono);
     if (!ui.pass.value) return fail('Escribe tu contraseña.', ui.pass);
     if (reg && ui.pass.value.length < 8) return fail('La contraseña debe tener al menos 8 caracteres.', ui.pass);
     if (reg && ui.pass.value !== ui.pass2.value) return fail('Las contraseñas no coinciden.', ui.pass2);
@@ -444,7 +442,7 @@
     st.busy = true; render();
     try {
       const u = reg
-        ? await GR.register({ nombre: ui.nombre.value, email: ui.email.value, telefono: ui.telefono.value, password: ui.pass.value })
+        ? await GR.register({ nombre: ui.nombre.value, email: ui.email.value, telefono: '', password: ui.pass.value })
         : await GR.login(ui.email.value, ui.pass.value, st.modo);
       const cb = st.onSuccess;
       st.busy = false;

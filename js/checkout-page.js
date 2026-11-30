@@ -332,7 +332,7 @@
    * Registra el pedido (mismo formato que usa «Ventas» en el panel).
    * charged: respuesta del Apps Script cuando Culqi aprobó el cobro (ya descontó el stock en la hoja).
    */
-  function createOrder(pago, charged) {
+  async function createOrder(pago, charged) {
     const items = GR.cartItems();
     if (!charged) {
       for (const i of items) {
@@ -343,7 +343,7 @@
     const { subtotal } = GR.cartTotals(items);
     const addr = getAddrs().find((a) => a.id === f.addr);
     const pedido = {
-      id: charged?.pedido || 'GR-' + Date.now().toString(36).toUpperCase().slice(-6),
+      id: charged?.pedido || ('GR-' + Array.from(crypto.getRandomValues(new Uint8Array(4))).map((byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase().slice(0, 8)),
       usuario: user.id, nombre: f.nombre.trim(), email: user.email, fecha: new Date().toISOString(),
       total: charged ? charged.total : subtotal, estado: charged ? 'pagado' : 'pendiente',
       items: charged?.items || items.map((i) => ({ id: i.id, nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
@@ -354,13 +354,26 @@
       notas: f.notas.trim(),
       pago,
     };
+    if (!charged) {
+      if (!GR.sheetsConfigured) {
+        err = 'Google Sheets no está configurado. No se puede registrar el pedido sin almacenamiento local.';
+        render();
+        return;
+      }
+      try {
+        await GR.saveOrderToSheets({ pedido });
+      } catch (error) {
+        err = `No se pudo registrar el pedido en Google Sheets: ${error.message}`;
+        render();
+        return;
+      }
+    }
     if (charged) {
       GR.refreshCatalog().catch(() => {}); // el stock ya se descontó en la hoja
     } else {
       const products = GR.getProducts().map((p) => { const it = items.find((i) => i.id === p.id); return it ? { ...p, stock: p.stock - it.cantidad } : p; });
       GR.saveProducts(products);
     }
-    GR.write('pedidos', [...GR.read('pedidos', []), pedido]);
     GR.write(`checkout_${user.id}`, { nombre: f.nombre.trim(), dni: f.dni, telefono: f.telefono });
     GR.clearCart();
     done = pedido;
