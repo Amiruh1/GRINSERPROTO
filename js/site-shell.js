@@ -15,8 +15,8 @@
       <details class="lang-menu">
         <summary class="lang-btn" aria-label="Cambiar idioma"><img class="lang-flag" src="${GR.assetPath('img/flag-es.png')}" alt="" width="24" height="16"> Español <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
         <div class="lang-pop">
-          <button type="button" class="on" aria-current="true"><img class="lang-flag" src="${GR.assetPath('img/flag-es.png')}" alt="" width="24" height="16"> Español</button>
-          <button type="button"><img class="lang-flag" src="${GR.assetPath('img/flag-en.png')}" alt="" width="24" height="16"> English</button>
+          <button type="button" class="on" data-language="es" aria-current="true"><img class="lang-flag" src="${GR.assetPath('img/flag-es.png')}" alt="" width="24" height="16"> Español</button>
+          <button type="button" data-language="en"><img class="lang-flag" src="${GR.assetPath('img/flag-en.png')}" alt="" width="24" height="16"> English</button>
         </div>
       </details>
       <div id="user-area" class="account"></div>
@@ -78,7 +78,7 @@
       </div>
       <div class="footer-map">
         <iframe title="Ubicación de Grinser: Jr. Lampa 960, Lima" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-          src="https://maps.google.com/maps?q=Jr.%20Lampa%20960%2C%20Lima%2015001&z=16&output=embed"></iframe>
+          src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d243.8661981212492!2d-77.03365947301282!3d-12.053209229296955!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105c900361dc9b1%3A0x3bdbb975713f4d7e!2sFOTOCOPIADORAS%20GRINSER%20SAC!5e0!3m2!1ses!2sus!4v1796057129036!5m2!1ses!2sus"></iframe>
       </div>
     </div>
     <div class="footer-bottom"><div class="wrap">© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.</div></div>`;
@@ -143,7 +143,7 @@
               </div>
             </div>
           </div>
-          <div class="store-map"><iframe title="Mapa de ${GR.esc(store.nombre)}: ${GR.esc(store.direccion)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${mapQuery}&z=17&output=embed"></iframe></div>
+          <div class="store-map"><iframe title="Mapa de ${GR.esc(store.nombre)}: ${GR.esc(store.direccion)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${GR.esc(store.mapaEmbed || `https://maps.google.com/maps?q=${mapQuery}&z=17&output=embed`)}"></iframe></div>
         </article>`;
     }).join('');
   };

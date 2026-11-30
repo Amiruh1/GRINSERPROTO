@@ -4,6 +4,119 @@
 (function () {
   const GR = (window.GR = window.GR || {});
   const PREFIX = 'grinser_';
+  const LANGUAGE_KEY = PREFIX + 'idioma';
+  const translations = {
+    'Inicio': 'Home',
+    'Ofertas': 'Offers',
+    'Empresa': 'Company',
+    'Servicio Técnico': 'Technical Service',
+    'Repuestos e Insumos': 'Parts and Supplies',
+    'Productos': 'Products',
+    'Ver todos los productos': 'View all products',
+    'Categorías': 'Categories',
+    'Mi cuenta': 'My account',
+    'Iniciar sesión': 'Sign in',
+    'Cerrar sesión': 'Sign out',
+    'Abrir carrito': 'Open cart',
+    'Vaciar carrito': 'Empty cart',
+    'Cerrar carrito': 'Close cart',
+    'Contáctenos': 'Contact us',
+    'Nuestras tiendas': 'Our stores',
+    'Visítanos': 'Visit us',
+    'Estamos cerca de ti': 'We are close to you',
+    'La solución para tu negocio empieza aquí.': 'The solution for your business starts here.',
+    'Visítanos': 'Visit us',
+    'Conócenos': 'About us',
+    'Soporte especializado': 'Specialized support',
+    'Catálogo': 'Catalog',
+    'Explorar productos': 'Explore products',
+    'Explorar repuestos e insumos': 'Explore parts and supplies',
+    'Productos Destacados': 'Featured Products',
+    'Productos destacados': 'Featured Products',
+    'Buscar por producto o marca…': 'Search by product or brand…',
+    'Buscar': 'Search',
+    'Agregar': 'Add',
+    'Agregar al carrito': 'Add to cart',
+    'Comprar ahora': 'Buy now',
+    'Sin stock': 'Out of stock',
+    'Agotado': 'Out of stock',
+    'Cómo llegar': 'Get directions',
+    'WhatsApp': 'WhatsApp',
+    'Todos los derechos reservados por Grinser S.A.C.': 'All rights reserved by Grinser S.A.C.',
+    'Quiénes somos': 'Who we are',
+    'Impresión que impulsa tu trabajo.': 'Printing that boosts your work.',
+    'Nuestro compromiso': 'Our commitment',
+    'Misión': 'Mission',
+    'Visión': 'Vision',
+    'Estamos para ayudarte': 'We are here to help',
+  };
+  const reverseTranslations = Object.fromEntries(
+    Object.entries(translations).map(([spanish, english]) => [english, spanish]),
+  );
+  let language = 'es';
+  try { language = localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'es'; } catch {}
+
+  function setLanguage(nextLanguage) {
+    language = nextLanguage === 'en' ? 'en' : 'es';
+    try { localStorage.setItem(LANGUAGE_KEY, language); } catch {}
+    document.documentElement.lang = language;
+    applyLanguage(document.body);
+    document.querySelectorAll('.lang-menu').forEach((menu) => {
+      const summary = menu.querySelector('.lang-btn');
+      menu.querySelectorAll('[data-language]').forEach((button) => {
+        const selected = button.dataset.language === language;
+        button.classList.toggle('on', selected);
+        if (selected) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      });
+      if (summary) {
+        const flag = summary.querySelector('.lang-flag');
+        const svg = summary.querySelector('svg');
+        const flagPath = language === 'en'
+          ? (GR.assetPath('img/flag-en.png'))
+          : (GR.assetPath('img/flag-es.png'));
+        summary.innerHTML = `${flag ? `<img class="lang-flag" src="${flagPath}" alt="" width="24" height="16">` : ''}
+          ${language === 'en' ? 'English' : 'Español'}
+          ${svg ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>` : ''}`;
+        summary.setAttribute('aria-label', language === 'en' ? 'Change language' : 'Cambiar idioma');
+      }
+      menu.open = false;
+    });
+  }
+
+  function applyLanguage(root) {
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+    textNodes.forEach((node) => {
+      const text = node.nodeValue.trim();
+      if (!text) return;
+      const translated = language === 'en' ? (translations[text] || text) : (reverseTranslations[text] || text);
+      if (translated !== text) node.nodeValue = node.nodeValue.replace(text, translated);
+    });
+  }
+  GR.setLanguage = setLanguage;
+  GR.getLanguage = () => language;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setLanguage(language));
+  } else {
+    setLanguage(language);
+  }
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-language]');
+    if (button) setLanguage(button.dataset.language);
+  });
+  const languageObserver = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      if (mutation.type === 'childList') mutation.addedNodes.forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE) applyLanguage(node.parentNode);
+        else if (node.nodeType === Node.ELEMENT_NODE) applyLanguage(node);
+      });
+    });
+  });
+  languageObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   const isHtmlPage = () => /\/paginas_html\//i.test(location.pathname);
   GR.appPath = (path) => `${isHtmlPage() ? '../' : ''}${path}`;
   GR.pagePath = (page) => `${isHtmlPage() ? '' : 'paginas_html/'}${page}`;
@@ -547,6 +660,7 @@
       referencia: 'Cercado de Lima',
       foto: 'img/tienda-jr-lampa.png',
       mapa: 'Jr. Lampa 960, Lima 15001',
+      mapaEmbed: 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d243.8661981212492!2d-77.03365947301282!3d-12.053209229296955!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105c900361dc9b1%3A0x3bdbb975713f4d7e!2sFOTOCOPIADORAS%20GRINSER%20SAC!5e0!3m2!1ses!2sus!4v1796057129036!5m2!1ses!2sus',
       telefono: '986 385 044',
     },
     {

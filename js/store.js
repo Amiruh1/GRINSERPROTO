@@ -64,7 +64,7 @@
         </div>
         <div class="store-map">
           <iframe title="Mapa de ${GR.esc(t.nombre)}: ${GR.esc(t.direccion)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-            src="https://maps.google.com/maps?q=${mapQ}&z=17&output=embed"></iframe>
+            src="${GR.esc(t.mapaEmbed || `https://maps.google.com/maps?q=${mapQ}&z=17&output=embed`)}"></iframe>
         </div>
       </article>`;
     }).join('');
