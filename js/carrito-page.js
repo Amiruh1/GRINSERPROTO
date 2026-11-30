@@ -63,7 +63,7 @@
     const t = GR.cartTotals(items);
     const igv = t.subtotal - t.subtotal / 1.18;
     const user = GR.currentUser();
-    const waText = `Hola Grinser, necesito ayuda con mi pedido:\n${items.map((i) => `• ${i.cantidad} x ${i.nombre}`).join('\n')}`;
+    const waText = `Hola Grinser, tengo estos productos en mi carrito y quisiera más información antes de comprar:\n${items.map((i) => `• ${i.cantidad} x ${i.nombre}`).join('\n')}`;
     root.innerHTML = `
       <div class="cart-page">
         ${crumbs}

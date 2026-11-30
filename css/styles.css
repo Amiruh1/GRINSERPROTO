@@ -1621,3 +1621,26 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
   .ok-page h1 { font-size: 26px; }
   .addr-dialog { width: 100%; }
 }
+
+/* ── Selector de idioma (solo visual por ahora) ────────────────────────── */
+.lang-menu { position: relative; margin-left: auto; }
+.lang-menu + .account { margin-left: 0; }
+.lang-btn { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; user-select: none; }
+.lang-btn::-webkit-details-marker { display: none; }
+.lang-btn:hover { background: var(--bg); }
+.lang-menu[open] .lang-btn svg { transform: rotate(180deg); }
+.lang-flag { display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 4px; border-radius: 5px; background: var(--navy); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .5px; }
+.lang-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; display: flex; flex-direction: column; min-width: 170px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 18px 40px rgba(15, 44, 76, .16); }
+.lang-pop button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-weight: 500; text-align: left; cursor: pointer; }
+.lang-pop button:hover, .lang-pop button.on { background: var(--bg); }
+.lang-pop button.on { font-weight: 700; }
+@media (max-width: 720px) { .lang-btn { padding: 0 8px; font-size: 0; gap: 4px; } .lang-btn .lang-flag { font-size: 11px; } }
+
+/* ── Redes sociales en el pie ──────────────────────────────────────────── */
+.footer-social { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 20px; }
+.footer-social a { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; transition: background .2s, border-color .2s; }
+.footer-social a[href*="facebook"]:hover { background: #1877f2; border-color: #1877f2; }
+.footer-social a[href*="tiktok"]:hover { background: #000; border-color: #25f4ee; box-shadow: 2px 2px 0 #fe2c55; }
+.pd-now-btn[data-buy-wa] svg { color: #25d366; }
+.pd-now-btn[data-buy-wa]:hover { border-color: #25d366; background: #25d366; color: #fff; }
+.pd-now-btn[data-buy-wa]:hover svg { color: #fff; }

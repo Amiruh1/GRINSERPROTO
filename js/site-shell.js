@@ -12,6 +12,13 @@
         <input id="q" name="q" type="search" placeholder="Buscar por producto o marca…" autocomplete="off">
         <button type="submit" aria-label="Buscar">${GR.icon('search', 18)}</button>
       </form>
+      <details class="lang-menu">
+        <summary class="lang-btn" aria-label="Cambiar idioma"><span class="lang-flag">ES</span> Español <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <div class="lang-pop">
+          <button type="button" class="on" aria-current="true"><span class="lang-flag">ES</span> Español</button>
+          <button type="button"><span class="lang-flag">EN</span> English</button>
+        </div>
+      </details>
       <div id="user-area" class="account"></div>
     </div>
     <nav class="hdr-nav" aria-label="Principal">
@@ -49,6 +56,10 @@
     <div class="wrap footer-in">
       <div class="footer-info">
         <img src="${GR.assetPath('img/logo-grinser-transparente.png')}" alt="Grinser EIRL – Grupo Innova Service" width="210" height="66">
+        <div class="footer-social">
+          <a href="https://www.facebook.com/Fotocopiadorasgrinser" target="_blank" rel="noopener" aria-label="Facebook de Grinser"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.6c0-.9.6-1.1 1-1.1h2.6V1.5L14 1.5C10.1 1.5 9.3 4.4 9.3 6.3v2.2H7v4h2.3V22.5H14V12.5h3.2l.4-4z"/></svg> Facebook</a>
+          <a href="https://www.tiktok.com/@grinsergrupoinnova" target="_blank" rel="noopener" aria-label="TikTok de Grinser"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.6 1.5h-3.9v14.6a3.2 3.2 0 1 1-3.2-3.2c.3 0 .7 0 1 .1V9a7.2 7.2 0 1 0 6.1 7.1V8.7a8.9 8.9 0 0 0 5.2 1.7V6.5a5.1 5.1 0 0 1-5.2-5z"/></svg> TikTok</a>
+        </div>
         <nav class="footer-links" aria-label="Enlaces del pie">
           <a href="${GR.appPath('index.html')}">Inicio</a>
           <a href="${GR.appPath('index.html?categoria=ofertas#tienda')}">Ofertas</a>

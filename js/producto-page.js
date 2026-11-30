@@ -97,7 +97,7 @@
             </div>
             <button type="button" class="btn btn-primary pd-add" data-buy="cart" ${max === 0 ? 'disabled' : ''}>${GR.icon('cart', 19)} ${max === 0 ? 'Ya tienes todo el stock' : 'Añadir al carrito'}</button>
           </div>
-          <button type="button" class="btn pd-now-btn" data-buy="now" ${max === 0 ? 'disabled' : ''}>${GR.icon('cart', 18)} Comprar ahora</button>`
+          <button type="button" class="btn pd-now-btn" data-buy-wa>${GR.waIcon(19)} Comprar por WhatsApp</button>`
         : `<a class="btn btn-wa pd-ask" target="_blank" rel="noopener" href="${GR.waLink(`Hola Grinser, quisiera saber cuándo vuelve a estar disponible: ${product.nombre}${product.sku ? ` (${product.sku})` : ''}.`)}">${GR.waIcon(18)} Consultar disponibilidad</a>`}
 
         ${highlights.length ? `<ul class="pd-highlights">${highlights.map((s) => `
@@ -195,6 +195,15 @@
       if (t.dataset.photoStep) stepPhoto(Number(t.dataset.photoStep));
       if (t.dataset.photo) { photo = Number(t.dataset.photo); swap('.pd-gallery', galleryHtml()); }
       if (t.dataset.qty) { qty = Math.max(1, (Number($('#pd-qty').value) || 1) + Number(t.dataset.qty)); swap('.pd-info', infoHtml()); }
+      if (t.hasAttribute('data-buy-wa')) {
+        const q = Number($('#pd-qty').value) || 1;
+        const msg = `Hola Grinser, quiero comprar:
+• ${q} x ${product.nombre}${product.sku ? ` (SKU ${product.sku})` : ''} – ${GR.money(GR.precioFinal(product))} c/u
+${location.href}
+¿Me confirman disponibilidad y forma de pago?`;
+        window.open(GR.waLink(msg), '_blank', 'noopener');
+        return;
+      }
       if (t.dataset.buy) {
         const q = Number($('#pd-qty').value) || 1;
         if (GR.addToCart(product.id, q)) {
