@@ -551,6 +551,10 @@
     const client = order.cliente || {};
     const customer = order.nombre || address.destinatario || 'Cliente';
     const dni = client.dni || order.dni || '';
+    const receipt = order.comprobante || {};
+    const isInvoice = (receipt.tipo || order.tipo_comprobante) === 'factura' && (receipt.ruc || order.ruc);
+    const docLabel = isInvoice ? 'RUC' : 'DNI';
+    const docValue = isInvoice ? (receipt.ruc || order.ruc) : dni;
     const phone = client.telefono || order.telefono || address.telefono_contacto || '';
     const province = address.provincia || '';
     const popup = window.open('', '_blank', 'width=760,height=560');
@@ -558,14 +562,33 @@
     const logo = GR.esc(GR.assetPath('img/logo-grinser-transparente.png'));
     const brandHeader = branded ? `<header class="brand-header"><img src="${logo}" alt="Grinser"></header>` : '';
     const footer = branded ? `<footer class="footer"><span>RUC&nbsp; 20601873223</span><b class="web">grinser.com.pe</b><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
+    const arrow = '<svg class="up-arrow" viewBox="0 0 160 500" preserveAspectRatio="none" aria-hidden="true"><path d="M80 0 160 170h-50v330H50V170H0z"/></svg>';
+    const copierWatermark = `<svg class="copier-mark" viewBox="0 0 240 200" aria-hidden="true">
+      <path d="M58 6h124l10 20H48z"/>
+      <rect x="40" y="28" width="160" height="22" rx="4"/>
+      <path d="M28 54h184a8 8 0 0 1 8 8v100a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8V62a8 8 0 0 1 8-8z"/>
+      <rect x="150" y="64" width="54" height="22" rx="3" fill="#fff"/>
+      <circle cx="160" cy="75" r="4"/><circle cx="174" cy="75" r="4"/><rect x="184" y="70" width="14" height="10" rx="2"/>
+      <rect x="36" y="100" width="168" height="10" rx="2" fill="#fff"/>
+      <rect x="36" y="122" width="168" height="16" rx="3" fill="#fff"/><rect x="104" y="127" width="32" height="5" rx="2"/>
+      <rect x="36" y="146" width="168" height="16" rx="3" fill="#fff"/><rect x="104" y="151" width="32" height="5" rx="2"/>
+      <rect x="30" y="172" width="14" height="22"/><rect x="196" y="172" width="14" height="22"/>
+      <path d="M2 94h18v14H2zM6 114h14v10H6z"/>
+    </svg>`;
     const fragileArt = fragile ? `<section class="fragile-art" aria-label="Frágil, mantener en posición vertical">
-      <svg class="up-arrow arrow-left" viewBox="0 0 160 500" aria-hidden="true"><path d="M80 0 160 180h-48v320H48V180H0z"/></svg>
-      <div class="fragile-center"><strong>FRÁGIL</strong><span class="peru-flag" role="img" aria-label="Bandera del Perú"><i></i><i></i><i></i></span></div>
-      <svg class="up-arrow arrow-right" viewBox="0 0 160 500" aria-hidden="true"><path d="M80 0 160 180h-48v320H48V180H0z"/></svg>
+      <div class="arrows arrows-left">${arrow}${arrow}</div>
+      ${copierWatermark}
+      <div class="fragile-center">
+        <span class="fragile-top">ESTE LADO ARRIBA</span>
+        <strong>FRÁGIL</strong>
+        <span class="fragile-sub">MANIPULAR CON CUIDADO</span>
+        <span class="peru-flag" role="img" aria-label="Bandera del Perú"><i></i><i></i><i></i></span>
+      </div>
+      <div class="arrows arrows-right">${arrow}${arrow}</div>
     </section>` : `<section class="recipient">
-      <p><b>NOMBRE:</b> ${GR.esc(customer)}</p>
-      <p><b>DNI:</b> ${GR.esc(dni || '—')}</p>
-      <p><b>CEL:</b> ${GR.esc(phone || '—')}</p>
+      <p><b>NOMBRE:</b> <span>${GR.esc(customer)}</span></p>
+      <p><b>${docLabel}:</b> <span>${GR.esc(docValue || '—')}</span></p>
+      <p><b>CEL:</b> <span>${GR.esc(phone || '—')}</span></p>
     </section>`;
     popup.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Rótulo ${GR.esc(order.id)}</title>
       <style>
@@ -576,19 +599,23 @@
         .label{position:relative;width:297mm;height:210mm;overflow:hidden;padding:4mm 6mm 3mm;background:#fff;display:flex;flex-direction:column}
         .brand-header{height:31mm;flex:none;display:flex;justify-content:center;align-items:center}
         .brand-header img{width:125mm;max-height:29mm;object-fit:contain}
-        .recipient{flex:1;padding:2mm 0 4mm;display:flex;flex-direction:column;justify-content:center;gap:4mm}
-        .recipient p{margin:0;font-size:28pt;line-height:1.18;overflow-wrap:anywhere}
-        .recipient b{font-weight:400}
+        .recipient{flex:1;padding:2mm 4mm 4mm;display:flex;flex-direction:column;justify-content:center;gap:6mm}
+        .recipient p{margin:0;font-size:44pt;line-height:1.1;font-weight:700;color:#000;overflow-wrap:anywhere}
+        .recipient b{font-weight:900}
         .province{height:23mm;flex:none;display:flex;align-items:center;justify-content:center;border-top:1.4mm solid #176a8a;border-bottom:1.4mm solid #176a8a;font-size:29pt;font-weight:500;letter-spacing:2pt;text-align:center;text-transform:uppercase;padding:1mm 7mm}
         .footer{height:16mm;flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:4mm;padding:2mm 0 0;font-size:12pt}
         .web{justify-self:center;color:#245e9e;font-size:13pt;font-weight:800}
         .wa{justify-self:end;display:flex;align-items:center;gap:3mm;font-weight:800;white-space:nowrap}.wa svg{width:8mm;height:8mm;color:#25d366}
         .fragile-art{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
-        .up-arrow{position:absolute;top:3mm;height:calc(100% - 6mm);width:46mm;fill:#050505}
-        .arrow-left{left:0}.arrow-right{right:0}
-        .fragile-center{display:flex;flex-direction:column;align-items:center;gap:9mm;z-index:1}
-        .fragile-center strong{font-size:76pt;line-height:1;font-weight:800;letter-spacing:1pt}
-        .peru-flag{width:27mm;height:18mm;display:flex;border:1px solid #ddd}
+        .arrows{position:absolute;top:2mm;bottom:2mm;display:flex;gap:5mm}
+        .arrows-left{left:0}.arrows-right{right:0}
+        .up-arrow{height:100%;width:30mm;fill:#050505}
+        .copier-mark{position:absolute;left:50%;top:50%;width:120mm;transform:translate(-50%,-50%);fill:#000;opacity:.07;z-index:0}
+        .fragile-center{display:flex;flex-direction:column;align-items:center;gap:4mm;z-index:1}
+        .fragile-top{font-size:15pt;font-weight:800;letter-spacing:5pt}
+        .fragile-center strong{font-size:74pt;line-height:1;font-weight:900;letter-spacing:2pt;color:#d9102a;padding:3mm 6mm;border-top:2.2mm solid #050505;border-bottom:2.2mm solid #050505}
+        .fragile-sub{font-size:17pt;font-weight:800;letter-spacing:3pt}
+        .peru-flag{margin-top:3mm;width:27mm;height:18mm;display:flex;border:1px solid #ddd}
         .peru-flag i{flex:1}.peru-flag i:first-child,.peru-flag i:last-child{background:#d9102a}
         @media print{html,body{width:297mm;height:210mm}.label{break-after:avoid}}
       </style></head><body><main class="label ${branded ? 'branded' : ''} ${fragile ? 'is-fragile' : ''}">
