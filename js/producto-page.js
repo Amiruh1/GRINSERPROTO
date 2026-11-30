@@ -196,11 +196,7 @@
       if (t.dataset.photo) { photo = Number(t.dataset.photo); swap('.pd-gallery', galleryHtml()); }
       if (t.dataset.qty) { qty = Math.max(1, (Number($('#pd-qty').value) || 1) + Number(t.dataset.qty)); swap('.pd-info', infoHtml()); }
       if (t.hasAttribute('data-buy-wa')) {
-        const q = Number($('#pd-qty').value) || 1;
-        const msg = `Hola Grinser, quiero comprar:
-• ${q} x ${product.nombre}${product.sku ? ` (SKU ${product.sku})` : ''} – ${GR.money(GR.precioFinal(product))} c/u
-${location.href}
-¿Me confirman disponibilidad y forma de pago?`;
+        const msg = `Hola Grinser, quiero comprar: ${product.nombre} ¿Me confirman disponibilidad y forma de pago?`;
         window.open(GR.waLink(msg), '_blank', 'noopener');
         return;
       }
