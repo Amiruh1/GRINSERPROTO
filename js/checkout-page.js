@@ -98,7 +98,7 @@
                   <input type="radio" name="addr" class="sr-only" value="${GR.esc(a.id)}" ${f.addr === a.id ? 'checked' : ''}>
                   <span class="co-ship-check" aria-hidden="true">${GR.icon('check', 13)}</span>
                   <strong>${GR.esc(a.alias || 'Dirección')}${a.predeterminada ? '<em>Principal</em>' : ''}</strong>
-                  <span>${GR.icon('user', 14)} ${GR.esc(a.destinatario)}${a.telefono_contacto ? ` · ${GR.esc(a.telefono_contacto)}` : ''}</span>
+                  <span>${GR.icon('user', 14)} ${GR.esc(a.destinatario)}</span>
                   <span>${GR.icon('pin', 14)} ${GR.esc(a.direccion_linea1)}</span>
                   <small>${GR.esc([a.distrito, a.provincia, a.departamento].filter(Boolean).join(', '))}</small>
                   <button type="button" class="co-ship-edit" data-addr-edit="${GR.esc(a.id)}" aria-label="Editar ${GR.esc(a.alias || 'dirección')}" title="Editar">${GR.icon('edit', 15)}</button>
@@ -115,7 +115,7 @@
         ${err ? `<p class="err" role="alert">${GR.esc(err)}</p>` : ''}
         <div class="co-actions">
           <a href="${GR.pagePath('carrito.html')}" class="btn co-back">${GR.icon('chevron-left', 16)} Volver al carrito</a>
-          <button type="submit" class="btn co-next">Continuar al pago ${GR.icon('chevron-right', 16)}</button>
+          <button type="submit" class="btn co-next" ${busy ? 'disabled' : ''}>${busy ? 'Guardando datos…' : `Continuar al pago ${GR.icon('chevron-right', 16)}`}</button>
         </div>
       </form>`;
   }
@@ -256,7 +256,31 @@
     if (!/^\d{9}$/.test(f.telefono)) e.telefono = 'Debe tener 9 dígitos.';
     const addrs = getAddrs();
     if (!addrs.some((a) => a.id === f.addr)) e.addr = addrs.length ? 'Elige la dirección de envío.' : 'Agrega una dirección de envío para continuar.';
+    else if (!String(addrs.find((a) => a.id === f.addr).departamento || '').trim()) e.addr = 'Edita la dirección y completa el departamento.';
     return Object.keys(e).length ? fail(e) : true;
+  }
+
+  async function saveProfileAndContinue() {
+    if (busy) return;
+    busy = 'guardando';
+    err = '';
+    render();
+    try {
+      GR.write(`checkout_${user.id}`, { nombre: f.nombre.trim(), dni: f.dni, telefono: f.telefono });
+      if (GR.sheetsConfigured) {
+        const result = await GR.saveCheckoutProfileToSheets(user.sessionToken, f.dni, f.telefono);
+        const profile = result.data && result.data.profile;
+        if (!profile) throw new Error('Google Sheets no devolvió el perfil actualizado.');
+        user = { ...user, ...profile };
+        GR.saveUsers(GR.getUsers().map((saved) => saved.id === user.id ? user : saved));
+      }
+      busy = false;
+      goStep(2);
+    } catch (error) {
+      busy = false;
+      err = `No se pudo guardar el DNI y teléfono en tu cuenta: ${error.message}`;
+      render();
+    }
   }
 
   function goStep(n) {
@@ -460,15 +484,14 @@
     { k: 'direccion_linea1', label: 'Dirección detallada', req: 5, icon: 'pin', ph: 'Av. / Jr. / Calle + número, dpto.', span: true, msg: 'Escribe la dirección con número.', ac: 'street-address' },
     { k: 'distrito', label: 'Distrito', req: 2, icon: 'store', ph: 'Ej. Miraflores', clean: onlyWords, msg: 'Obligatorio' },
     { k: 'provincia', label: 'Provincia', req: 2, icon: 'grid', ph: 'Ej. Lima', clean: onlyWords, msg: 'Obligatorio' },
-    { k: 'departamento', label: 'Departamento', icon: 'map', ph: 'Ej. Lima', clean: onlyWords },
+    { k: 'departamento', label: 'Departamento', req: 2, icon: 'map', ph: 'Ej. Lima', clean: onlyWords, msg: 'Indica el departamento.' },
     { k: 'codigo_postal', label: 'Código postal', req: 5, icon: 'mail', ph: 'Ej. 15074', digits: 5, msg: 'Debe tener 5 dígitos.', hint: '5 dígitos, p. ej. 15074' },
-    { k: 'telefono_contacto', label: 'Teléfono de contacto', icon: 'phone', ph: '', digits: 9 },
     { k: 'referencia', label: 'Referencias', icon: 'info', ph: 'Cerca de…, color de puerta…', span: true },
   ];
 
   function openAddr(id) {
     editingAddr = id || null;
-    const a = getAddrs().find((x) => x.id === id) || { destinatario: f.nombre.trim() || user.nombre, telefono_contacto: f.telefono, predeterminada: !getAddrs().length };
+    const a = getAddrs().find((x) => x.id === id) || { destinatario: f.nombre.trim() || user.nombre, predeterminada: !getAddrs().length };
     $('#addr-title').textContent = id ? 'Editar dirección' : 'Nueva dirección';
     $('#addr-fields').innerHTML = ADDR_FIELDS.map((d) => `
       <div class="adf-field ${d.span ? 'span' : ''}" data-adf="${d.k}">
@@ -491,7 +514,6 @@
       data[d.k] = value;
       let msg = '';
       if (d.req && (d.digits ? !new RegExp(`^\\d{${d.digits}}$`).test(value) : value.length < d.req)) msg = d.msg;
-      if (!msg && d.k === 'telefono_contacto' && value && !/^\d{9}$/.test(value)) msg = `Debe tener 9 dígitos (faltan ${9 - value.length}).`;
       const wrap = $(`[data-adf="${d.k}"]`);
       wrap.classList.toggle('bad', Boolean(msg));
       wrap.querySelector('small').className = msg ? 'adf-err' : 'adf-hint';
@@ -503,6 +525,7 @@
     let list = getAddrs();
     const id = editingAddr || GR.uid('dir');
     const saved = { ...(list.find((x) => x.id === id) || {}), ...data, id };
+    delete saved.telefono_contacto;
     list = [saved, ...list.filter((x) => x.id !== id)];
     if (saved.predeterminada) list = list.map((x) => (x.id === id ? x : { ...x, predeterminada: false }));
     saveAddrs(list);
@@ -521,8 +544,8 @@
       if (user) {
         const saved = GR.read(`checkout_${user.id}`, {});
         f.nombre ||= saved.nombre || user.nombre || '';
-        f.dni ||= saved.dni || '';
-        f.telefono ||= saved.telefono || '';
+        f.dni ||= saved.dni || user.dni || '';
+        f.telefono ||= saved.telefono || user.telefono || '';
         const addrs = getAddrs();
         if (!addrs.some((a) => a.id === f.addr)) f.addr = (addrs.find((a) => a.predeterminada) || addrs[0])?.id || '';
       }
@@ -545,7 +568,7 @@
     });
     root.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (e.target.id === 'co-form-datos' && validateDatos()) goStep(2);
+      if (e.target.id === 'co-form-datos' && validateDatos()) saveProfileAndContinue();
       if (e.target.id === 'co-form-pago' && !busy) confirmar();
     });
     root.addEventListener('click', (e) => {

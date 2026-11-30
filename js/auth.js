@@ -125,7 +125,11 @@
       ...verifier,
     });
     if (!result.data || !result.data.user) throw new Error('No se pudo migrar la cuenta a Google Sheets.');
-    return result.data.user;
+    return {
+      ...result.data.user,
+      sessionToken: result.data.sessionToken,
+      ...(result.data.profile || {}),
+    };
   }
 
   GR.login = async (email, password, modo = 'cliente') => {
@@ -138,7 +142,9 @@
     }
     const verifier = await passwordVerifier(password || '', challenge.data.salt);
     const result = await GR.loginUserFromSheets({ email: normalizedEmail, ...verifier });
-    let user = result.data && result.data.found ? result.data.user : null;
+    let user = result.data && result.data.found
+      ? { ...result.data.user, sessionToken: result.data.sessionToken, ...(result.data.profile || {}) }
+      : null;
     if (!user) {
       user = await migrateLegacyClient(normalizedEmail, password || '');
       if (!user && modo === 'empresa') {
@@ -164,7 +170,11 @@
       const verifier = await passwordVerifier(String(data.password || ''));
       const result = await GR.registerUserToSheets({ ...data, email, ...verifier, rol: 'cliente' });
       if (!result.data || !result.data.user) throw new Error('No se pudo crear la cuenta en Google Sheets.');
-      return startSession(rememberRemoteUser(result.data.user));
+      return startSession(rememberRemoteUser({
+        ...result.data.user,
+        sessionToken: result.data.sessionToken,
+        ...(result.data.profile || {}),
+      }));
     }
     const u = await GR.createUser({ ...data, rol: 'cliente' });
     return startSession(u);

@@ -183,6 +183,10 @@
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   };
   const orderStatusLabel = (status) => status.charAt(0).toUpperCase() + status.slice(1);
+  const shouldShowShippingLabels = (order) => {
+    const province = String(order.direccion?.provincia || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    return Boolean(province) && province !== 'lima';
+  };
 
   function filteredOrders() {
     const storedOrders = GR.sheetsConfigured ? (ordersLoaded ? remoteOrders : []) : GR.read('pedidos', []);
@@ -244,12 +248,12 @@
             <div class="order-detail"><b>Productos del pedido</b>
               ${items.length ? `<ul>${items.map((item) => `<li><span>${GR.esc(item.nombre)} <small>× ${Number(item.cantidad) || 0}</small></span><b>${GR.money(Number(item.precio || 0) * Number(item.cantidad || 0))}</b></li>`).join('')}</ul>` : '<p class="muted">No hay detalle de productos disponible.</p>'}
               ${order.direccion ? `<div class="order-address"><b>Datos de envío</b><span>${GR.esc(order.direccion.destinatario || customer)}</span><small>DNI: ${GR.esc(order.cliente?.dni || '—')} · Tel: ${GR.esc(order.cliente?.telefono || order.direccion.telefono_contacto || '—')}</small><small>${GR.esc([order.direccion.direccion_linea1, order.direccion.distrito, order.direccion.provincia, order.direccion.departamento, order.direccion.referencia].filter(Boolean).join(', ') || 'Sin dirección')}</small></div>` : ''}
-              <div class="label-actions">
+              ${shouldShowShippingLabels(order) ? `<div class="label-actions">
                 <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}">Imprimir rótulo con Grinser</button>
                 <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}" data-label-branded="false">Sin Grinser</button>
                 <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}" data-label-fragile="true">FRÁGIL con Grinser</button>
                 <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}" data-label-branded="false" data-label-fragile="true">FRÁGIL sin Grinser</button>
-              </div>
+              </div>` : ''}
             </div>
           </td></tr>`;
       }).join('') : '<tr><td colspan="6" class="muted center">No hay pedidos para estos filtros.</td></tr>'}</tbody>`;
@@ -547,54 +551,50 @@
     const client = order.cliente || {};
     const customer = order.nombre || address.destinatario || 'Cliente';
     const dni = client.dni || order.dni || '';
-    const phone = client.telefono || address.telefono_contacto || '';
-    const addressLines = [
-      address.direccion_linea1,
-      [address.distrito, address.provincia].filter(Boolean).join(', '),
-      address.referencia ? `Referencia: ${address.referencia}` : '',
-    ].filter(Boolean);
-    const province = [address.provincia, address.departamento].filter(Boolean).join(' - ');
+    const phone = client.telefono || order.telefono || address.telefono_contacto || '';
+    const province = address.provincia || '';
     const popup = window.open('', '_blank', 'width=760,height=560');
     if (!popup) return GR.toast('Permite ventanas emergentes para imprimir el rótulo.', 'error');
-    const logo = GR.esc(GR.assetPath('img/logo-grinser.png'));
-    const brandHeader = branded ? `<header class="brand-header"><img src="${logo}" alt="Grinser"></header><img class="watermark" src="${logo}" alt="">` : '';
-    const footer = branded ? `<footer class="footer"><span class="web">grinser.com.pe</span><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
-    const fragileNotice = fragile ? '<div class="fragile"><strong>FRÁGIL</strong><span>MANIPULAR CON CUIDADO</span></div>' : '';
+    const logo = GR.esc(GR.assetPath('img/logo-grinser-transparente.png'));
+    const brandHeader = branded ? `<header class="brand-header"><img src="${logo}" alt="Grinser"></header>` : '';
+    const footer = branded ? `<footer class="footer"><span>RUC&nbsp; 20601873223</span><b class="web">grinser.com.pe</b><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
+    const fragileArt = fragile ? `<section class="fragile-art" aria-label="Frágil, mantener en posición vertical">
+      <svg class="up-arrow arrow-left" viewBox="0 0 160 500" aria-hidden="true"><path d="M80 0 160 180h-48v320H48V180H0z"/></svg>
+      <div class="fragile-center"><strong>FRÁGIL</strong><span class="peru-flag" role="img" aria-label="Bandera del Perú"><i></i><i></i><i></i></span></div>
+      <svg class="up-arrow arrow-right" viewBox="0 0 160 500" aria-hidden="true"><path d="M80 0 160 180h-48v320H48V180H0z"/></svg>
+    </section>` : `<section class="recipient">
+      <p><b>NOMBRE:</b> ${GR.esc(customer)}</p>
+      <p><b>DNI:</b> ${GR.esc(dni || '—')}</p>
+      <p><b>CEL:</b> ${GR.esc(phone || '—')}</p>
+    </section>`;
     popup.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Rótulo ${GR.esc(order.id)}</title>
       <style>
         @page{size:A4 landscape;margin:0}
         *{box-sizing:border-box}
         html,body{width:297mm;height:210mm;margin:0}
-        body{font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}
-        .label{position:relative;width:297mm;height:210mm;overflow:hidden;padding:13mm 18mm 12mm;background:#fff;display:flex;flex-direction:column}
-        .watermark{position:absolute;z-index:0;width:150mm;max-height:70mm;object-fit:contain;left:50%;top:51%;transform:translate(-50%,-50%);opacity:.055}
-        .content{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
-        .brand-header{height:30mm;display:flex;justify-content:center;align-items:flex-start}
-        .brand-header img{width:100mm;max-height:28mm;object-fit:contain}
-        .topline{display:flex;justify-content:space-between;align-items:center;border-bottom:1.2mm solid #215f9a;padding:0 0 4mm}
-        .order{font-size:12pt;font-weight:800;letter-spacing:.5pt;color:#215f9a}
-        .fragile{display:flex;align-items:center;gap:5mm;border:1.2mm solid #b91c1c;color:#991b1b;padding:2mm 5mm;font-weight:800}
-        .fragile strong{font-size:22pt}.fragile span{font-size:9pt;letter-spacing:1pt}
-        .recipient{padding:7mm 0 5mm}
-        .recipient h1{display:inline;margin:0 0 4mm;font-size:29pt;line-height:1.1;overflow-wrap:anywhere}
-        .name-label{font-size:17pt;font-weight:800;margin-right:2mm}
-        .details{display:grid;grid-template-columns:1fr 1fr;gap:3mm 12mm}
-        .detail{font-size:16pt;line-height:1.25;overflow-wrap:anywhere}
-        .detail b{font-weight:800}.address{grid-column:1/-1;font-size:14pt}
-        .province{position:relative;z-index:1;min-height:23mm;display:flex;align-items:center;justify-content:center;margin-top:auto;border-top:1.4mm solid #1d6688;border-bottom:1.4mm solid #1d6688;color:#111;font-size:27pt;font-weight:700;letter-spacing:2pt;text-align:center;text-transform:uppercase;padding:2mm 8mm}
-        .footer{position:relative;z-index:1;min-height:15mm;display:flex;align-items:flex-end;justify-content:space-between;padding-top:3mm;font-size:14pt}
-        .web{font-weight:800;color:#215f9a}.wa{display:flex;align-items:center;gap:3mm;font-weight:800}.wa svg{width:9mm;height:9mm;color:#25d366}
-        .no-brand .province{min-height:28mm}
+        body{font-family:Arial,Helvetica,sans-serif;color:#080808;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .label{position:relative;width:297mm;height:210mm;overflow:hidden;padding:4mm 6mm 3mm;background:#fff;display:flex;flex-direction:column}
+        .brand-header{height:31mm;flex:none;display:flex;justify-content:center;align-items:center}
+        .brand-header img{width:125mm;max-height:29mm;object-fit:contain}
+        .recipient{flex:1;padding:2mm 0 4mm;display:flex;flex-direction:column;justify-content:center;gap:4mm}
+        .recipient p{margin:0;font-size:28pt;line-height:1.18;overflow-wrap:anywhere}
+        .recipient b{font-weight:400}
+        .province{height:23mm;flex:none;display:flex;align-items:center;justify-content:center;border-top:1.4mm solid #176a8a;border-bottom:1.4mm solid #176a8a;font-size:29pt;font-weight:500;letter-spacing:2pt;text-align:center;text-transform:uppercase;padding:1mm 7mm}
+        .footer{height:16mm;flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:4mm;padding:2mm 0 0;font-size:12pt}
+        .web{justify-self:center;color:#245e9e;font-size:13pt;font-weight:800}
+        .wa{justify-self:end;display:flex;align-items:center;gap:3mm;font-weight:800;white-space:nowrap}.wa svg{width:8mm;height:8mm;color:#25d366}
+        .fragile-art{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+        .up-arrow{position:absolute;top:3mm;height:calc(100% - 6mm);width:46mm;fill:#050505}
+        .arrow-left{left:0}.arrow-right{right:0}
+        .fragile-center{display:flex;flex-direction:column;align-items:center;gap:9mm;z-index:1}
+        .fragile-center strong{font-size:76pt;line-height:1;font-weight:800;letter-spacing:1pt}
+        .peru-flag{width:27mm;height:18mm;display:flex;border:1px solid #ddd}
+        .peru-flag i{flex:1}.peru-flag i:first-child,.peru-flag i:last-child{background:#d9102a}
         @media print{html,body{width:297mm;height:210mm}.label{break-after:avoid}}
-      </style></head><body><main class="label ${branded ? '' : 'no-brand'}">
+      </style></head><body><main class="label ${branded ? 'branded' : ''} ${fragile ? 'is-fragile' : ''}">
         ${brandHeader}
-        <div class="content"><div class="topline"><span class="order">PEDIDO ${GR.esc(order.id)}</span>${fragileNotice}</div>
-          <section class="recipient"><div><span class="name-label">NOMBRE:</span><h1>${GR.esc(customer)}</h1></div>
-            <div class="details"><div class="detail"><b>DNI:</b> ${GR.esc(dni || '—')}</div><div class="detail"><b>CEL:</b> ${GR.esc(phone || '—')}</div>
-              <div class="detail address"><b>DIRECCIÓN:</b> ${GR.esc(addressLines.join(' · ') || 'Dirección no disponible')}</div></div>
-          </section>
-        </div>
-        ${province ? `<div class="province">${GR.esc(province)}</div>` : ''}
+        ${fragileArt}
+        ${!fragile && province ? `<div class="province">${GR.esc(province)}</div>` : ''}
         ${footer}
       </main><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
     popup.document.close();

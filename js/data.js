@@ -382,6 +382,10 @@
     action: 'login-user', email, passwordSalt, passwordHash,
   });
 
+  GR.saveCheckoutProfileToSheets = (sessionToken, dni, telefono) => postToSheets({
+    action: 'save-checkout-profile', sessionToken, dni, telefono,
+  });
+
   GR.listUsersFromSheets = (adminKey) => postToSheets({ action: 'list-users', adminKey });
 
   GR.saveOrderToSheets = ({ pedido }) => postToSheets({

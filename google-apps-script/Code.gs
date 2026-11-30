@@ -55,7 +55,7 @@ function cleanSpecs_(list) {
 }
 const CATEGORY_HEADERS = ['id', 'nombre', 'icon'];
 const CLIENT_HEADERS = ['id', 'nombre', 'email', 'telefono', 'creado'];
-const USER_HEADERS = ['id', 'nombre', 'email', 'telefono', 'password_salt', 'password_hash', 'rol', 'activo', 'creado'];
+const USER_HEADERS = ['id', 'nombre', 'email', 'telefono', 'password_salt', 'password_hash', 'rol', 'activo', 'creado', 'dni'];
 const EVENT_HEADERS = ['id', 'habilitado', 'modo', 'evento_manual'];
 const DEFAULT_EVENT_MODE = 'automatic';
 const DEFAULT_MANUAL_EVENT = 'navidad';
@@ -210,6 +210,9 @@ function doPost(event) {
     }
     if (parameters.action === 'register-user') return registerUser_(parameters, nonce);
     if (parameters.action === 'login-user') return loginUser_(parameters, nonce);
+    if (parameters.action === 'save-checkout-profile') {
+      return registrationResult_(nonce, true, 'Perfil guardado.', { profile: saveCheckoutProfile_(parameters) });
+    }
     if (parameters.action === 'list-users') {
       verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Usuarios cargados.', { users: listUsers_() });
@@ -380,7 +383,7 @@ function createUserRecord_(parameters, role) {
     const user = {
       id: Utilities.getUuid(), nombre: name, email, telefono: phone,
       password_salt: passwordSalt, password_hash: passwordHash, rol: role, activo: true,
-      creado: new Date().toISOString(),
+      creado: new Date().toISOString(), dni: '',
     };
     sheet.appendRow(USER_HEADERS.map((header) => user[header]));
     return user;
@@ -391,7 +394,11 @@ function createUserRecord_(parameters, role) {
 
 function registerUser_(parameters, nonce) {
   const user = createUserRecord_(parameters, 'cliente');
-  return registrationResult_(nonce, true, 'Cuenta creada.', { user: publicUser_(user) });
+  return registrationResult_(nonce, true, 'Cuenta creada.', {
+    user: publicUser_(user),
+    sessionToken: issueUserSession_(user.email),
+    profile: { dni: '', telefono: String(user.telefono || '') },
+  });
 }
 
 function loginUser_(parameters, nonce) {
@@ -409,7 +416,49 @@ function loginUser_(parameters, nonce) {
   }
   const user = userFromRow_(row);
   if (!user.activo) throw new Error('Tu cuenta está desactivada. Comunícate con Grinser.');
-  return registrationResult_(nonce, true, 'Inicio de sesión correcto.', { found: true, user: publicUser_(user) });
+  return registrationResult_(nonce, true, 'Inicio de sesión correcto.', {
+    found: true,
+    user: publicUser_(user),
+    sessionToken: issueUserSession_(user.email),
+    profile: { dni: String(user.dni || ''), telefono: String(user.telefono || '') },
+  });
+}
+
+function issueUserSession_(email) {
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('user-session:' + token, String(email).trim().toLowerCase(), 21600);
+  return token;
+}
+
+function saveCheckoutProfile_(parameters) {
+  const email = sessionEmail_(parameters.sessionToken);
+  const dni = String(parameters.dni || '').trim();
+  const phone = String(parameters.telefono || '').trim();
+  if (!/^\d{8}$/.test(dni)) throw new Error('El DNI debe tener 8 dígitos.');
+  if (!/^\d{9}$/.test(phone)) throw new Error('El teléfono debe tener 9 dígitos.');
+  const sheet = userSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) throw new Error('La cuenta ya no existe.');
+  const rows = sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
+  const rowIndex = rows.findIndex((values) => String(values[2] || '').trim().toLowerCase() === email);
+  if (rowIndex < 0 || !(rows[rowIndex][7] === true || String(rows[rowIndex][7]).toLowerCase() === 'true')) {
+    throw new Error('La sesión no es válida. Cierra sesión e inicia nuevamente.');
+  }
+  const sheetRow = rowIndex + 2;
+  const phoneCell = sheet.getRange(sheetRow, USER_HEADERS.indexOf('telefono') + 1);
+  const dniCell = sheet.getRange(sheetRow, USER_HEADERS.indexOf('dni') + 1);
+  phoneCell.setNumberFormat('@').setValue(phone);
+  dniCell.setNumberFormat('@').setValue(dni);
+  SpreadsheetApp.flush();
+  return { dni: dni, telefono: phone };
+}
+
+function sessionEmail_(token) {
+  const value = String(token || '');
+  if (!/^[a-f0-9]{64}$/i.test(value)) throw new Error('Inicia sesión nuevamente para guardar tus datos.');
+  const email = CacheService.getScriptCache().get('user-session:' + value);
+  if (!email) throw new Error('La sesión expiró. Cierra sesión e inicia nuevamente.');
+  return email;
 }
 
 function userSalt_(email) {
@@ -724,6 +773,7 @@ function readCheckout_(parameters) {
   const requested = Array.isArray(order.items) ? order.items : [];
   if (!requested.length || requested.length > 50) throw new Error('El carrito está vacío.');
   const address = order.direccion || {};
+  if (String(address.departamento || '').trim().length < 2) throw new Error('El departamento de envío es obligatorio.');
   const addressText = [address.direccion_linea1, address.distrito, address.provincia, address.departamento]
     .map((part) => String(part || '').trim()).filter(Boolean).join(', ').slice(0, 300);
   if (addressText.length < 5) throw new Error('Falta la dirección de envío.');
@@ -745,7 +795,7 @@ function orderAddressColumns_(data) {
     String(address.referencia || '').trim().slice(0, 220),
     String(address.destinatario || data.name).trim().slice(0, 120),
     String(address.codigo_postal || '').trim().slice(0, 20),
-    String(address.telefono_contacto || data.phone).trim().slice(0, 20),
+    String(data.phone || '').trim().slice(0, 20),
   ];
 }
 
@@ -812,7 +862,14 @@ function listOrdersRemote_() {
       codigo_postal: String(order.codigo_postal || ''),
       telefono_contacto: String(order.telefono_contacto || ''),
     };
-    if (!address.direccion_linea1) address.direccion_linea1 = String(order.direccion || '').split(',')[0];
+    if (!address.direccion_linea1 || !address.provincia) {
+      const legacyAddress = String(order.direccion || '').split(',').map((part) => part.trim());
+      if (!address.direccion_linea1) address.direccion_linea1 = legacyAddress[0] || '';
+      if (!address.provincia && legacyAddress.length >= 4) {
+        address.provincia = legacyAddress[legacyAddress.length - 2];
+        address.departamento = address.departamento || legacyAddress[legacyAddress.length - 1];
+      }
+    }
     return {
       id: String(order.id || ''),
       fecha: order.fecha,
