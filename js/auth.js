@@ -229,9 +229,9 @@
         <!-- logo de la empresa bordado en el pecho -->
         <image class="p-logo" href="${GR.assetPath('img/logo-grinser.png')}" x="137" y="198" width="42" height="13.1" preserveAspectRatio="xMidYMid meet"/>
         <!-- Fiestas Patrias: escarapela a la izquierda y logo a la derecha -->
-        <g class="p-acc p-acc-fiestas_patrias" transform="translate(-76 0)">
+        <g class="p-acc p-acc-fiestas_patrias" transform="translate(-76 -12)">
           <path d="M141 210l-6 22 6-3 4 5 3-20Z" fill="#d9102a"/>
-          <path d="M155 210l6 22-6-3-4 5-3-20Z" fill="#fff" stroke="#e7c9cd" stroke-width=".8"/>
+          <path d="M155 210l6 22-6-3-4 5-3-20Z" fill="#d9102a" stroke="#a80b20" stroke-width=".8"/>
           <circle cx="148" cy="204" r="13" fill="#d9102a" stroke="#a80b20" stroke-width="2.4" stroke-dasharray="2.4 1.6"/>
           <circle cx="148" cy="204" r="8.5" fill="#fff"/>
           <circle cx="148" cy="204" r="4.5" fill="#d9102a"/>
