@@ -227,7 +227,17 @@
         <rect x="106" y="186" width="8" height="34" rx="2" fill="${C.poloDark}"/>
         <circle cx="110" cy="196" r="2.2" fill="#fff"/><circle cx="110" cy="209" r="2.2" fill="#fff"/>
         <!-- logo de la empresa bordado en el pecho -->
-        <image href="${GR.assetPath('img/logo-grinser.png')}" x="120" y="196" width="56" height="17.5" preserveAspectRatio="xMidYMid meet"/>
+        <image class="p-logo" href="${GR.assetPath('img/logo-grinser.png')}" x="120" y="196" width="56" height="17.5" preserveAspectRatio="xMidYMid meet"/>
+        <!-- Fiestas Patrias: escarapela en el pecho izquierdo; el logo pasa al otro lado -->
+        <g class="p-acc p-acc-fiestas_patrias">
+          <image href="${GR.assetPath('img/logo-grinser.png')}" x="44" y="196" width="56" height="17.5" preserveAspectRatio="xMidYMid meet"/>
+          <path d="M141 210l-6 22 6-3 4 5 3-20Z" fill="#d9102a"/>
+          <path d="M155 210l6 22-6-3-4 5-3-20Z" fill="#fff" stroke="#e7c9cd" stroke-width=".8"/>
+          <circle cx="148" cy="204" r="13" fill="#d9102a" stroke="#a80b20" stroke-width="2.4" stroke-dasharray="2.4 1.6"/>
+          <circle cx="148" cy="204" r="8.5" fill="#fff"/>
+          <circle cx="148" cy="204" r="4.5" fill="#d9102a"/>
+          <circle cx="146.5" cy="202.5" r="1.3" fill="#fff" opacity=".7"/>
+        </g>
         <!-- cabeza -->
         <ellipse cx="60" cy="102" rx="8" ry="11" fill="${C.skinDark}"/>
         <ellipse cx="160" cy="102" rx="8" ry="11" fill="${C.skinDark}"/>
@@ -235,6 +245,15 @@
         <path d="M60 96C55 58 80 38 112 38s56 22 48 58c-6-16-16-26-30-30-14 9-40 12-58 7-6 5-10 13-12 23Z" fill="${C.hair}"/>
         <ellipse cx="80" cy="122" rx="8" ry="5" fill="#f08f80" opacity=".35"/>
         <ellipse cx="140" cy="122" rx="8" ry="5" fill="#f08f80" opacity=".35"/>
+        <!-- Navidad: gorro navideño -->
+        <g class="p-acc p-acc-navidad" transform="translate(0 13)">
+          <path d="M66 54Q76 6 126 6q34 2 52 30l-9 7q-12-14-26-10 10 10 13 21Z" fill="#d42a2a"/>
+          <path d="M126 6q34 2 52 30l-9 7q-12-14-26-10" fill="none" stroke="#a51d1d" stroke-width="2" opacity=".5"/>
+          <path d="M84 50Q92 20 120 14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+          <rect x="56" y="44" width="110" height="18" rx="9" fill="#fff" stroke="#dfe6ee" stroke-width="1.5"/>
+          <path d="M66 53h6M82 51h6M100 54h6M118 51h6M136 54h6M152 52h6" stroke="#e3e9f0" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="176" cy="42" r="10" fill="#fff" stroke="#dfe6ee" stroke-width="1.5"/>
+        </g>
         <!-- cara: se mueve hacia lo que escribes -->
         <g class="p-face">
           <path class="p-brows" d="M80 83q11-6 22 0M118 83q11-6 22 0" stroke="${C.hair}" stroke-width="4" stroke-linecap="round" fill="none"/>
@@ -249,6 +268,18 @@
           <path class="p-mouth" d="M98 124q12 10 24 0" stroke="#9c4a3c" stroke-width="3" fill="none" stroke-linecap="round"/>
           <ellipse class="p-mouth-o" cx="110" cy="126" rx="5" ry="6" fill="#9c4a3c"/>
           <path class="p-mouth-sad" d="M99 129q11-8 22 0" stroke="#9c4a3c" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <!-- Año Nuevo: lentes dorados de fiesta -->
+          <g class="p-acc p-acc-ano_nuevo">
+            <path d="M74 96 58 92M146 96l16-4" stroke="#c8961c" stroke-width="4" stroke-linecap="round"/>
+            <rect x="73" y="87" width="38" height="26" rx="9" fill="#fff" fill-opacity=".22" stroke="#f2b824" stroke-width="5"/>
+            <rect x="109" y="87" width="38" height="26" rx="9" fill="#fff" fill-opacity=".22" stroke="#f2b824" stroke-width="5"/>
+            <path d="M80 93q4-3 9-3M116 93q4-3 9-3" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+            <g font-family="Arial Black, Arial, sans-serif" font-weight="900" fill="#f7c531" stroke="#a8790f" stroke-width="1" paint-order="stroke" text-anchor="middle">
+              <text x="86" y="73" font-size="12" transform="rotate(-8 86 73)">FELIZ</text>
+              <text x="120" y="86" font-size="11.5" letter-spacing="-.3">AÑO NUEVO</text>
+            </g>
+            <circle cx="62" cy="80" r="2.4" fill="#ff5fa2"/><circle cx="158" cy="68" r="2.2" fill="#4fc3f7"/><path d="M140 60l1.6 3.6 3.6 1.6-3.6 1.6-1.6 3.6-1.6-3.6-3.6-1.6 3.6-1.6Z" fill="#f7c531"/>
+          </g>
         </g>
         ${armSVG('l')}
         ${armSVG('r')}
@@ -343,7 +374,7 @@
           <p class="auth-sub"></p>
           <form novalidate>
             ${field('af-nombre', 'Nombre completo', 'user', 'name="nombre" autocomplete="name" maxlength="80"', 'register')}
-            ${field('af-email', 'Correo', 'mail', 'name="email" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" maxlength="120"')}
+            ${field('af-email', 'Correo', 'mail', 'name="email" type="email" autocomplete="email" placeholder="tucorreo@gmail.com" maxlength="120"')}
             <div class="af-field">
               <label for="af-pass">Contraseña</label>
               <div class="af-input">
@@ -483,6 +514,9 @@
     st.lastFocus = document.activeElement;
     st.modo = opts.modo || 'cliente';
     st.onSuccess = opts.onSuccess || null;
+    // Accesorios del personaje según el evento activo (gorro, escarapela o lentes).
+    const seasonal = GR.getActiveEvent?.();
+    if (seasonal) ui.svg.dataset.event = seasonal.id; else delete ui.svg.dataset.event;
     ui.wrap.hidden = false;
     document.body.classList.add('no-scroll');
     go(mode);

@@ -1645,3 +1645,10 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .pd-now-btn[data-buy-wa] svg { color: #25d366; }
 .pd-now-btn[data-buy-wa]:hover { border-color: #25d366; background: #25d366; color: #fff; }
 .pd-now-btn[data-buy-wa]:hover svg { color: #fff; }
+
+/* ── Accesorios de temporada del personaje ─────────────────────────────── */
+.p-acc { display: none; }
+.persona[data-event="navidad"] .p-acc-navidad,
+.persona[data-event="ano_nuevo"] .p-acc-ano_nuevo,
+.persona[data-event="fiestas_patrias"] .p-acc-fiestas_patrias { display: inline; }
+.persona[data-event="fiestas_patrias"] .p-logo { display: none; }
