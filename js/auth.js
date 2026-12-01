@@ -351,6 +351,13 @@
   let ui = null;
   const st = { mode: 'login', modo: 'cliente', focus: null, showPass: false, failed: false, busy: false, onSuccess: null, lastFocus: null };
 
+  function syncSeasonalAppearance() {
+    if (!ui) return;
+    const seasonal = GR.getActiveEvent?.();
+    if (seasonal) ui.svg.dataset.event = seasonal.id; else delete ui.svg.dataset.event;
+  }
+  GR.subscribeEventUpdates?.(syncSeasonalAppearance);
+
   function build() {
     const wrap = document.createElement('div');
     wrap.className = 'auth-overlay';
@@ -515,8 +522,7 @@
     st.modo = opts.modo || 'cliente';
     st.onSuccess = opts.onSuccess || null;
     // Accesorios del personaje según el evento activo (gorro, escarapela o lentes).
-    const seasonal = GR.getActiveEvent?.();
-    if (seasonal) ui.svg.dataset.event = seasonal.id; else delete ui.svg.dataset.event;
+    syncSeasonalAppearance();
     ui.wrap.hidden = false;
     document.body.classList.add('no-scroll');
     go(mode);

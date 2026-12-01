@@ -751,6 +751,20 @@
   const DEFAULT_EVENTS = EVENT_DEFINITIONS.map(({ id }) => ({ id, enabled: true }));
   const DEFAULT_EVENT_MODE = 'automatic';
   const DEFAULT_MANUAL_EVENT = 'navidad';
+  const eventUpdateHandlers = new Set();
+  function notifyEventUpdates() {
+    eventUpdateHandlers.forEach((handler) => {
+      try {
+        handler();
+      } catch (error) {
+        GR.toast(`No se pudo actualizar el evento de temporada: ${error.message}`, 'error');
+      }
+    });
+  }
+  GR.subscribeEventUpdates = (handler) => {
+    eventUpdateHandlers.add(handler);
+    return () => eventUpdateHandlers.delete(handler);
+  };
   GR.EVENT_DEFINITIONS = EVENT_DEFINITIONS;
   GR.EVENTS = DEFAULT_EVENTS.map((event) => ({ ...event }));
   GR.EVENT_MODE = DEFAULT_EVENT_MODE;
@@ -885,6 +899,7 @@
 
   function applyCatalogSnapshot(payload) {
     const catalog = normalizeCatalog(payload);
+    const previousEventConfig = JSON.stringify([GR.EVENTS, GR.EVENT_MODE, GR.MANUAL_EVENT_ID]);
     const previous = sheetProducts ? catalogSignature({
       categories: GR.CATEGORIAS,
       products: sheetProducts,
@@ -899,6 +914,9 @@
     GR.MANUAL_EVENT_ID = catalog.manualEventId;
     GR.sheetsConnected = true;
     GR.sheetError = null;
+    if (previousEventConfig !== JSON.stringify([GR.EVENTS, GR.EVENT_MODE, GR.MANUAL_EVENT_ID])) {
+      notifyEventUpdates();
+    }
     return previous !== catalogSignature(catalog);
   }
 
