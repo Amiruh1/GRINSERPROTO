@@ -20,6 +20,10 @@
   const media = (p, size = 46) => p.imagen
     ? `<img src="${GR.esc(GR.assetPath(p.imagen))}" alt="" loading="lazy">`
     : `<span class="ph ph-${GR.esc(p.categoria)}">${GR.icon(GR.cat(p.categoria).icon, size)}</span>`;
+  const productArtwork = (p) => GR.productArtwork(p, p.imagen, {
+    alt: '',
+    placeholder: `<span class="ph ph-${GR.esc(p.categoria)}">${GR.icon(GR.cat(p.categoria).icon, 46)}</span>`,
+  });
 
   // ── Navegación: menú, categorías y filtros ─────────────────────────────
   // Secciones de la página (el resto de enlaces filtran el catálogo).
@@ -134,7 +138,7 @@
     const agotado = p.stock <= 0;
     return `
       <article class="card ${agotado ? 'is-out' : ''}">
-        <a class="card-media" href="${GR.pagePath('producto.html')}?id=${encodeURIComponent(p.id)}" tabindex="-1" aria-hidden="true">${media(p)}${off ? `<span class="badge-off">-${off}%</span>` : ''}</a>
+        <a class="card-media" href="${GR.pagePath('producto.html')}?id=${encodeURIComponent(p.id)}" tabindex="-1" aria-hidden="true">${productArtwork(p)}${off ? `<span class="badge-off">-${off}%</span>` : ''}</a>
         <div class="card-body">
           <span class="card-cat">${GR.esc(GR.cat(p.categoria).nombre)}${p.marca ? ` · ${GR.esc(p.marca)}` : ''}</span>
           <h3 class="card-title"><a href="${GR.pagePath('producto.html')}?id=${encodeURIComponent(p.id)}">${GR.esc(p.nombre)}</a></h3>

@@ -731,6 +731,41 @@
   GR.uid = (p = 'id') => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   GR.money = (n) => 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   GR.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const PRODUCT_BRAND_LOGOS = {
+    ricoh: 'img/marcas/ricoh.png',
+    'konica minolta': 'img/marcas/konica-minolta.png',
+    canon: 'img/marcas/canon.png',
+    hp: 'img/marcas/hp.png',
+    'hewlett packard': 'img/marcas/hp.png',
+  };
+  GR.productArtwork = (product, source, options = {}) => {
+    const brand = String(product && product.marca || '').trim();
+    const brandKey = brand.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const productNameKey = String(product && product.nombre || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const inferredBrandKey = !brand
+      ? Object.keys(PRODUCT_BRAND_LOGOS).find((name) => ` ${productNameKey} `.includes(` ${name} `)) || ''
+      : '';
+    const logoKey = brandKey || inferredBrandKey;
+    const brandLogo = PRODUCT_BRAND_LOGOS[logoKey] ||
+      Object.entries(PRODUCT_BRAND_LOGOS).find(([name]) => logoKey.startsWith(`${name} `))?.[1] || '';
+    const alt = GR.esc(options.alt || '');
+    const loading = options.loading === 'eager' ? 'eager' : 'lazy';
+    const zoom = options.zoom ? ` data-zoom tabindex="0" role="button" aria-label="Ampliar imagen de ${GR.esc(product && product.nombre)}"` : '';
+    const image = source
+      ? `<img class="product-artwork-image" src="${GR.esc(GR.assetPath(source))}" alt="${alt}" loading="${loading}"${zoom}>`
+      : `<span class="product-artwork-placeholder">${options.placeholder || ''}</span>`;
+    const brandMark = brandLogo
+      ? `<img class="product-artwork-brand-logo" src="${GR.esc(GR.assetPath(brandLogo))}" alt="" loading="lazy">`
+      : brand ? `<span class="product-artwork-brand">${GR.esc(brand)}</span>` : '';
+    return `
+      <span class="product-artwork">
+        ${image}
+        <span class="product-artwork-signature" aria-hidden="true">
+          ${brandMark}
+          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser-transparente.png'))}" alt="" loading="lazy">
+        </span>
+      </span>`;
+  };
 
   // ── Catálogo ───────────────────────────────────────────────────────────
   const DEFAULT_CATEGORIAS = window.GRINSER_CATEGORIAS || [

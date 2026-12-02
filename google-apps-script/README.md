@@ -31,7 +31,7 @@ El panel sincroniza productos al crear, editar, eliminar o registrar movimientos
 - Si ya había una pestaña **Usuarios** creada manualmente, verifica que sus columnas correspondan a `id`, `nombre`, `email`, `telefono`, `password_salt`, `password_hash`, `rol`, `activo`, `creado` y `dni`. Ejecuta `setupGrinserSheets` después de actualizar el script para añadir la columna nueva. No compartas la hoja ni concedas acceso a esta pestaña.
 - La autenticación es un prototipo basado en Apps Script y una clave administrativa compartida; usa HTTPS, protege la hoja y la clave, y no reutilices contraseñas sensibles.
 
-En el editor de productos también puedes elegir imágenes desde el dispositivo. Se suben a Google Drive con acceso de lectura mediante enlace y se guarda su URL en el catálogo. Se admiten JPG, PNG, WebP y GIF de hasta 5 MB cada uno; esta función requiere desplegar la versión actualizada de `Code.gs` y autorizar el acceso a Drive con la cuenta propietaria del script. Cualquier persona con el enlace podrá ver esas imágenes.
+En el editor de productos también puedes elegir imágenes desde el dispositivo. Antes de subirlas, el panel quita el fondo en el navegador y convierte la imagen a PNG transparente (la primera vez descarga el modelo de IA desde jsDelivr). Se suben a Google Drive con acceso de lectura mediante enlace y se guarda su URL en el catálogo. Se admiten JPG, PNG, WebP y GIF de hasta 5 MB cada uno; esta función requiere desplegar la versión actualizada de `Code.gs` y autorizar el acceso a Drive con la cuenta propietaria del script. Cualquier persona con el enlace podrá ver esas imágenes. En la tienda, cada imagen muestra una franja pequeña con la marca del campo **Marca** y el logo transparente de Grinser, tanto si se sube el archivo como si se pega un enlace. Es una superposición visual y no modifica la imagen original; no añade el modelo del producto.
 
 ## Cambiar la cuenta de Google Drive para las imagenes
 
@@ -63,7 +63,7 @@ Navidad muestra el gorro integrado en el logo y nieve; Año Nuevo muestra fuegos
 
 La tienda abierta en la misma sesión del navegador recibe los cambios del panel inmediatamente. En otros dispositivos, consulta Sheets cada 15 segundos mientras la pestaña está visible y al volver a ella. Para muchos visitantes, ese sondeo frecuente puede alcanzar las cuotas de Apps Script; un sitio de alto tráfico necesita un backend con actualizaciones en tiempo real.
 
-Al publicar cambios de código, sube también los archivos HTML y JavaScript actualizados y las imágenes `img/logo-grinser-navidad.png` e `img/logo-grinser-fiestas-patrias.png`. Después de la primera publicación, recarga una vez las pestañas abiertas para que carguen la nueva versión; las siguientes actualizaciones del catálogo ya se aplican sin recargar.
+Al publicar cambios de código, sube también los archivos HTML y JavaScript actualizados, las imágenes `img/logo-grinser-navidad.png` e `img/logo-grinser-fiestas-patrias.png` y los logotipos de marca en `img/marcas/`. Después de la primera publicación, recarga una vez las pestañas abiertas para que carguen la nueva versión; las siguientes actualizaciones del catálogo ya se aplican sin recargar.
 
 Si la tienda muestra un error `401`, revisa en **Gestionar implementaciones** que la aplicación web permita acceso a **Cualquier persona**. Si `GRINSER_ADMIN_KEY` todavía no está configurada, Apps Script también rechazará las escrituras hasta agregarla en las propiedades del proyecto.
 

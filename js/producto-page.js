@@ -42,7 +42,11 @@
     return `
       <div class="pd-gallery">
         <div class="pd-main" ${n > 1 ? 'tabindex="0"' : ''} aria-roledescription="galería" aria-label="Fotos de ${GR.esc(product.nombre)}">
-          ${n ? `<img src="${GR.esc(GR.assetPath(list[i]))}" alt="${GR.esc(product.nombre)}${n > 1 ? `, foto ${i + 1} de ${n}` : ''}" data-zoom tabindex="0" role="button" aria-label="Ampliar imagen de ${GR.esc(product.nombre)}">`
+          ${n ? GR.productArtwork(product, list[i], {
+            alt: `${product.nombre}${n > 1 ? `, foto ${i + 1} de ${n}` : ''}`,
+            loading: 'eager',
+            zoom: true,
+          })
             : `<span class="pd-placeholder ph-${GR.esc(product.categoria)}">${GR.icon(GR.cat(product.categoria).icon, 96)}</span>`}
           ${n ? '<span class="pd-zoom-hint" aria-hidden="true">Haz clic para ampliar</span>' : ''}
           ${n > 1 ? `

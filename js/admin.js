@@ -361,6 +361,91 @@
     renderGalleryDraft();
   }
 
+  // El quitador de fondo (WASM + modelo de IA) se carga solo la primera vez que se sube una imagen.
+  const BG_REMOVAL_MODULE = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs';
+  let backgroundRemoverPromise = null;
+
+  function loadBackgroundRemover() {
+    if (!backgroundRemoverPromise) {
+      backgroundRemoverPromise = import(BG_REMOVAL_MODULE)
+        .then((module) => module.removeBackground)
+        .catch((error) => {
+          backgroundRemoverPromise = null;
+          throw error;
+        });
+    }
+    return backgroundRemoverPromise;
+  }
+
+  // Fotos de estudio con fondo blanco/liso: se borra solo el fondo conectado a los bordes.
+  // Conserva por completo envases oscuros o de color, que la IA puede recortar mal.
+  async function removePlainBackground(file) {
+    const bitmap = await createImageBitmap(file);
+    const w = bitmap.width;
+    const h = bitmap.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    const image = ctx.getImageData(0, 0, w, h);
+    const d = image.data;
+    const TOL = 40;
+    const isBg = (i) => d[i * 4 + 3] < 20 || (255 - d[i * 4] < TOL && 255 - d[i * 4 + 1] < TOL && 255 - d[i * 4 + 2] < TOL);
+    // Solo se aplica si casi todo el borde ya es fondo claro; si no, se usa la IA.
+    let border = 0;
+    let bgBorder = 0;
+    const probe = (x, y) => { border++; if (isBg(y * w + x)) bgBorder++; };
+    for (let x = 0; x < w; x++) { probe(x, 0); probe(x, h - 1); }
+    for (let y = 1; y < h - 1; y++) { probe(0, y); probe(w - 1, y); }
+    if (bgBorder / border < 0.95) return null;
+    const seen = new Uint8Array(w * h);
+    const stack = [];
+    const push = (x, y) => { const i = y * w + x; if (!seen[i] && isBg(i)) { seen[i] = 1; stack.push(i); } };
+    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+    for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % w;
+      const y = (i / w) | 0;
+      if (x > 0) push(x - 1, y);
+      if (x < w - 1) push(x + 1, y);
+      if (y > 0) push(x, y - 1);
+      if (y < h - 1) push(x, y + 1);
+    }
+    for (let i = 0; i < w * h; i++) if (seen[i]) d[i * 4 + 3] = 0;
+    ctx.putImageData(image, 0, 0);
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  }
+
+  // Devuelve un PNG con fondo transparente. Si falla, no se sube la imagen original con fondo.
+  async function removeImageBackground(file) {
+    try {
+      const plain = await removePlainBackground(file);
+      if (plain) return plain;
+    } catch (error) { /* se intenta con la IA */ }
+    let removeBackground;
+    try {
+      removeBackground = await loadBackgroundRemover();
+    } catch (error) {
+      throw new Error('No se pudo cargar el quitador de fondo. Revisa tu conexión e inténtalo de nuevo.');
+    }
+    try {
+      return await removeBackground(file, { output: { format: 'image/png' } });
+    } catch (error) {
+      throw new Error('No se pudo quitar el fondo de la imagen. Prueba con otra foto.');
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
   async function uploadProductImage(file) {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     if (!allowedTypes.includes(file.type)) throw new Error('Elige una imagen JPG, PNG, WebP o GIF.');
@@ -373,16 +458,13 @@
       if (key == null || !key.trim()) throw new Error('Se canceló la subida de la imagen.');
       sheetsWriteKey = key.trim();
     }
-    const base64 = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-      reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
-      reader.readAsDataURL(file);
-    });
+    GR.toast('Quitando el fondo de la imagen…');
+    const cutout = await removeImageBackground(file);
+    const base64 = await blobToBase64(cutout);
     try {
       const result = await GR.uploadImageToSheets(sheetsWriteKey, {
-        filename: file.name,
-        mimeType: file.type,
+        filename: `${file.name.replace(/\.[^.]+$/, '') || 'imagen'}.png`,
+        mimeType: 'image/png',
         base64,
       });
       if (!result.data || !result.data.url) throw new Error('Google Drive no devolvió la URL de la imagen.');
@@ -442,8 +524,10 @@
       : oferta != null && precio > 0 ? 'La oferta debe ser menor al precio de venta.' : 'Se calcula solo.';
     $('#pf-final-hint').classList.toggle('is-warn', oferta != null && precio > 0 && !valida);
     const url = f.imagen.value.trim();
-    $('#pf-preview').innerHTML = url ? `<img src="${GR.esc(GR.assetPath(url))}" alt="Vista previa">` : GR.icon('image', 26);
-    const img = $('#pf-preview img');
+    $('#pf-preview').innerHTML = url
+      ? GR.productArtwork({ marca: f.marca.value }, url, { alt: 'Vista previa', loading: 'eager' })
+      : GR.icon('image', 26);
+    const img = $('#pf-preview .product-artwork-image');
     if (img) img.addEventListener('error', () => { $('#pf-preview').innerHTML = GR.icon('image', 26); }, { once: true });
   }
 
@@ -1158,7 +1242,7 @@
       if (b.dataset.specDel) { specsDraft = specsDraft.filter((_, k) => k !== Number(b.dataset.specDel)); renderSpecsDraft(); }
     });
     $('#p-dialog').addEventListener('cancel', (e) => { if (imageUploading) e.preventDefault(); });
-    $('#p-form').addEventListener('input', (e) => { if (['precio', 'precio_oferta', 'imagen'].includes(e.target.name)) updateProductPreview(); });
+    $('#p-form').addEventListener('input', (e) => { if (['precio', 'precio_oferta', 'imagen', 'marca'].includes(e.target.name)) updateProductPreview(); });
     $('#u-form').addEventListener('submit', (e) => { e.preventDefault(); createUser(); });
     $('#c-form').addEventListener('submit', (e) => { e.preventDefault(); saveCategory(); });
     $('#stock-form').addEventListener('submit', (e) => { e.preventDefault(); saveStockMovement(); });

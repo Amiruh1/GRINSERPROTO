@@ -15,9 +15,10 @@
   };
   GR.shortMoney = (value) => `S/ ${GR.priceNumber(value)}`;
 
-  GR.productMedia = (product, size = 54) => product.imagen
-    ? `<img src="${GR.esc(GR.assetPath(product.imagen))}" alt="${GR.esc(product.nombre)}" loading="lazy">`
-    : `<span class="pc-ph ph-${GR.esc(product.categoria)}">${GR.icon(GR.cat(product.categoria).icon, size)}</span>`;
+  GR.productMedia = (product, size = 54) => GR.productArtwork(product, product.imagen, {
+    alt: '',
+    placeholder: `<span class="pc-ph ph-${GR.esc(product.categoria)}">${GR.icon(GR.cat(product.categoria).icon, size)}</span>`,
+  });
 
   GR.productCard = (product) => {
     const final = GR.precioFinal(product);
