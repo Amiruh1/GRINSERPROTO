@@ -55,7 +55,7 @@ En **Panel de empresa → Eventos**, habilita las temporadas que quieras ofrecer
 
 La configuración se guarda en la pestaña **Eventos** y se comparte con todos los visitantes. Las fechas automáticas son:
 
-- Navidad: 24 y 25 de diciembre.
+- Navidad: del 1 al 25 de diciembre.
 - Año Nuevo: 31 de diciembre y 1 de enero.
 - Fiestas Patrias: 28 y 29 de julio.
 

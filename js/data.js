@@ -744,7 +744,7 @@
   GR.CATEGORIAS = Array.isArray(storedCategories) ? storedCategories : DEFAULT_CATEGORIAS;
   GR.saveCategories = (categories) => GR.write('categorias', categories);
   const EVENT_DEFINITIONS = [
-    { id: 'navidad', name: 'Navidad', schedule: '24 y 25 de diciembre', icon: '🎄', dates: [[12, 24], [12, 25]], banner: '¡Feliz Navidad!', description: 'Gorro navideño en el logo y copos de nieve en la tienda.' },
+    { id: 'navidad', name: 'Navidad', schedule: 'Del 1 al 25 de diciembre', icon: '🎄', dates: Array.from({ length: 25 }, (_, index) => [12, index + 1]), banner: '¡Feliz Navidad!', description: 'Gorro navideño en el logo y copos de nieve en la tienda.' },
     { id: 'ano_nuevo', name: 'Año Nuevo', schedule: '31 de diciembre y 1 de enero', icon: '🎆', dates: [[12, 31], [1, 1]], banner: '¡PRÓSPERO AÑO NUEVO!', description: 'Fuegos artificiales animados y un saludo especial en la tienda.' },
     { id: 'fiestas_patrias', name: 'Fiestas Patrias', schedule: '28 y 29 de julio', icon: '🇵🇪', dates: [[7, 28], [7, 29]], banner: '¡Felices Fiestas Patrias!', description: 'Escarapela rojiblanca en el logo.' },
   ];
