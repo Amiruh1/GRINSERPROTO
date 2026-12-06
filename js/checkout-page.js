@@ -210,13 +210,24 @@
     const yapeOff = yape && subtotal + cardFee(subtotal) > (CULQI.yapeMax || 2000);
     const fee = cardFee(subtotal);
     return `
-      <ul class="pay-accepts" aria-label="Tarjetas aceptadas">
-        <li>Visa</li><li>Mastercard</li><li>American Express</li><li>Diners Club</li>${yape ? `<li class="${yapeOff ? 'off' : ''}">Yape</li>` : ''}
-      </ul>
-      <p class="pay-info warn">${GR.icon('info', 16)} <span>Los pagos con tarjeta tienen un recargo del ${pct} (${GR.money(fee)}) por la comisión de la pasarela. Total a pagar: <b>${GR.money(subtotal + fee)}</b>.</span></p>
-      <p class="pay-info">${GR.icon('lock', 16)} Al confirmar se abrirá la ventana segura de Culqi. Ahí ingresas los datos de tu tarjeta: Grinser no los ve ni los guarda.</p>
-      ${yapeOff ? `<p class="pay-info warn">${GR.icon('info', 16)} Yape acepta pagos de hasta ${GR.money(CULQI.yapeMax || 2000)}. Para este pedido usa tarjeta.</p>` : ''}
-      ${demo ? `<p class="pay-info warn">${GR.icon('info', 16)} Modo demostración: falta configurar la llave pública de Culqi. El pedido se registrará como pago de prueba, sin cobro.</p>` : ''}`;
+      <div class="pay-panel">
+        <header class="pay-panel-head"><small>Pago con tarjeta de débito o crédito</small><b>Pasarela segura Culqi</b></header>
+        <div class="pay-panel-body">
+          <div class="pay-card-box">
+            <ul class="pay-accepts" aria-label="Tarjetas aceptadas">
+              <li>Visa</li><li>Mastercard</li><li>American Express</li><li>Diners Club</li>${yape ? `<li class="${yapeOff ? 'off' : ''}">Yape</li>` : ''}
+            </ul>
+            <dl class="pay-card-sum">
+              <div><dt>Productos</dt><dd>${GR.money(subtotal)}</dd></div>
+              <div><dt>Recargo por tarjeta (${pct})</dt><dd>${GR.money(fee)}</dd></div>
+              <div class="tot"><dt>Total a pagar</dt><dd>${GR.money(subtotal + fee)}</dd></div>
+            </dl>
+          </div>
+          <p class="pay-info">${GR.icon('lock', 16)} <span>Al confirmar se abrirá la ventana segura de Culqi. Ahí ingresas los datos de tu tarjeta: Grinser no los ve ni los guarda.</span></p>
+          ${yapeOff ? `<p class="pay-info warn">${GR.icon('info', 16)} <span>Yape acepta pagos de hasta ${GR.money(CULQI.yapeMax || 2000)}. Para este pedido usa tarjeta.</span></p>` : ''}
+          ${demo ? `<p class="pay-info warn">${GR.icon('info', 16)} <span>Modo demostración: falta configurar la llave pública de Culqi. El pedido se registrará como pago de prueba, sin cobro.</span></p>` : ''}
+        </div>
+      </div>`;
   }
 
   function stepPago(subtotal) {
