@@ -733,6 +733,15 @@ function replaceSheet_(spreadsheet, name, headers, rows, textColumns) {
 //    Si Culqi devuelve la orden ya pagada, se verifica su estado en Culqi antes de registrar el pedido.
 // El monto siempre se recalcula aquí con los precios y el stock de la hoja: no se confía en el navegador.
 const CULQI_ORDERS_URL = 'https://api.culqi.com/v2/orders';
+// Recargo por pagar con Culqi (tarjeta): 5 %. Debe coincidir con «recargo» de js/culqi-config.js.
+const CARD_FEE_RATE = 0.05;
+
+/** Suma el recargo de Culqi al total de productos: { ...priced, fee, total, amount } con el monto a cobrar. */
+function withCardFee_(priced) {
+  const fee = Math.round(priced.total * CARD_FEE_RATE * 100) / 100;
+  const total = Math.round((priced.total + fee) * 100) / 100;
+  return Object.assign({}, priced, { subtotal: priced.total, fee: fee, total: total, amount: Math.round(total * 100) });
+}
 
 function culqiSecret_() {
   const secretKey = String(PropertiesService.getScriptProperties().getProperty(CULQI_SECRET_PROPERTY) || '').trim();
@@ -946,8 +955,9 @@ function createCulqiOrder_(parameters, nonce) {
   const data = readCheckout_(parameters);
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error('No hay una hoja vinculada a este proyecto.');
-  const priced = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
-  checkExpectedTotal_(parameters, priced.total);
+  const products = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
+  checkExpectedTotal_(parameters, products.total); // el navegador envía el total de productos (sin recargo)
+  const priced = withCardFee_(products);
   const orderId = newOrderId_();
   const result = culqiRequest_('post', CULQI_ORDERS_URL, secretKey, {
     amount: priced.amount,
@@ -989,8 +999,9 @@ function chargeWithCulqi_(parameters, nonce) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const priced = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
-    checkExpectedTotal_(parameters, priced.total);
+    const products = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
+    checkExpectedTotal_(parameters, products.total); // el navegador envía el total de productos (sin recargo)
+    const priced = withCardFee_(products);
     const orderId = validOrderId_(parameters.pedidoId) ? String(parameters.pedidoId) : newOrderId_();
     const payment = token
       ? chargeToken_(secretKey, token, priced, orderId, data)
@@ -1011,12 +1022,13 @@ function chargeWithCulqi_(parameters, nonce) {
       data.receiptType === 'factura' ? String(data.receipt.ruc) : '',
       data.receiptType === 'factura' ? String(data.receipt.razon_social).trim().slice(0, 150) : '',
       priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
-      priced.total, payment.method, payment.id, String(data.order.notas || '').trim().slice(0, 500),
+      priced.total, `${payment.method} (recargo ${Math.round(CARD_FEE_RATE * 100)} %: S/ ${priced.fee.toFixed(2)})`,
+      payment.id, String(data.order.notas || '').trim().slice(0, 500),
       ...orderAddressColumns_(data),
     ]);
     SpreadsheetApp.flush();
     return registrationResult_(nonce, true, 'Pago aprobado.', {
-      pedido: orderId, cargo: payment.id, total: priced.total, metodo: payment.method,
+      pedido: orderId, cargo: payment.id, total: priced.total, recargo: priced.fee, metodo: payment.method,
       items: priced.lines.map((line) => ({ id: line.id, nombre: line.nombre, cantidad: line.cantidad, precio: line.precio })),
     });
   } finally {

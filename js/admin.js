@@ -88,7 +88,7 @@
   async function refreshCatalogFromSheets() {
     if (!GR.sheetsConfigured || catalogRefreshInProgress ||
         catalogSyncing || eventSyncing || document.visibilityState !== 'visible' ||
-        ['#p-dialog', '#c-dialog', '#stock-dialog'].some((selector) => $(selector).open)) return;
+        ['#p-dialog', '#c-dialog', '#stock-dialog', '#l-dialog'].some((selector) => $(selector).open)) return;
     catalogRefreshInProgress = true;
     try {
       const changed = await GR.refreshCatalog();
@@ -627,66 +627,90 @@
     renderSales();
   }
 
+  // ── Rótulos de envío (A4 horizontal) ─────────────────────────────────────
+  const norm = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+  /** ¿El pedido incluye una fotocopiadora? (por la categoría del producto; si no existe, por el nombre). */
+  function orderHasCopier(order) {
+    return (Array.isArray(order.items) ? order.items : []).some((item) => {
+      const product = products.find((p) => p.id === item.id);
+      if (product) return norm(product.categoria) === 'fotocopiadoras';
+      return /fotocopiadora|copiadora/.test(norm(item.nombre));
+    });
+  }
+
+  /** Destino del rótulo: solo la provincia en Lima; provincia y departamento fuera de Lima. */
+  function labelDestination(provincia, departamento) {
+    const prov = String(provincia || '').trim();
+    const dep = String(departamento || '').trim();
+    if (!dep || norm(dep) === 'lima') return prov || dep;
+    return prov ? `${prov} — ${dep}` : dep;
+  }
+
   function printOrderLabel(orderId, branded = true, fragile = false) {
     const orders = GR.sheetsConfigured ? remoteOrders : GR.read('pedidos', []);
     const order = orders.find((item) => item.id === orderId);
     if (!order) return GR.toast('No se encontró el pedido.', 'error');
     const address = order.direccion || {};
     const client = order.cliente || {};
-    const customer = order.nombre || address.destinatario || 'Cliente';
-    const dni = client.dni || order.dni || '';
     const receipt = order.comprobante || {};
     const isInvoice = (receipt.tipo || order.tipo_comprobante) === 'factura' && (receipt.ruc || order.ruc);
-    const docLabel = isInvoice ? 'RUC' : 'DNI';
-    const docValue = isInvoice ? (receipt.ruc || order.ruc) : dni;
-    const phone = client.telefono || order.telefono || address.telefono_contacto || '';
-    const province = address.provincia || '';
+    printLabel({
+      title: order.id,
+      nombre: order.nombre || address.destinatario || 'Cliente',
+      docTipo: isInvoice ? 'RUC' : 'DNI',
+      doc: isInvoice ? (receipt.ruc || order.ruc) : (client.dni || order.dni || ''),
+      celular: client.telefono || order.telefono || address.telefono_contacto || '',
+      provincia: address.provincia || '',
+      departamento: address.departamento || '',
+    }, { branded, fragile, copier: fragile && orderHasCopier(order) });
+  }
+
+  /** Imprime un rótulo. data: { nombre, docTipo, doc, celular, provincia, departamento, title }. */
+  function printLabel(data, { branded = true, fragile = false, copier = false } = {}) {
     const popup = window.open('', '_blank', 'width=760,height=560');
     if (!popup) return GR.toast('Permite ventanas emergentes para imprimir el rótulo.', 'error');
+    const destination = labelDestination(data.provincia, data.departamento);
     const logo = GR.esc(GR.assetPath('img/logo-grinser-transparente.png'));
     const brandHeader = branded ? `<header class="brand-header"><img src="${logo}" alt="Grinser"></header>` : '';
     const footer = branded ? `<footer class="footer"><span>RUC&nbsp; 20601873223</span><b class="web">grinser.com.pe</b><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
     const arrow = '<svg class="up-arrow" viewBox="0 0 160 500" preserveAspectRatio="none" aria-hidden="true"><path d="M80 0 160 170h-50v330H50V170H0z"/></svg>';
-    const copierWatermark = `<svg class="copier-mark" viewBox="0 0 240 200" aria-hidden="true">
-      <path d="M58 6h124l10 20H48z"/>
-      <rect x="40" y="28" width="160" height="22" rx="4"/>
-      <path d="M28 54h184a8 8 0 0 1 8 8v100a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8V62a8 8 0 0 1 8-8z"/>
-      <rect x="150" y="64" width="54" height="22" rx="3" fill="#fff"/>
-      <circle cx="160" cy="75" r="4"/><circle cx="174" cy="75" r="4"/><rect x="184" y="70" width="14" height="10" rx="2"/>
-      <rect x="36" y="100" width="168" height="10" rx="2" fill="#fff"/>
-      <rect x="36" y="122" width="168" height="16" rx="3" fill="#fff"/><rect x="104" y="127" width="32" height="5" rx="2"/>
-      <rect x="36" y="146" width="168" height="16" rx="3" fill="#fff"/><rect x="104" y="151" width="32" height="5" rx="2"/>
-      <rect x="30" y="172" width="14" height="22"/><rect x="196" y="172" width="14" height="22"/>
-      <path d="M2 94h18v14H2zM6 114h14v10H6z"/>
-    </svg>`;
-    const fragileArt = fragile ? `<section class="fragile-art" aria-label="Frágil, mantener en posición vertical">
+    // Fotocopiadora: arriba «MANIPULAR CON CUIDADO» y abajo «FOTOCOPIADORA». Otros productos: igual que antes.
+    const fragileArt = `<section class="fragile-art" aria-label="Frágil, mantener en posición vertical">
       <div class="arrows arrows-left">${arrow}${arrow}</div>
-      ${copierWatermark}
       <div class="fragile-center">
-        <span class="fragile-top">ESTE LADO ARRIBA</span>
+        <span class="fragile-top">${copier ? 'MANIPULAR CON CUIDADO' : 'ESTE LADO ARRIBA'}</span>
         <strong>FRÁGIL</strong>
-        <span class="fragile-sub">MANIPULAR CON CUIDADO</span>
+        <span class="fragile-sub">${copier ? 'FOTOCOPIADORA' : 'MANIPULAR CON CUIDADO'}</span>
         <span class="peru-flag" role="img" aria-label="Bandera del Perú"><i></i><i></i><i></i></span>
       </div>
       <div class="arrows arrows-right">${arrow}${arrow}</div>
-    </section>` : `<section class="recipient">
-      <p><b>NOMBRE:</b> <span>${GR.esc(customer)}</span></p>
-      <p><b>${docLabel}:</b> <span>${GR.esc(docValue || '—')}</span></p>
-      <p><b>CEL:</b> <span>${GR.esc(phone || '—')}</span></p>
     </section>`;
-    popup.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Rótulo ${GR.esc(order.id)}</title>
+    const row = (label, value, wrap = false) => `<div class="r-row"><dt>${label}</dt><dd class="${wrap ? 'wrap' : ''}"><span class="fit">${GR.esc(value || '—')}</span></dd></div>`;
+    const recipient = `<dl class="recipient">
+      ${row('NOMBRE', data.nombre, true)}
+      ${row(GR.esc(data.docTipo || 'DNI'), data.doc)}
+      ${row('CELULAR', data.celular)}
+    </dl>`;
+    popup.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Rótulo ${GR.esc(data.title || data.nombre || '')}</title>
       <style>
         @page{size:A4 landscape;margin:0}
         *{box-sizing:border-box}
         html,body{width:297mm;height:210mm;margin:0}
         body{font-family:Arial,Helvetica,sans-serif;color:#080808;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .label{position:relative;width:297mm;height:210mm;overflow:hidden;padding:4mm 6mm 3mm;background:#fff;display:flex;flex-direction:column}
+        .label{position:relative;width:297mm;height:210mm;overflow:hidden;padding:5mm 8mm 3mm;background:#fff;display:flex;flex-direction:column}
         .brand-header{height:31mm;flex:none;display:flex;justify-content:center;align-items:center}
         .brand-header img{width:125mm;max-height:29mm;object-fit:contain}
-        .recipient{flex:1;padding:2mm 4mm 4mm;display:flex;flex-direction:column;justify-content:center;gap:6mm}
-        .recipient p{margin:0;font-size:44pt;line-height:1.1;font-weight:700;color:#000;overflow-wrap:anywhere}
-        .recipient b{font-weight:900}
-        .province{height:23mm;flex:none;display:flex;align-items:center;justify-content:center;border-top:1.4mm solid #176a8a;border-bottom:1.4mm solid #176a8a;font-size:29pt;font-weight:500;letter-spacing:2pt;text-align:center;text-transform:uppercase;padding:1mm 7mm}
+        .recipient{flex:1;margin:0;padding:4mm 2mm;display:flex;flex-direction:column;justify-content:center;min-height:0}
+        .r-row{display:grid;grid-template-columns:62mm 1fr;align-items:center;gap:6mm;padding:4.5mm 0;border-bottom:.6mm solid #d5d9e0}
+        .r-row:last-child{border-bottom:0}
+        .r-row dt{font-size:24pt;font-weight:900;letter-spacing:1pt;color:#176a8a;text-transform:uppercase}
+        .r-row dd{margin:0;min-width:0;overflow:hidden;white-space:nowrap}
+        .r-row dd.wrap{white-space:normal}.r-row dd.wrap .fit{display:block}
+        .r-row .fit{display:inline-block;font-size:44pt;font-weight:800;line-height:1.1;color:#000;text-transform:uppercase}
+        .destination{flex:none;display:flex;align-items:center;justify-content:center;gap:7mm;min-height:24mm;padding:2mm 7mm;border-top:1.4mm solid #176a8a;border-bottom:1.4mm solid #176a8a;text-align:center}
+        .destination small{font-size:13pt;font-weight:800;letter-spacing:3pt;color:#176a8a}
+        .destination b{font-size:30pt;font-weight:800;letter-spacing:2pt;text-transform:uppercase;white-space:nowrap}
         .footer{height:16mm;flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:4mm;padding:2mm 0 0;font-size:12pt}
         .web{justify-self:center;color:#245e9e;font-size:13pt;font-weight:800}
         .wa{justify-self:end;display:flex;align-items:center;gap:3mm;font-weight:800;white-space:nowrap}.wa svg{width:8mm;height:8mm;color:#25d366}
@@ -694,7 +718,6 @@
         .arrows{position:absolute;top:2mm;bottom:2mm;display:flex;gap:5mm}
         .arrows-left{left:0}.arrows-right{right:0}
         .up-arrow{height:100%;width:30mm;fill:#050505}
-        .copier-mark{position:absolute;left:50%;top:50%;width:120mm;transform:translate(-50%,-50%);fill:#000;opacity:.07;z-index:0}
         .fragile-center{display:flex;flex-direction:column;align-items:center;gap:4mm;z-index:1}
         .fragile-top{font-size:15pt;font-weight:800;letter-spacing:5pt}
         .fragile-center strong{font-size:74pt;line-height:1;font-weight:900;letter-spacing:2pt;color:#d9102a;padding:3mm 6mm;border-top:2.2mm solid #050505;border-bottom:2.2mm solid #050505}
@@ -704,11 +727,59 @@
         @media print{html,body{width:297mm;height:210mm}.label{break-after:avoid}}
       </style></head><body><main class="label ${branded ? 'branded' : ''} ${fragile ? 'is-fragile' : ''}">
         ${brandHeader}
-        ${fragileArt}
-        ${!fragile && province ? `<div class="province">${GR.esc(province)}</div>` : ''}
+        ${fragile ? fragileArt : recipient}
+        ${!fragile && destination ? `<div class="destination"><small>DESTINO</small><b class="fit-dest">${GR.esc(destination)}</b></div>` : ''}
         ${footer}
-      </main><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+      </main><script>
+        // Los textos largos se achican hasta entrar (el nombre puede usar hasta 2 líneas), así todos los rótulos tienen el mismo formato.
+        function fit(el, box, min){let size=parseFloat(getComputedStyle(el).fontSize);const wrap=box.classList.contains('wrap');const over=()=>wrap?el.offsetHeight>size*1.1*2+2:el.scrollWidth>box.clientWidth;while(over()&&size>min){size-=1;el.style.fontSize=size+'px';}}
+        window.onload=()=>{
+          document.querySelectorAll('.fit').forEach((el)=>fit(el, el.parentElement, 20));
+          const dest=document.querySelector('.fit-dest'); if(dest) fit(dest, dest.parentElement, 18);
+          setTimeout(()=>window.print(),300);
+        };
+      <\/script></body></html>`);
     popup.document.close();
+  }
+
+  // ── Crear rótulo a mano (botón «Crear rótulo» en Ventas) ─────────────────
+  function openLabelMaker() {
+    const form = $('#l-form');
+    form.reset();
+    $('#l-err').hidden = true;
+    syncLabelMaker();
+    $('#l-dialog').showModal();
+    form.elements.nombre.focus();
+  }
+
+  function syncLabelMaker() {
+    const form = $('#l-form').elements;
+    const fragile = form.tipo.value === 'fragil';
+    document.querySelectorAll('#l-form [data-l-recipient]').forEach((el) => { el.hidden = fragile; });
+    document.querySelectorAll('#l-form [data-l-fragile]').forEach((el) => { el.hidden = !fragile; });
+    const ruc = form.docTipo.value === 'RUC';
+    form.doc.maxLength = ruc ? 11 : 8;
+    form.doc.placeholder = ruc ? '11 dígitos' : '8 dígitos';
+    form.doc.value = form.doc.value.replace(/\D/g, '').slice(0, form.doc.maxLength);
+    form.celular.value = form.celular.value.replace(/\D/g, '').slice(0, 9);
+  }
+
+  function printLabelMaker() {
+    const form = $('#l-form').elements;
+    const fragile = form.tipo.value === 'fragil';
+    const options = { branded: form.branded.checked, fragile, copier: fragile && form.copier.checked };
+    if (fragile) { printLabel({ title: 'FRÁGIL' }, options); $('#l-dialog').close(); return; }
+    const data = {
+      nombre: form.nombre.value.trim(), docTipo: form.docTipo.value, doc: form.doc.value.trim(),
+      celular: form.celular.value.trim(), provincia: form.provincia.value.trim(), departamento: form.departamento.value.trim(),
+    };
+    const err = data.nombre.length < 3 ? 'Escribe el nombre del destinatario.'
+      : data.doc && data.doc.length !== form.doc.maxLength ? `El ${data.docTipo} debe tener ${form.doc.maxLength} dígitos.`
+      : data.celular && data.celular.length !== 9 ? 'El celular debe tener 9 dígitos.'
+      : !data.provincia && !data.departamento ? 'Indica la provincia o el departamento de destino.' : '';
+    if (err) { $('#l-err').textContent = err; $('#l-err').hidden = false; return; }
+    printLabel({ ...data, title: data.nombre }, options);
+    $('#l-dialog').close();
   }
 
   function exportSales() {
@@ -1167,6 +1238,10 @@
       renderProducts();
     });
     $('#s-export').addEventListener('click', exportSales);
+    $('#s-label').addEventListener('click', openLabelMaker);
+    $('#l-form').addEventListener('input', syncLabelMaker);
+    $('#l-form').addEventListener('change', syncLabelMaker);
+    $('#l-form').addEventListener('submit', (e) => { e.preventDefault(); printLabelMaker(); });
     $('#p-new').addEventListener('click', () => openProduct(null));
     $('#u-new').addEventListener('click', () => { $('#u-form').reset(); $('#u-err').hidden = true; $('#u-dialog').showModal(); });
     $('#c-new').addEventListener('click', () => openCategory(null));

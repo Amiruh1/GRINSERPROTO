@@ -30,7 +30,7 @@ El proyecto incluye un Apps Script en [`google-apps-script/Code.gs`](./google-ap
 
 ## Pagos con Culqi
 
-El checkout abre la ventana oficial de Culqi (tarjeta o Yape). Antes de abrirla, el Apps Script crea una **orden** en Culqi: sin orden, Culqi solo muestra tarjeta. Culqi entrega un token y el Apps Script crea el cobro con la llave secreta: recalcula el total con los precios de la hoja, revisa el stock, cobra, descuenta el stock y guarda el pedido en la pestaña **Pedidos**.
+Culqi es el método «Tarjeta de débito o crédito» (va al final de la lista de métodos de pago) y lleva un **recargo del 5 %**: `recargo` en `js/culqi-config.js` (lo que se muestra) y `CARD_FEE_RATE` en `Code.gs` (lo que se cobra) deben coincidir. Yape dentro de Culqi está apagado (`paymentMethods.yape: false`); si lo activas, el Apps Script crea antes una **orden** en Culqi, porque sin orden Culqi solo muestra tarjeta. Culqi entrega un token y el Apps Script crea el cobro con la llave secreta: recalcula el total con los precios de la hoja, revisa el stock, cobra, descuenta el stock y guarda el pedido en la pestaña **Pedidos**.
 
 1. Llave pública (`pk_test_…` o `pk_live_…`): en `js/culqi-config.js`.
 2. Llave secreta (`sk_test_…` o `sk_live_…`): en Apps Script → **Configuración del proyecto → Propiedades del script** → propiedad `CULQI_SECRET_KEY`. Nunca la pongas en la página ni en el repositorio.

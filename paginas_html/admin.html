@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261201-events-all-pages-4">
+  <link rel="stylesheet" href="../css/styles.css?v=20261206-rotulos-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -67,6 +67,7 @@
           <div class="toolbar sales-toolbar">
             <div><h2 class="tab-heading">Gestión de ventas</h2><p class="muted">Monitorea pedidos y actualiza su estado.</p></div>
             <div class="toolbar-actions">
+              <button type="button" class="btn btn-primary" id="s-label"><i data-icon="tag" data-size="16"></i> Crear rótulo</button>
               <button type="button" class="btn" id="s-export"><i data-icon="download" data-size="16"></i> Exportar CSV</button>
               <button type="button" class="btn" id="s-refresh"><i data-icon="refresh" data-size="16"></i> Actualizar</button>
             </div>
@@ -280,6 +281,31 @@
     </form>
   </dialog>
 
+  <!-- Crear rótulo -->
+  <dialog id="l-dialog" class="dlg label-dialog" aria-labelledby="l-dlg-title">
+    <form method="dialog" id="l-form" novalidate>
+      <header class="dlg-head"><h2 id="l-dlg-title">Crear rótulo</h2><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar"><i data-icon="x" data-size="18"></i></button></header>
+      <div class="dlg-body form-grid">
+        <fieldset class="span-2 l-choice">
+          <legend>Tipo de rótulo</legend>
+          <label><input type="radio" name="tipo" value="destinatario" checked> Datos del destinatario</label>
+          <label><input type="radio" name="tipo" value="fragil"> FRÁGIL</label>
+        </fieldset>
+        <label class="span-2" data-l-recipient>Nombre o razón social<input name="nombre" maxlength="120" placeholder="Ej. José Flores Meza" autocomplete="off"></label>
+        <label data-l-recipient>Documento<select name="docTipo"><option value="DNI">DNI</option><option value="RUC">RUC</option></select></label>
+        <label data-l-recipient>Número<input name="doc" inputmode="numeric" maxlength="8" placeholder="8 dígitos" autocomplete="off"></label>
+        <label class="span-2" data-l-recipient>Celular<input name="celular" inputmode="numeric" maxlength="9" placeholder="9 dígitos" autocomplete="off"></label>
+        <label data-l-recipient>Provincia<input name="provincia" maxlength="60" placeholder="Ej. Cañete" autocomplete="off"></label>
+        <label data-l-recipient>Departamento<input name="departamento" maxlength="60" placeholder="Ej. Lima" autocomplete="off"></label>
+        <p class="muted span-2 l-hint" data-l-recipient>Si el departamento es Lima se imprime solo la provincia; si es otro, provincia y departamento.</p>
+        <label class="span-2 l-check" data-l-fragile hidden><input type="checkbox" name="copier"> Es una fotocopiadora (agrega «FOTOCOPIADORA»)</label>
+        <label class="span-2 l-check"><input type="checkbox" name="branded" checked> Con logo y datos de Grinser</label>
+        <p class="err span-2" id="l-err" role="alert" hidden></p>
+      </div>
+      <footer class="dlg-foot"><button type="button" class="btn" data-dlg-close>Cancelar</button><button type="submit" class="btn btn-primary">Imprimir rótulo</button></footer>
+    </form>
+  </dialog>
+
   <!-- Formulario de usuario -->
   <dialog id="u-dialog" class="dlg" aria-labelledby="u-dlg-title">
     <form method="dialog" id="u-form" novalidate>
@@ -298,8 +324,8 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261201-home-event-5"></script>
+  <script src="../js/data.js?v=20261206-rotulos-1"></script>
   <script src="../js/auth.js?v=20261201-shirt-logo-2"></script>
-  <script src="../js/admin.js?v=product-bg-removal-2"></script>
+  <script src="../js/admin.js?v=rotulos-3"></script>
 </body>
 </html>

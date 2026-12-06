@@ -5,10 +5,11 @@
 //    como «pago de prueba» sin cobrar nada.
 window.GRINSER_CULQI = {
   publicKey: 'pk_test_YhL3FgK5y6PetEHW',
-  // Métodos que se muestran dentro de la ventana de Culqi. Culqi solo muestra Yape si el checkout recibe una
-  // «orden»: el Apps Script la crea con la llave secreta antes de abrir la ventana. Billetera, banca móvil,
-  // agentes y Cuotéalo están apagados porque el cobro de esos medios aún no está implementado.
-  paymentMethods: { tarjeta: true, yape: true, billetera: false, bancaMovil: false, agente: false, cuotealo: false },
+  // Culqi se usa solo para TARJETA de débito / crédito. Yape/Plin van como «Billetera digital» (pago directo).
+  // Para volver a mostrar Yape dentro de Culqi pon yape: true (necesita la orden que crea el Apps Script).
+  paymentMethods: { tarjeta: true, yape: false, billetera: false, bancaMovil: false, agente: false, cuotealo: false },
   // Yape acepta como máximo S/ 2 000 por pago (límite de Culqi).
   yapeMax: 2000,
+  // Recargo por pagar con tarjeta (0.05 = 5 %). Si lo cambias, cambia también CARD_FEE_RATE en Code.gs.
+  recargo: 0.05,
 };

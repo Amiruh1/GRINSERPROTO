@@ -352,6 +352,8 @@
     'Sin Grinser': 'Without Grinser',
     'FRÁGIL con Grinser': 'FRAGILE with Grinser',
     'FRÁGIL sin Grinser': 'FRAGILE without Grinser',
+    'Crear rótulo': 'Create label',
+    'Imprimir rótulo': 'Print label',
     'Selecciona una categoría': 'Select a category',
     'Agotados': 'Out of stock',
     'Cuentas locales': 'Local accounts',
@@ -1233,6 +1235,7 @@
 
   // ── Íconos (trazos de 24×24) ────────────────────────────────────────────
   const P = {
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     printer: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
     copier: '<path d="M3 11h18v9H3z"/><path d="M6 11V7h9l3 4"/><path d="M7 15h5M16 15h1"/><path d="M8 7V4h6"/>',
     drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',

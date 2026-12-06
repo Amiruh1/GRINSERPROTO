@@ -1,6 +1,6 @@
 'use strict';
 // Grinser · checkout (mismo diseño que el de Novatech): Datos → Pago → Confirmación.
-// El único método de pago es Culqi (Checkout Custom: tarjeta y Yape).
+// Métodos de pago: lista PAY_METHODS. Culqi (tarjeta de débito / crédito, con recargo) va siempre al final.
 (function () {
   const GR = window.GR;
   const $ = (s) => document.querySelector(s);
@@ -9,6 +9,19 @@
   const CULQI_SCRIPT = 'https://js.culqi.com/checkout-js';
 
   const STEPS = ['Datos', 'Pago', 'Confirmación'];
+  // Recargo por pagar con tarjeta vía Culqi (comisión de la pasarela). El Apps Script aplica el mismo % al cobrar.
+  const CARD_FEE = Number.isFinite(CULQI.recargo) ? CULQI.recargo : 0.05;
+  const cardFee = (subtotal) => Math.round(subtotal * CARD_FEE * 100) / 100;
+  const pct = `${Math.round(CARD_FEE * 1000) / 10} %`;
+  const yapeEnabled = () => CULQI.paymentMethods?.yape === true;
+  // Métodos de pago del paso 2, en orden. Los nuevos (billetera digital, transferencias…) van ANTES de Culqi.
+  const PAGOS = window.GRINSER_PAGOS || { metodos: [] };
+  const PAY_METHODS = [
+    ...(PAGOS.metodos || []).map((m) => ({ ...m, title: m.titulo, sub: m.detalle })),
+    { id: 'culqi', tipo: 'culqi', logo: 'img/pagos/culqi.png', title: 'Tarjeta de débito o crédito', sub: `Pago seguro con Culqi · +${pct} de recargo` },
+  ];
+  const methodById = (id) => PAY_METHODS.find((m) => m.id === id) || PAY_METHODS[PAY_METHODS.length - 1];
+  const feeFor = (subtotal) => (step === 2 && f.metodo === 'culqi' ? cardFee(subtotal) : 0);
   const digits = (s, max) => String(s || '').replace(/\D/g, '').slice(0, max);
   const onlyWords = (v) => String(v || '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]/g, '').replace(/\s{2,}/g, ' ').slice(0, 120);
   const NAME_RE = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]+$/;
@@ -20,7 +33,18 @@
   let errors = {};
   let done = null;      // pedido creado
   let editingAddr = null; // id de la dirección que se edita (null = nueva)
-  const f = { addr: '', nombre: '', dni: '', telefono: '', tipo_comprobante: 'boleta', ruc: '', razon_social: '', notas: '' };
+  // QR de muestra (no se puede escanear): reemplázalo por la imagen del QR real de Yape/Plin.
+  function sampleQr() {
+    const n = 25;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const finder = (x, y) => [[0, 7, 7], [1, 5, 5]].map(([o, w], k) => `<rect x="${x + o}" y="${y + o}" width="${w}" height="${w}" fill="${k ? '#fff' : '#0f2c4c'}"/>`).join('') + `<rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#0f2c4c"/>`;
+    const inFinder = (x, y) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+    let cells = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!inFinder(x, y) && rnd() > 0.52) cells += `M${x} ${y}h1v1h-1z`;
+    return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" aria-hidden="true"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/><path d="${cells}" fill="#0f2c4c"/>${finder(0, 0)}${finder(n - 7, 0)}${finder(0, n - 7)}</svg>`;
+  }
+  const f = { metodo: PAY_METHODS[PAY_METHODS.length - 1].id, addr: '', nombre: '', dni: '', telefono: '', tipo_comprobante: 'boleta', ruc: '', razon_social: '', notas: '' };
 
   // ── Direcciones guardadas (en este navegador, por usuario) ─────────────
   const addrKey = () => `direcciones_${user.id}`;
@@ -42,6 +66,7 @@
 
   function summary(items, subtotal) {
     const igv = subtotal - subtotal / 1.18; // los precios incluyen IGV (18 %)
+    const fee = feeFor(subtotal);
     return `
       <aside class="ck-card co-sum" aria-labelledby="co-sum-title">
         <h2 id="co-sum-title">Resumen del pedido</h2>
@@ -54,7 +79,8 @@
         <div class="co-row"><span>Subtotal (sin IGV)</span><span>${GR.money(subtotal - igv)}</span></div>
         <div class="co-row"><span>IGV (18 %)</span><span>${GR.money(igv)}</span></div>
         <div class="co-row"><span>Envío</span><span><small class="muted">Por coordinar</small></span></div>
-        <div class="co-total"><span>Total</span><strong>${GR.money(subtotal)}</strong></div>
+        ${fee ? `<div class="co-row co-fee"><span>Recargo pago con tarjeta (${pct})</span><span>${GR.money(fee)}</span></div>` : ''}
+        <div class="co-total"><span>Total</span><strong>${GR.money(subtotal + fee)}</strong></div>
         <ul class="co-trust">
           <li>${GR.icon('shield', 16)} Pago seguro con Culqi</li>
           <li>${GR.icon('truck', 16)} Envío a domicilio a todo el Perú</li>
@@ -120,12 +146,83 @@
       </form>`;
   }
 
-  // ── Paso 2: pago con Culqi ─────────────────────────────────────────────
-  function stepPago(total) {
+  // ── Paso 2: método de pago ─────────────────────────────────────────────
+  function methodLogo(m) {
+    if (m.logo) return `<img src="${GR.esc(GR.assetPath(m.logo))}" alt="">`;
+    if (m.tipo === 'billetera') return `<span class="pay-wallets">${(m.apps || []).map((a) => `<img src="${GR.esc(GR.assetPath(a.logo))}" alt="">`).join('')}</span>`;
+    return `<span class="pay-bank-logo">${GR.icon('bank', 18)}<b>${GR.esc(m.moneda || '')}</b></span>`;
+  }
+
+  const copyBtn = (value, label) => `<button type="button" class="pay-copy" data-copy="${GR.esc(value)}" aria-label="Copiar ${GR.esc(label)}" title="Copiar">${GR.icon('copy', 15)}</button>`;
+
+  // Recordatorio: el voucher se envía por WhatsApp (el botón aparece al confirmar, con el número de pedido).
+  const voucherNote = () => `
+      <div class="pay-wa-note">
+        <span class="pay-wa-ic">${GR.waIcon(20)}</span>
+        <span><b>Envíanos tu voucher por WhatsApp</b>Al confirmar tu pedido te aparecerá el botón de WhatsApp con tu número de pedido ya escrito: solo adjunta la captura de tu pago.</span>
+      </div>`;
+
+  function directDetail(m, subtotal) {
+    const holder = `<div class="pay-holder"><small>Titular de ${m.tipo === 'banco' ? 'las cuentas' : 'la cuenta'}</small><b>${GR.esc(m.titular || '')}</b></div>`;
+    const body = m.tipo === 'billetera' ? `
+        <div class="pay-qr-box">
+          <span class="pay-qr">${sampleQr()}</span>
+          <span class="pay-apps">${(m.apps || []).map((a) => `<img src="${GR.esc(GR.assetPath(a.logo))}" alt="${GR.esc(a.nombre)}">`).join('')}</span>
+        </div>
+        <div class="pay-num"><b>${GR.esc(m.numero)}</b>${copyBtn(m.numero.replace(/\s/g, ''), 'número')}</div>` : (m.cuentas || []).map((c) => `
+        <div class="pay-bank">
+          <span class="pay-bank-name">${c.logo ? `<img src="${GR.esc(GR.assetPath(c.logo))}" alt="${GR.esc(c.banco)}">` : GR.esc(c.banco)}</span>
+          <dl>
+            <div><dt>N° de cuenta</dt><dd>${GR.esc(c.cuenta)}</dd>${copyBtn(c.cuenta, `cuenta ${c.banco}`)}</div>
+            <div><dt>CCI</dt><dd>${GR.esc(c.cci)}</dd>${copyBtn(c.cci, `CCI ${c.banco}`)}</div>
+          </dl>
+        </div>`).join('');
+    return `
+      <div class="pay-panel">
+        <header class="pay-panel-head"><small>${GR.esc(m.cabecera)}</small><b>${GR.esc(m.nombre)}</b></header>
+        <div class="pay-panel-body">
+          ${body}
+          ${holder}
+          <p class="pay-info">${GR.icon('info', 16)} <span>Paga <b>${GR.money(subtotal)}</b>${m.moneda === 'USD' ? ' (o su equivalente en dólares)' : ''}. Confirmaremos tu pedido apenas recibamos tu voucher.</span></p>
+          ${m.nota ? `<p class="pay-info warn">${GR.icon('info', 16)} <span>${GR.esc(m.nota)}</span></p>` : ''}
+          ${voucherNote()}
+        </div>
+      </div>`;
+  }
+
+  /** Lista de métodos: el panel del método elegido va justo debajo de su opción, y luego siguen los demás. */
+  function payMethods(subtotal) {
+    return `
+      <div class="pay-methods ${PAY_METHODS.length === 1 ? 'one' : 'list'}" role="radiogroup" aria-label="Método de pago">
+        ${PAY_METHODS.map((m) => `
+          <button type="button" role="radio" data-pay="${m.id}" aria-checked="${f.metodo === m.id}" class="pay-method ${f.metodo === m.id ? 'on' : ''}">
+            <span class="pay-logo" aria-hidden="true">${methodLogo(m)}</span>
+            <span><b>${GR.esc(m.title)}</b><small>${GR.esc(m.sub)}</small></span>
+            <span class="pay-check" aria-hidden="true">${GR.icon('check', 14)}</span>
+          </button>
+          ${f.metodo === m.id ? `<div class="pay-detail">${m.id === 'culqi' ? culqiDetail(subtotal) : directDetail(m, subtotal)}</div>` : ''}`).join('')}
+      </div>`;
+  }
+
+  function culqiDetail(subtotal) {
+    const demo = !CULQI.publicKey;
+    const yape = yapeEnabled();
+    const yapeOff = yape && subtotal + cardFee(subtotal) > (CULQI.yapeMax || 2000);
+    const fee = cardFee(subtotal);
+    return `
+      <ul class="pay-accepts" aria-label="Tarjetas aceptadas">
+        <li>Visa</li><li>Mastercard</li><li>American Express</li><li>Diners Club</li>${yape ? `<li class="${yapeOff ? 'off' : ''}">Yape</li>` : ''}
+      </ul>
+      <p class="pay-info warn">${GR.icon('info', 16)} <span>Los pagos con tarjeta tienen un recargo del ${pct} (${GR.money(fee)}) por la comisión de la pasarela. Total a pagar: <b>${GR.money(subtotal + fee)}</b>.</span></p>
+      <p class="pay-info">${GR.icon('lock', 16)} Al confirmar se abrirá la ventana segura de Culqi. Ahí ingresas los datos de tu tarjeta: Grinser no los ve ni los guarda.</p>
+      ${yapeOff ? `<p class="pay-info warn">${GR.icon('info', 16)} Yape acepta pagos de hasta ${GR.money(CULQI.yapeMax || 2000)}. Para este pedido usa tarjeta.</p>` : ''}
+      ${demo ? `<p class="pay-info warn">${GR.icon('info', 16)} Modo demostración: falta configurar la llave pública de Culqi. El pedido se registrará como pago de prueba, sin cobro.</p>` : ''}`;
+  }
+
+  function stepPago(subtotal) {
     const addr = getAddrs().find((a) => a.id === f.addr);
     const entrega = addr ? `${addr.direccion_linea1}${addr.distrito ? `, ${addr.distrito}` : ''}` : 'Envío a domicilio';
-    const demo = !CULQI.publicKey;
-    const yapeOff = total > (CULQI.yapeMax || 2000);
+    const total = subtotal + feeFor(subtotal);
     return `
       <form id="co-form-pago" novalidate>
         <div class="co-review">
@@ -137,22 +234,10 @@
         <section class="pay-card" aria-labelledby="pay-title">
           <header class="pay-head">
             <span class="pay-tile">${GR.icon('card', 20)}</span>
-            <div><h2 id="pay-title">Método de pago</h2><p>Paga de forma segura con Culqi</p></div>
+            <div><h2 id="pay-title">Método de pago</h2><p>Elige cómo quieres pagar tu pedido</p></div>
           </header>
 
-          <div class="pay-methods one" role="radiogroup" aria-label="Método de pago">
-            <button type="button" role="radio" aria-checked="true" class="pay-method on">
-              <span class="pay-culqi" aria-hidden="true">culqi</span>
-              <span><b>Culqi</b><small>Tarjeta de crédito / débito${CULQI.paymentMethods?.yape !== false ? ' · Yape' : ''}</small></span>
-              <span class="pay-check" aria-hidden="true">${GR.icon('check', 14)}</span>
-            </button>
-          </div>
-          <ul class="pay-accepts" aria-label="Medios aceptados">
-            <li>Visa</li><li>Mastercard</li><li>American Express</li><li>Diners Club</li>${CULQI.paymentMethods?.yape !== false ? `<li class="${yapeOff ? 'off' : ''}">Yape</li>` : ''}
-          </ul>
-          <p class="pay-info">${GR.icon('lock', 16)} Al confirmar se abrirá la ventana segura de Culqi. Ahí ingresas los datos de tu tarjeta o tu código de Yape: Grinser no los ve ni los guarda.</p>
-          ${yapeOff ? `<p class="pay-info warn">${GR.icon('info', 16)} Yape acepta pagos de hasta ${GR.money(CULQI.yapeMax || 2000)}. Para este pedido usa tarjeta.</p>` : ''}
-          ${demo ? `<p class="pay-info warn">${GR.icon('info', 16)} Modo demostración: falta configurar la llave pública de Culqi. El pedido se registrará como pago de prueba, sin cobro.</p>` : ''}
+          ${payMethods(subtotal)}
 
           <div class="pay-divider"></div>
 
@@ -175,7 +260,7 @@
         ${err ? `<p class="err" role="alert">${GR.esc(err)}</p>` : ''}
         <div class="co-actions">
           <button type="button" class="btn co-back" data-go-step="1">${GR.icon('chevron-left', 16)} Volver</button>
-          <button type="submit" class="btn co-next" ${busy ? 'disabled' : ''}>${busy ? `<span class="spinner" aria-hidden="true"></span> ${busy === 'cobrando' ? 'Procesando pago…' : busy === 'preparando' ? 'Preparando pago…' : 'Abriendo Culqi…'}` : `${GR.icon('lock', 16)} Pagar con Culqi · ${GR.money(total)}`}</button>
+          <button type="submit" class="btn co-next" ${busy ? 'disabled' : ''}>${busy ? `<span class="spinner" aria-hidden="true"></span> ${busy === 'cobrando' ? 'Procesando pago…' : busy === 'preparando' ? 'Preparando pago…' : busy === 'registrando' ? 'Registrando pedido…' : 'Abriendo Culqi…'}` : f.metodo === 'culqi' ? `${GR.icon('lock', 16)} Pagar con tarjeta · ${GR.money(total)}` : `${GR.icon('check', 16)} Confirmar pedido · ${GR.money(total)}`}</button>
         </div>
       </form>`;
   }
@@ -183,19 +268,28 @@
   // ── Paso 3: confirmación ───────────────────────────────────────────────
   function stepOk() {
     const v = done;
-    const pagoTexto = v.pago.demo ? 'Culqi (pago de prueba)' : `Culqi · ${v.pago.metodo}`;
+    const manual = v.pago.proveedor === 'directo';
+    const pagoTexto = manual ? `${v.pago.metodo} · pendiente de verificación`
+      : v.pago.demo ? 'Tarjeta vía Culqi (pago de prueba)' : `${v.pago.metodo} vía Culqi${v.pago.recargo ? ` (incluye recargo de ${GR.money(v.pago.recargo)})` : ''}`;
     return `
       <section class="ok-page" aria-labelledby="ok-title">
         <span class="ok-badge" aria-hidden="true">${GR.icon('check', 30)}</span>
-        <h1 id="ok-title">¡Pedido confirmado!</h1>
-        <p>Tu pedido <b>${GR.esc(v.id)}</b> fue registrado correctamente. Te escribiremos a <b>${GR.esc(v.email)}</b> o al <b>${GR.esc(v.cliente.telefono)}</b> para coordinar el despacho.</p>
+        <h1 id="ok-title">${manual ? '¡Pedido registrado!' : '¡Pedido confirmado!'}</h1>
+        <p>Tu pedido <b>${GR.esc(v.id)}</b> fue registrado correctamente. ${manual ? 'Lo confirmaremos apenas recibamos tu voucher de pago.' : `Te escribiremos a <b>${GR.esc(v.email)}</b> o al <b>${GR.esc(v.cliente.telefono)}</b> para coordinar el despacho.`}</p>
+        ${manual ? `
+        <div class="ok-remind" role="note">
+          ${GR.icon('info', 20)}
+          <span><b>Último paso: envía tu voucher</b>Toca el botón de WhatsApp: el mensaje ya incluye tu número de pedido <b>${GR.esc(v.id)}</b>. Solo adjunta la captura o foto de tu pago.</span>
+        </div>` : ''}
         <dl class="ok-info">
           <div>${GR.icon('clock', 20)}<span><dt>Fecha</dt><dd>${new Date(v.fecha).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</dd></span></div>
           <div>${GR.icon('card', 20)}<span><dt>Método de pago</dt><dd>${GR.esc(pagoTexto)}</dd></span></div>
           <div>${GR.icon('tag', 20)}<span><dt>Total del pedido</dt><dd class="ok-total">${GR.money(v.total)}</dd></span></div>
         </dl>
         <div class="ok-actions">
-          <a class="btn ok-primary" href="${GR.waLink(`Hola Grinser, acabo de hacer el pedido ${v.id} por ${GR.money(v.total)}. Quisiera coordinar la entrega.`)}" target="_blank" rel="noopener">${GR.waIcon(17)} Coordinar entrega por WhatsApp</a>
+          ${manual
+            ? `<a class="btn ok-primary" href="${GR.waLink(`Hola Grinser, hice el pedido ${v.id} por ${GR.money(v.total)} y pagué con ${v.pago.metodo}. Te adjunto mi voucher de pago.`)}" target="_blank" rel="noopener">${GR.waIcon(17)} Enviar voucher por WhatsApp</a>`
+            : `<a class="btn ok-primary" href="${GR.waLink(`Hola Grinser, acabo de hacer el pedido ${v.id} por ${GR.money(v.total)}. Quisiera coordinar la entrega.`)}" target="_blank" rel="noopener">${GR.waIcon(17)} Coordinar entrega por WhatsApp</a>`}
           <a href="${GR.pagePath('productos.html')}" class="btn ok-secondary">${GR.icon('cart', 17)} Seguir comprando</a>
         </div>
       </section>`;
@@ -307,7 +401,7 @@
   async function openCulqi(total, culqiOrder, onPaid) {
     await loadCulqi();
     const methods = { ...(CULQI.paymentMethods || { tarjeta: true, yape: true }) };
-    if (total > (CULQI.yapeMax || 2000) || !culqiOrder) methods.yape = false;
+    if (!yapeEnabled() || total > (CULQI.yapeMax || 2000) || !culqiOrder) methods.yape = false;
     const [firstName, ...rest] = f.nombre.trim().split(/\s+/);
     const settings = { title: 'Grinser', currency: 'PEN', amount: Math.round(total * 100) };
     // Sin «order», Culqi solo muestra tarjeta: la orden la crea el Apps Script con la llave secreta.
@@ -369,7 +463,7 @@
     const pedido = {
       id: charged?.pedido || ('GR-' + Array.from(crypto.getRandomValues(new Uint8Array(4))).map((byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase().slice(0, 8)),
       usuario: user.id, nombre: f.nombre.trim(), email: user.email, fecha: new Date().toISOString(),
-      total: charged ? charged.total : subtotal, estado: charged ? 'pagado' : 'pendiente',
+      total: charged ? charged.total : subtotal + (pago.recargo || 0), estado: charged ? 'pagado' : 'pendiente',
       items: charged?.items || items.map((i) => ({ id: i.id, nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
       cliente: { nombre: f.nombre.trim(), dni: f.dni, telefono: f.telefono },
       direccion: addr ? { ...addr } : null,
@@ -420,7 +514,7 @@
       });
       preparedOrder = null;
       busy = false;
-      createOrder({ proveedor: 'culqi', metodo: charged.metodo, cargo: charged.cargo, estado: 'pagado' }, charged);
+      createOrder({ proveedor: 'culqi', metodo: charged.metodo, cargo: charged.cargo, recargo: charged.recargo || 0, estado: 'pagado' }, charged);
     } catch (ex) {
       busy = false;
       err = ex.message;
@@ -439,8 +533,18 @@
     if (Object.keys(e).length) return fail(e);
     errors = {};
     const { subtotal } = GR.cartTotals();
+    if (f.metodo !== 'culqi') {
+      // Billetera digital / transferencia: el pedido queda pendiente hasta verificar el comprobante.
+      const m = methodById(f.metodo);
+      busy = 'registrando'; render();
+      await createOrder({ proveedor: 'directo', metodo: m.titulo, estado: 'pendiente' });
+      busy = false;
+      if (step !== 3) render();
+      return;
+    }
+    const fee = cardFee(subtotal);
     if (!CULQI.publicKey) {
-      createOrder({ proveedor: 'culqi', demo: true, metodo: 'Prueba', estado: 'sin cobro' });
+      createOrder({ proveedor: 'culqi', demo: true, metodo: 'Prueba', recargo: fee, estado: 'sin cobro' });
       return;
     }
     if (!GR.sheetsConfigured) {
@@ -452,7 +556,7 @@
     try {
       // Yape necesita una orden de Culqi. Se crea una por carrito (se reutiliza si el cliente cierra y vuelve a abrir).
       let culqiOrder = '';
-      const yapeOn = CULQI.paymentMethods?.yape !== false && subtotal <= (CULQI.yapeMax || 2000);
+      const yapeOn = yapeEnabled() && subtotal + fee <= (CULQI.yapeMax || 2000);
       if (yapeOn) {
         const items = GR.cartItems();
         const firma = JSON.stringify([items.map((i) => [i.id, i.cantidad]), subtotal]);
@@ -469,7 +573,7 @@
         }
         culqiOrder = preparedOrder?.order || '';
       }
-      await openCulqi(subtotal, culqiOrder, chargeToken);
+      await openCulqi(subtotal + fee, culqiOrder, chargeToken); // el servidor cobra el mismo monto (con recargo)
     } catch (ex) {
       err = ex.message;
     } finally {
@@ -576,6 +680,10 @@
       if (!t) return;
       if (t.dataset.goStep) goStep(Number(t.dataset.goStep));
       if (t.dataset.doc) { f.tipo_comprobante = t.dataset.doc; render(); }
+      if (t.dataset.pay && t.dataset.pay !== f.metodo) { f.metodo = t.dataset.pay; err = ''; render(); }
+      if (t.dataset.copy) {
+        navigator.clipboard?.writeText(t.dataset.copy).then(() => GR.toast('Copiado al portapapeles.'), () => GR.toast('No se pudo copiar.', 'error'));
+      }
       if (t.hasAttribute('data-addr-new')) openAddr(null);
       if (t.dataset.addrEdit) { e.preventDefault(); openAddr(t.dataset.addrEdit); }
       if (t.hasAttribute('data-login')) GR.openAuth('login', { onSuccess: init });
