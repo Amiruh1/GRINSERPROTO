@@ -420,6 +420,7 @@
     'IGV (18 %) incluido': 'VAT (18%) included',
     'Método de pago': 'Payment method',
     'Pago seguro con Culqi': 'Secure payment with Culqi',
+    'Paga con Yape, Plin, transferencia o tarjeta': 'Pay with Yape, Plin, bank transfer or card',
     'Envío a domicilio a todo el Perú': 'Home delivery throughout Peru',
     'Por coordinar': 'To be arranged',
     'Es el correo de tu cuenta: ahí te enviamos la confirmación.': 'This is your account email; we will send the confirmation there.',

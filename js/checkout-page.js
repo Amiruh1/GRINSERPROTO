@@ -82,7 +82,7 @@
         ${fee ? `<div class="co-row co-fee"><span>Recargo pago con tarjeta (${pct})</span><span>${GR.money(fee)}</span></div>` : ''}
         <div class="co-total"><span>Total</span><strong>${GR.money(subtotal + fee)}</strong></div>
         <ul class="co-trust">
-          <li>${GR.icon('shield', 16)} Pago seguro con Culqi</li>
+          <li>${GR.icon('card', 16)} Paga con Yape, Plin, transferencia o tarjeta</li>
           <li>${GR.icon('truck', 16)} Envío a domicilio a todo el Perú</li>
         </ul>
       </aside>`;
