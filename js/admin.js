@@ -726,7 +726,7 @@
     const destination = labelDestination(data.provincia, data.departamento);
     const logo = GR.esc(GR.assetPath('img/logo-grinser1.png'));
     const brandHeader = branded ? `<header class="brand-header"><img src="${logo}" alt="Grinser"></header>` : '';
-    const footer = branded ? `<footer class="footer"><span>RUC&nbsp; 20601873223</span><b class="web">grinser.com.pe</b><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
+    const footer = branded ? `<footer class="footer"><span>RUC&nbsp; 20601873223</span><b class="web">grinsersac.com</b><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
     const arrow = '<svg class="up-arrow" viewBox="0 0 160 500" preserveAspectRatio="none" aria-hidden="true"><path d="M80 0 160 170h-50v330H50V170H0z"/></svg>';
     // Fotocopiadora: arriba «MANIPULAR CON CUIDADO» y abajo «FOTOCOPIADORA». Otros productos: igual que antes.
     const fragileArt = `<section class="fragile-art" aria-label="Frágil, mantener en posición vertical">

@@ -12,9 +12,9 @@
     razonSocial: 'GRUPO INNOVA SERVICE S.A.C.',
     nombreComercial: 'Fotocopiadoras Grinser',
     direccion: 'Jr. Lampa 960 Int. 105, Cercado de Lima – Lima',
-    web: 'www.grinser.com.pe',
+    web: 'www.grinsersac.com',
     logo: 'img/logo-grinser1-letras-azules.png',
-    lema: 'Venta, alquiler y servicio técnico de fotocopiadoras e impresoras. Tóner, tintas, repuestos y suministros.',
+    lema: 'Venta, alquiler y servicio técnico de fotocopiadoras',
     marcas: ['img/marcas/ricoh.png', 'img/marcas/canon.png', 'img/marcas/konica-minolta.png', 'img/marcas/hp.png'],
     // Cuentas corrientes que salen al pie del comprobante (logo opcional: si no hay, se escribe el nombre del banco).
     cuentas: [
