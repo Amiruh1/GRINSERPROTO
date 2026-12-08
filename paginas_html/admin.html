@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261208-copia-express-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261208-notas-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -34,6 +34,10 @@
         <button type="button" class="as-link" data-tab="eventos"><i data-icon="calendar" data-size="19"></i> Eventos</button>
         <button type="button" class="as-link" data-tab="usuarios"><i data-icon="users" data-size="19"></i> Usuarios y roles</button>
         <a class="as-link" href="../index.html"><i data-icon="store" data-size="19"></i> Ver tienda</a>
+      </nav>
+      <span class="as-section-title">SUNAT</span>
+      <nav class="as-nav">
+        <button type="button" class="as-link" data-tab="sunat"><i data-icon="arrow-right" data-size="19"></i> Enviar comprobantes</button>
       </nav>
       <button type="button" class="as-logout" data-logout><i data-icon="logout" data-size="18"></i> Salir</button>
     </aside>
@@ -129,8 +133,11 @@
             <div class="bill-grid">
               <label>Serie<input name="serie" maxlength="4" autocomplete="off" required></label>
               <label>Fecha de emisión<input name="fecha" type="date" required></label>
-              <label data-b-sale>Condición de pago<select name="condicion"><option value="contado">Contado</option><option value="credito">Crédito</option></select></label>
+              <label data-b-sale>Tipo de pago<select name="pago" id="b-pago"></select></label>
               <label>Pedido de la tienda (opcional)<input name="pedido" maxlength="40" list="b-orders" placeholder="Código del pedido" autocomplete="off"><datalist id="b-orders"></datalist></label>
+              <label data-b-credit hidden>Días de crédito<input name="dias" type="number" min="1" max="365" step="1" value="30"></label>
+              <label data-b-credit hidden>Vencimiento<input name="vencimiento" type="date"></label>
+              <div class="bill-pending span-2" data-b-credit hidden><small>Neto pendiente de pago</small><b id="b-pending">S/ 0.00</b><span id="b-pending-note"></span></div>
             </div>
 
             <h3 class="bill-section" id="b-client-title">Cliente</h3>
@@ -210,9 +217,55 @@
             <div class="sales-panel-head"><div><h3>Comprobantes emitidos</h3><p>Desde aquí descargas el PDF o el XML y revisas el estado en SUNAT.</p></div></div>
             <div class="sales-filters bill-history-filters">
               <label>Buscar<input id="b-h-q" type="search" placeholder="Número, cliente o documento"></label>
-              <label>Tipo<select id="b-h-tipo"><option value="">Todos</option><option value="boleta">Boletas</option><option value="factura">Facturas</option><option value="guia">Guías de remisión</option></select></label>
+              <label>Tipo<select id="b-h-tipo"><option value="">Todos</option><option value="boleta">Boletas</option><option value="factura">Facturas</option><option value="guia">Guías de remisión</option><option value="nota_credito">Notas de crédito</option><option value="nota_debito">Notas de débito</option><option value="baja">Bajas</option></select></label>
             </div>
             <div class="table-wrap"><table class="table" id="b-history"></table></div>
+          </div>
+        </section>
+
+        <!-- SUNAT: enviar comprobantes -->
+        <section id="tab-sunat" class="tab" hidden>
+          <div class="toolbar">
+            <div><h2 class="tab-heading">Enviar comprobantes</h2><p class="muted">Comprobantes que aún no llegan a SUNAT o cuya respuesta falta consultar.</p></div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn" id="sunat-refresh"><i data-icon="refresh" data-size="16"></i> Actualizar</button>
+              <button type="button" class="btn btn-primary" id="sunat-send-all"><i data-icon="arrow-right" data-size="16"></i> <span>Enviar y consultar todo</span></button>
+            </div>
+          </div>
+          <p class="note">Nubefact envía cada comprobante a SUNAT al emitirlo. Aquí quedan los que no se pudieron enviar (por ejemplo, por falta de conexión) y los que esperan la respuesta de SUNAT.</p>
+          <div class="sunat-grid">
+            <div class="sales-panel sunat-panel" data-sunat-group="facturas">
+              <div class="sales-panel-head"><div><h3>Facturas pendientes a enviar <span class="sunat-count" data-sunat-count="facturas">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="facturas"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="bajas">
+              <div class="sales-panel-head"><div><h3>Bajas pendientes a enviar <span class="sunat-count" data-sunat-count="bajas">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="bajas"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="nc">
+              <div class="sales-panel-head"><div><h3>Notas de crédito a enviar <span class="sunat-count" data-sunat-count="nc">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="nc"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="nd">
+              <div class="sales-panel-head"><div><h3>Notas de débito a enviar <span class="sunat-count" data-sunat-count="nd">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="nd"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="boletas">
+              <div class="sales-panel-head"><div><h3>Boletas pendientes a enviar <span class="sunat-count" data-sunat-count="boletas">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="boletas"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="nc_boletas">
+              <div class="sales-panel-head"><div><h3>Notas Créditos Boletas pendientes a enviar <span class="sunat-count" data-sunat-count="nc_boletas">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="nc_boletas"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="guias">
+              <div class="sales-panel-head"><div><h3>Guías pendientes a enviar <span class="sunat-count" data-sunat-count="guias">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="guias"></table></div>
+            </div>
+            <div class="sales-panel sunat-panel" data-sunat-group="consultar">
+              <div class="sales-panel-head"><div><h3>Comprobantes pendientes a consultar <span class="sunat-count" data-sunat-count="consultar">0</span></h3></div></div>
+              <div class="table-wrap"><table class="table" data-sunat-table="consultar"></table></div>
+            </div>
           </div>
         </section>
 
@@ -461,6 +514,33 @@
     </form>
   </dialog>
 
+  <!-- Nota de crédito / nota de débito / baja -->
+  <dialog id="n-dialog" class="dlg note-dialog" aria-labelledby="n-title">
+    <form method="dialog" id="n-form" novalidate>
+      <header class="dlg-head"><h2 id="n-title">Nota de crédito</h2><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar"><i data-icon="x" data-size="18"></i></button></header>
+      <div class="dlg-body">
+        <div class="note-ref" id="n-ref"></div>
+        <div class="bill-grid" data-n-note>
+          <label>Serie<input name="serie" maxlength="4" autocomplete="off"></label>
+          <label>Fecha de emisión<input name="fecha" type="date"></label>
+          <label class="span-2">Motivo<select name="motivo_codigo"></select></label>
+        </div>
+        <div class="bill-grid note-reason"><label class="span-4"><span id="n-reason-label">Sustento</span><textarea name="motivo" rows="2" maxlength="250"></textarea></label></div>
+        <div data-n-note>
+          <h3 class="bill-section">Detalle de la nota</h3>
+          <div class="table-wrap"><table class="table bill-lines" id="n-lines"></table></div>
+          <div class="note-foot">
+            <button type="button" class="btn btn-sm" id="n-line-add"><i data-icon="plus" data-size="15"></i> Línea</button>
+            <dl class="bill-totals" id="n-totals"></dl>
+          </div>
+        </div>
+        <p class="note note-hint" id="n-hint"></p>
+        <p class="err" id="n-err" role="alert" hidden></p>
+      </div>
+      <footer class="dlg-foot"><button type="button" class="btn" data-dlg-close>Cancelar</button><button type="submit" class="btn btn-primary" id="n-submit">Emitir</button></footer>
+    </form>
+  </dialog>
+
   <!-- Formulario de usuario -->
   <dialog id="u-dialog" class="dlg" aria-labelledby="u-dlg-title">
     <form method="dialog" id="u-form" novalidate>
@@ -479,10 +559,12 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261208-copia-express-1"></script>
+  <script src="../js/data.js?v=20261208-notas-1"></script>
   <script src="../js/auth.js?v=20261208-roles-1"></script>
   <script src="../js/admin.js?v=20261208-roles-1"></script>
-  <script src="../js/facturacion.js?v=facturacion-1"></script>
+  <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
+  <script src="../js/comprobante-print.js?v=print-3"></script>
+  <script src="../js/facturacion.js?v=print-1"></script>
   <script src="../js/import-excel.js?v=20261208-roles-1"></script>
 </body>
 </html>

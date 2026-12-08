@@ -816,7 +816,7 @@
         ${image}
         <span class="product-artwork-signature" aria-hidden="true">
           ${brandMark}
-          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser1.png'))}" alt="" loading="lazy">
+          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser1-producto.png'))}" alt="" loading="lazy">
         </span>
       </span>`;
   };
@@ -1310,6 +1310,18 @@
   }, null, 60000);
 
   GR.listarComprobantes = (adminKey) => postToSheets({ action: 'listar-comprobantes', adminKey }, null, 30000);
+
+  GR.emitirNota = (adminKey, nota) => postToSheets({
+    action: 'emitir-nota', adminKey, nota: JSON.stringify(nota),
+  }, null, 60000);
+
+  GR.emitirBaja = (adminKey, baja) => postToSheets({
+    action: 'emitir-baja', adminKey, baja: JSON.stringify(baja),
+  }, null, 60000);
+
+  GR.enviarComprobante = (adminKey, id) => postToSheets({
+    action: 'enviar-comprobante', adminKey, id,
+  }, null, 60000);
 
   GR.consultarEstadoComprobante = (adminKey, id) => postToSheets({
     action: 'consultar-comprobante', adminKey, id,

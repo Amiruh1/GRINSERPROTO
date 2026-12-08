@@ -1,0 +1,302 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Grinser · representación impresa de boletas, facturas, notas y guías
+   GR.imprimirComprobante(doc) abre el comprobante con el diseño de Grinser
+   en una ventana nueva y lanza la impresión (desde ahí se guarda como PDF).
+   Datos de la empresa: EMISOR (abajo). Cuentas: js/pagos-config.js.
+   ═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  const EMISOR = {
+    ruc: '20601873223',
+    razonSocial: 'GRUPO INNOVA SERVICE S.A.C.',
+    nombreComercial: 'Fotocopiadoras Grinser',
+    direccion: 'Jr. Lampa 960 Int. 105, Cercado de Lima – Lima',
+    web: 'www.grinser.com.pe',
+    logo: 'img/logo-grinser1-letras-azules.png',
+    lema: 'Venta, alquiler y servicio técnico de fotocopiadoras e impresoras. Tóner, tintas, repuestos y suministros.',
+    marcas: ['img/marcas/ricoh.png', 'img/marcas/canon.png', 'img/marcas/konica-minolta.png', 'img/marcas/hp.png'],
+    // Cuentas corrientes que salen al pie del comprobante (logo opcional: si no hay, se escribe el nombre del banco).
+    cuentas: [
+      { banco: 'Interbank', logo: 'img/pagos/interbank.png', lineas: [
+        { moneda: 'SOLES', cuenta: '2003005057050', cci: '003-200-003005057050-33' },
+        { moneda: 'DÓLARES', cuenta: '2003005057067', cci: '003-200-003005057067-37' },
+      ] },
+      { banco: 'Banco de la Nación', logo: 'img/pagos/banco-nacion.png', lineas: [
+        { moneda: 'S/', cuenta: '00-028-096348', cci: '01802800002809634819' },
+      ] },
+    ],
+  };
+
+  const TITLES = {
+    factura: 'FACTURA ELECTRÓNICA',
+    boleta: 'BOLETA DE VENTA ELECTRÓNICA',
+    nota_credito: 'NOTA DE CRÉDITO ELECTRÓNICA',
+    nota_debito: 'NOTA DE DÉBITO ELECTRÓNICA',
+    guia: 'GUÍA DE REMISIÓN ELECTRÓNICA REMITENTE',
+  };
+  const SUNAT_CODES = { factura: '01', boleta: '03', nota_credito: '07', nota_debito: '08', guia: '09' };
+  const REF_TYPES = { 1: 'Factura', 2: 'Boleta' };
+  const UNITS = { NIU: 'UN', ZZ: 'SERV', KGM: 'KG', MTR: 'M', BX: 'CAJA', PK: 'PQT' };
+  const TRASLADO = { '01': 'Venta', '02': 'Compra', '04': 'Traslado entre establecimientos', '13': 'Otros', '14': 'Venta sujeta a confirmación' };
+
+  const esc = (value) => GR.esc(value == null ? '' : value);
+  const abs = (path) => new URL(GR.assetPath(path), location.href).href;
+  const num = (value) => Number(value || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dmy = (value) => String(value || '').replace(/-/g, '/');
+  const pad = (value) => String(value || '').padStart(8, '0');
+
+  // ── Importe en letras: «TREINTA Y NUEVE CON 00/100 SOLES» ──
+  const UNI = ['', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ', 'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE',
+    'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE', 'VEINTE', 'VEINTIUNO', 'VEINTIDÓS', 'VEINTITRÉS', 'VEINTICUATRO', 'VEINTICINCO',
+    'VEINTISÉIS', 'VEINTISIETE', 'VEINTIOCHO', 'VEINTINUEVE'];
+  const DEC = ['', '', '', 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'];
+  const CEN = ['', 'CIENTO', 'DOSCIENTOS', 'TRESCIENTOS', 'CUATROCIENTOS', 'QUINIENTOS', 'SEISCIENTOS', 'SETECIENTOS', 'OCHOCIENTOS', 'NOVECIENTOS'];
+  function under1000(n) {
+    if (n === 100) return 'CIEN';
+    const c = Math.floor(n / 100);
+    const r = n % 100;
+    const tail = r < 30 ? UNI[r] : DEC[Math.floor(r / 10)] + (r % 10 ? ' Y ' + UNI[r % 10] : '');
+    return [CEN[c], tail].filter(Boolean).join(' ');
+  }
+  function words(n) {
+    if (n === 0) return 'CERO';
+    const parts = [];
+    const millions = Math.floor(n / 1e6);
+    const thousands = Math.floor((n % 1e6) / 1000);
+    const rest = n % 1000;
+    if (millions) parts.push(millions === 1 ? 'UN MILLÓN' : words(millions).replace(/UNO$/, 'UN') + ' MILLONES');
+    if (thousands) parts.push(thousands === 1 ? 'MIL' : under1000(thousands).replace(/VEINTIUNO$/, 'VEINTIÚN').replace(/UNO$/, 'UN') + ' MIL');
+    if (rest) parts.push(under1000(rest));
+    return parts.join(' ');
+  }
+  GR.importeEnLetras = (amount) => {
+    const cents = Math.round(Number(amount || 0) * 100);
+    return `${words(Math.floor(cents / 100))} CON ${String(cents % 100).padStart(2, '0')}/100 SOLES`;
+  };
+
+  function qrSvg(text) {
+    if (!text || typeof window.qrcode !== 'function') return '';
+    try {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(text, 'Byte');
+      qr.make();
+      return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function productFor(item) {
+    const list = typeof GR.getProducts === 'function' ? GR.getProducts() : [];
+    return list.find((p) => p.id === item.codigo) || list.find((p) => p.nombre === item.descripcion) || null;
+  }
+
+  function bankRows() {
+    if (!EMISOR.cuentas.length) return '';
+    return `<div class="banks">${EMISOR.cuentas.map((b) => `
+      <div class="bank">
+        <div class="bank-logo">${b.logo ? `<img src="${esc(abs(b.logo))}" alt="${esc(b.banco)}">` : `<span>${esc(b.banco)}</span>`}</div>
+        <div class="bank-lines">${b.lineas.map((l) => `<div><em>${esc(l.moneda)}</em><span>Cta. Cte.: <b>${esc(l.cuenta)}</b></span><span>CCI: <b>${esc(l.cci)}</b></span></div>`).join('')}</div>
+      </div>`).join('')}</div>`;
+  }
+
+
+  function build(doc) {
+    const p = doc.impresion || {};
+    const tipo = doc.tipo;
+    const isGuide = tipo === 'guia';
+    const cliente = doc.cliente || {};
+    const docName = cliente.tipo === 'VARIOS' || !cliente.tipo ? 'DOC.' : cliente.tipo;
+    const items = (p.items && p.items.length ? p.items : (doc.items || []).map((i) => ({ ...i, unidad: 'NIU', total: Number(i.precio || 0) * Number(i.cantidad || 0) })));
+    const numero = `${doc.serie}-${pad(doc.numero)}`;
+    const emision = dmy(p.emision) || (doc.fecha ? new Date(doc.fecha).toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '');
+    const g = p.guia || {};
+
+    let band;
+    if (isGuide) {
+      band = [
+        ['Fecha de traslado', dmy(g.fecha_de_inicio_de_traslado) || emision],
+        ['Motivo de traslado', TRASLADO[g.motivo_de_traslado] || g.motivo_de_traslado || '—'],
+        ['Modalidad', g.tipo_de_transporte === '02' ? 'Transporte privado' : 'Transporte público'],
+        ['Peso bruto', g.peso_bruto_total ? `${num(g.peso_bruto_total)} kg` : '—'],
+        ['N.º de bultos', g.numero_de_bultos || '—'],
+      ];
+    } else if (p.modifica) {
+      band = [
+        ['Documento que modifica', `${REF_TYPES[p.modifica.tipo] || 'Comprobante'} ${p.modifica.serie}-${pad(p.modifica.numero)}`],
+        ['Motivo', p.modifica.motivo || '—'],
+        ['Moneda', 'Soles'],
+      ];
+    } else {
+      band = [
+        ['Condición de pago', p.condicion || 'CONTADO'],
+        ['Medio de pago', p.medio || '—'],
+        ['Fecha de vencimiento', dmy(p.vencimiento) || '—'],
+        ['Pedido / O.C.', doc.pedido || '—'],
+        ['Moneda', 'Soles'],
+      ];
+    }
+
+    const itemRows = items.map((item, index) => {
+      const product = productFor(item);
+      const image = product && product.imagen ? `<img src="${esc(abs(product.imagen))}" alt="">` : '';
+      return `<tr>
+        <td class="c">${index + 1}</td>
+        <td><b>${esc(item.descripcion)}</b>${item.codigo ? `<small>Cód. ${esc(item.codigo)}</small>` : ''}</td>
+        <td class="img">${image}</td>
+        <td class="c">${esc((product && product.marca) || '')}</td>
+        <td class="c">${esc(UNITS[item.unidad] || item.unidad || 'UN')}</td>
+        <td class="r">${num(item.cantidad)}</td>
+        ${isGuide ? '' : `<td class="r">${num(item.precio)}</td><td class="r">${num(item.total)}</td>`}
+      </tr>`;
+    }).join('');
+
+    const guideBlock = isGuide ? `
+      <div class="pts">
+        <div><h4>Punto de partida</h4><p>${esc(g.punto_de_partida_direccion || '—')}</p><small>Ubigeo ${esc(g.punto_de_partida_ubigeo || '—')}</small></div>
+        <div><h4>Punto de llegada</h4><p>${esc(g.punto_de_llegada_direccion || '—')}</p><small>Ubigeo ${esc(g.punto_de_llegada_ubigeo || '—')}</small></div>
+        <div><h4>Transporte</h4>${g.tipo_de_transporte === '02'
+          ? `<p>Vehículo: <b>${esc(g.transportista_placa_numero || '—')}</b></p><small>Conductor: ${esc([g.conductor_nombre, g.conductor_apellidos].filter(Boolean).join(' ') || '—')} · DNI ${esc(g.conductor_documento_numero || '—')} · Lic. ${esc(g.conductor_numero_licencia || '—')}</small>`
+          : `<p>${esc(g.transportista_denominacion || '—')}</p><small>RUC ${esc(g.transportista_documento_numero || '—')}</small>`}</div>
+      </div>` : '';
+
+    const pendiente = Number(p.pendiente || 0);
+    const totals = isGuide ? '' : `
+      <table class="totals">
+        <tr><th>OP. GRAVADA</th><td>S/</td><td>${num(p.gravada != null ? p.gravada : doc.total / 1.18)}</td></tr>
+        <tr><th>IGV 18 %</th><td>S/</td><td>${num(p.igv != null ? p.igv : doc.total - doc.total / 1.18)}</td></tr>
+        <tr class="grand"><th>TOTAL</th><td>S/</td><td>${num(doc.total)}</td></tr>
+        ${pendiente > 0 ? `<tr class="due"><th>NETO PENDIENTE</th><td>S/</td><td>${num(pendiente)}</td></tr>` : ''}
+      </table>`;
+
+    const cuotas = (p.cuotas || []).length ? `<tr><th>Cuotas</th><td colspan="3">${p.cuotas.map((c) => `Cuota ${esc(c.cuota)}: S/ ${num(c.importe)} — vence ${esc(dmy(c.fecha_de_pago))}`).join(' · ')}</td></tr>` : '';
+    const qr = qrSvg(doc.qr);
+    const pending = !doc.qr && doc.estado === 'por_enviar';
+
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8">
+<title>${esc(EMISOR.ruc)}-${SUNAT_CODES[tipo] || ''}-${esc(numero)}</title>
+<style>
+  @page { size: A4; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9edf3; font: 11px/1.35 Arial, Helvetica, sans-serif; color: #1d2433; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #13355f; }
+  .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #13355f; }
+  .page { width: 194mm; min-height: 281mm; margin: 12px auto; padding: 0; background: #fff; display: flex; flex-direction: column; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; min-height: 276mm; } }
+  .items tr, .notes, .bottom, .legal, .pts { break-inside: avoid; }
+  .top { display: grid; grid-template-columns: 1.15fr 1.25fr 1fr; gap: 10px; align-items: center; padding: 4px 0 6px; }
+  .brand img { width: 100%; max-width: 230px; display: block; }
+  .tag { border: 1.5px solid #2a62a0; border-radius: 12px; padding: 7px 10px; text-align: center; font-style: italic; color: #24364f; }
+  .tag p { margin: 0 0 6px; font-size: 10.5px; }
+  .tag .brands { display: flex; gap: 8px; justify-content: center; align-items: center; }
+  .tag .brands { gap: 12px; } .tag .brands img { height: 20px; max-width: 70px; object-fit: contain; }
+  .rucbox { border: 1.5px solid #8a94a6; padding: 10px 6px; text-align: center; }
+  .rucbox div { font-size: 15px; }
+  .rucbox b { display: block; margin: 7px 0; font-size: 13.5px; letter-spacing: .2px; }
+  .rucbox .n { font-size: 16px; font-weight: 700; color: #13355f; }
+  .line { display: grid; grid-template-columns: 1fr auto auto; border: 1px solid #b9c1ce; border-bottom: 0; }
+  .line > div { padding: 5px 8px; }
+  .line .who { font-style: italic; color: #24364f; }
+  .line .k { border-left: 1px solid #b9c1ce; font-weight: 700; background: #f4f6fa; }
+  .line .v { border-left: 1px solid #b9c1ce; min-width: 80px; text-align: center; }
+  table { width: 100%; border-collapse: collapse; }
+  .client th, .client td { border: 1px solid #b9c1ce; padding: 5px 8px; text-align: left; vertical-align: top; }
+  .client th { width: 105px; background: #f4f6fa; white-space: nowrap; }
+  .band { margin-top: 8px; }
+  .band th { background: #2a62a0; color: #fff; padding: 6px; font-size: 10.5px; border: 1px solid #fff; }
+  .band td { border: 1px solid #b9c1ce; padding: 6px; text-align: center; }
+  .pts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .pts div { border: 1px solid #b9c1ce; padding: 6px 8px; }
+  .pts h4 { margin: 0 0 3px; font-size: 10px; text-transform: uppercase; color: #2a62a0; }
+  .pts p { margin: 0 0 2px; } .pts small { color: #5b6576; }
+  .items { flex: 1; display: flex; flex-direction: column; margin-top: 8px; border: 1px solid #b9c1ce; }
+  .items table { flex: 0 0 auto; }
+  .items th { background: #2a62a0; color: #fff; padding: 6px 5px; font-size: 10px; text-align: center; }
+  .items th:nth-child(2) { text-align: left; }
+  .items td { padding: 5px 5px; border-bottom: 1px solid #c9d0db; vertical-align: top; }
+  .items td small { color: #5b6576; margin-left: 6px; white-space: nowrap; }
+  .items .c { text-align: center; } .items .r { text-align: right; white-space: nowrap; }
+  .items .img { width: 64px; text-align: center; } .items .img img { max-width: 50px; max-height: 34px; object-fit: contain; display: block; margin: 0 auto; }
+  .items .fill { flex: 1; }
+  .notes th, .notes td { border: 1px solid #b9c1ce; border-top: 0; padding: 5px 8px; text-align: left; }
+  .notes th { width: 60px; background: #f4f6fa; }
+  .bottom { display: grid; grid-template-columns: 1fr 200px; gap: 8px; margin-top: 8px; align-items: start; }
+  .banks { display: grid; gap: 3px; }
+  .bank { display: flex; align-items: center; gap: 12px; border: 2px solid #2a62a0; padding: 4px 10px; color: #13355f; font-size: 12px; }
+  .bank-logo { flex: 0 0 96px; text-align: center; }
+  .bank-logo img { height: 22px; max-width: 96px; object-fit: contain; }
+  .bank-logo span { display: inline-block; font: italic 700 12px/1.1 Georgia, serif; color: #b91c1c; }
+  .bank-lines { display: grid; gap: 2px; flex: 1; }
+  .bank-lines div { display: grid; grid-template-columns: 58px 1fr 1.25fr; gap: 8px; }
+  .bank-lines em { font-style: normal; font-weight: 700; }
+  .totals th, .totals td { border: 1px solid #b9c1ce; padding: 5px 7px; }
+  .totals th { text-align: left; background: #f4f6fa; font-size: 10.5px; }
+  .totals td:last-child { text-align: right; font-weight: 700; min-width: 80px; }
+  .totals .grand th, .totals .grand td { background: #13355f; color: #fff; font-size: 12.5px; }
+  .totals .due td:last-child { color: #b45309; }
+  .legal { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #b9c1ce; color: #3b4556; font-size: 9.5px; }
+  .legal .qr { width: 23mm; height: 23mm; flex: 0 0 auto; } .legal .qr svg { width: 100%; height: 100%; }
+  .legal p { margin: 0 0 2px; } .legal b { color: #1d2433; }
+  .warn { margin: 8px 0 0; padding: 6px 8px; border: 1px solid #f0b429; background: #fff8e6; color: #7a4b00; font-weight: 700; text-align: center; }
+  .void { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
+</style></head><body>
+<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>
+<div class="page">
+  ${doc.estado === 'anulada' ? '<div class="void">ANULADO</div>' : ''}
+  <div class="top">
+    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}"></div>
+    <div class="tag"><p>${esc(EMISOR.lema)}</p><div class="brands">${EMISOR.marcas.map((m) => `<img src="${esc(abs(m))}" alt="">`).join('')}</div></div>
+    <div class="rucbox"><div>RUC: ${esc(EMISOR.ruc)}</div><b>${esc(TITLES[tipo] || 'COMPROBANTE')}</b><div class="n">${esc(numero)}</div></div>
+  </div>
+  <div class="line">
+    <div class="who">${esc(EMISOR.razonSocial)} · ${esc(EMISOR.direccion)} · ${esc(GR.EMPRESA.telefono)} · ${esc(GR.EMPRESA.correo)} · ${esc(EMISOR.web)}</div>
+    <div class="k">Fecha de emisión</div><div class="v">${esc(emision)}</div>
+  </div>
+  <table class="client">
+    <tr><th>${isGuide ? 'Destinatario' : 'Señor(es)'}</th><td>${esc(cliente.nombre || 'CLIENTES VARIOS')}</td><th>${esc(docName)}</th><td>${esc(cliente.tipo === 'VARIOS' ? '—' : cliente.numero || '—')}</td></tr>
+    <tr><th>Dirección</th><td colspan="3">${esc(cliente.direccion || '—')}</td></tr>
+    ${p.email ? `<tr><th>Correo cliente</th><td colspan="3">${esc(p.email)}</td></tr>` : ''}
+  </table>
+  <table class="band"><tr>${band.map(([k]) => `<th>${esc(k)}</th>`).join('')}</tr><tr>${band.map(([, v]) => `<td>${esc(v)}</td>`).join('')}</tr></table>
+  ${guideBlock}
+  <div class="items">
+    <table>
+      <thead><tr><th style="width:34px">ITEM</th><th>${isGuide ? 'DESCRIPCIÓN' : 'PRODUCTO'}</th><th>IMAGEN</th><th style="width:70px">MARCA</th><th style="width:40px">UM</th><th style="width:56px">CANT.</th>${isGuide ? '' : '<th style="width:64px">PRECIO</th><th style="width:72px">TOTAL</th>'}</tr></thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+    <div class="fill"></div>
+  </div>
+  <table class="notes">
+    ${p.observaciones ? `<tr><th>Nota</th><td colspan="3">${esc(p.observaciones)}</td></tr>` : ''}
+    ${isGuide ? '' : `<tr><th>Son</th><td colspan="3">${esc(GR.importeEnLetras(doc.total))}</td></tr>`}
+    ${cuotas}
+  </table>
+  ${isGuide ? '' : `<div class="bottom">${bankRows() || '<div></div>'}${totals}</div>`}
+  ${pending ? '<p class="warn">Comprobante aún no enviado a SUNAT: esta impresión no tiene validez hasta que se envíe.</p>' : ''}
+  <div class="legal">
+    ${qr ? `<div class="qr">${qr}</div>` : ''}
+    <div>
+      <p><b>Representación impresa de la ${esc((TITLES[tipo] || 'COMPROBANTE ELECTRÓNICO').toLowerCase())}</b>. ${esc(EMISOR.razonSocial)} — RUC ${esc(EMISOR.ruc)}.</p>
+      ${doc.hash ? `<p>Resumen (hash): <b>${esc(doc.hash)}</b></p>` : ''}
+      ${doc.enlace ? `<p>Consulte su comprobante en: ${esc(doc.enlace)}</p>` : ''}
+      <p>Estado en SUNAT al imprimir: ${esc({ aceptada: 'Aceptado', pendiente: 'Enviado, en proceso', observada: 'Observado', por_enviar: 'Por enviar', anulada: 'Anulado' }[doc.estado] || doc.estado || '—')}.</p>
+    </div>
+  </div>
+</div>
+<script>
+  // Espera a que carguen las imágenes y abre el diálogo de impresión.
+  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
+</script>
+</body></html>`;
+  }
+
+  GR.comprobanteHtml = build;
+  GR.imprimirComprobante = (doc) => {
+    const win = window.open('', '_blank');
+    if (!win) { GR.toast('Permite las ventanas emergentes para imprimir el comprobante.', 'error'); return; }
+    win.document.open();
+    win.document.write(build(doc));
+    win.document.close();
+  };
+})();

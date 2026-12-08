@@ -1237,7 +1237,7 @@
     document.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
     document.querySelectorAll('.tab').forEach((section) => { section.hidden = section.id !== `tab-${tab}`; });
     $('#stats').hidden = tab !== 'productos';
-    $('#as-title').textContent = ({ productos: 'Catálogo admin', ventas: 'Ventas', categorias: 'Categorías', eventos: 'Eventos', usuarios: 'Usuarios y roles', facturacion: 'Facturación' })[tab] || 'Panel de empresa';
+    $('#as-title').textContent = ({ productos: 'Catálogo admin', ventas: 'Ventas', categorias: 'Categorías', eventos: 'Eventos', usuarios: 'Usuarios y roles', facturacion: 'Facturación', sunat: 'SUNAT · Enviar comprobantes' })[tab] || 'Panel de empresa';
     if (tab === 'ventas') {
       if (GR.sheetsConfigured) loadOrders();
       else renderSales();

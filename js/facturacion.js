@@ -11,7 +11,17 @@
     guia: { label: 'Guía de remisión', serie: 'T001', docs: [['RUC', 'RUC'], ['DNI', 'DNI'], ['CE', 'Carnet de extranjería']] },
   };
   const UNITS = [['NIU', 'Unidad'], ['ZZ', 'Servicio'], ['KGM', 'Kg'], ['PK', 'Paquete'], ['BX', 'Caja']];
-  const STATUS = { aceptada: 'Aceptada', observada: 'Observada', pendiente: 'Pendiente' };
+  const STATUS = { aceptada: 'Aceptada', observada: 'Observada', pendiente: 'Pendiente', por_enviar: 'Por enviar', anulada: 'Anulada' };
+  const DOC_LABELS = { boleta: 'Boleta', factura: 'Factura', guia: 'Guía de remisión', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito', baja: 'Comunicación de baja' };
+  const docLabel = (tipo) => DOC_LABELS[tipo] || tipo;
+  // Tipos de pago: [clave, texto, parte que queda pendiente (0 = contado, 1 = todo a plazo)].
+  const PAYMENTS = [
+    ['efectivo', 'Efectivo', 0], ['transferencia', 'Transferencia', 0], ['deposito', 'Depósito', 0],
+    ['credito', 'Crédito', 1], ['cheque_diferido', 'Cheque diferido', 1], ['letra', 'Letra', 1],
+    ['adelanto_50', 'Adelanto 50%', 0.5], ['nota_credito', 'Nota de crédito', 0], ['visa', 'Visa', 0],
+    ['mastercard', 'Mastercard', 0], ['contado', 'Contado', 0], ['contraentrega', 'Contraentrega', 0], ['yape', 'YAPE', 0],
+  ];
+  const payment = (key) => PAYMENTS.find(([id]) => id === key);
 
   let type = 'boleta';
   let lines = [];
@@ -78,6 +88,7 @@
     $('#b-err').hidden = true;
     syncDocInput();
     renderLines();
+    syncPago();
   }
 
   function syncDocInput() {
@@ -161,7 +172,41 @@
     }, { gravada: 0, igv: 0, total: 0 });
   }
 
+  // ── Tipo de pago, días y vencimiento ──
+  const pendingRate = () => (type === 'guia' ? 0 : (payment(field('pago').value) || [0, 0, 0])[2]);
+  const addDays = (iso, days) => {
+    const date = new Date(`${iso}T12:00:00`);
+    date.setDate(date.getDate() + days);
+    return date.toLocaleDateString('en-CA');
+  };
+  const daysBetween = (from, to) => Math.round((new Date(`${to}T12:00:00`) - new Date(`${from}T12:00:00`)) / 86400000);
+
+  function syncDueDate() {
+    const days = Math.max(1, Math.round(Number(field('dias').value) || 0));
+    if (field('fecha').value && days) field('vencimiento').value = addDays(field('fecha').value, days);
+  }
+
+  function syncPago() {
+    const credit = pendingRate() > 0;
+    form().querySelectorAll('[data-b-credit]').forEach((el) => { el.hidden = !credit; });
+    if (credit && !field('vencimiento').value) syncDueDate();
+    renderPending();
+  }
+
+  function renderPending() {
+    const rate = pendingRate();
+    if (!rate) return;
+    const total = totals().total;
+    const pending = round2(total * rate);
+    $('#b-pending').textContent = GR.money(pending);
+    const due = field('vencimiento').value ? new Date(`${field('vencimiento').value}T12:00:00`).toLocaleDateString('es-PE') : '—';
+    $('#b-pending-note').textContent = rate < 1
+      ? `Paga ${GR.money(round2(total - pending))} ahora; el resto vence el ${due}.`
+      : `Todo el importe vence el ${due}.`;
+  }
+
   function renderTotals() {
+    renderPending();
     if (type === 'guia') {
       const units = lines.reduce((sum, line) => sum + Number(line.cantidad || 0), 0);
       $('#b-totals').innerHTML = `<div><dt>Productos</dt><dd>${lines.length}</dd></div><div class="grand"><dt>Unidades a trasladar</dt><dd>${round2(units)}</dd></div>`;
@@ -313,6 +358,8 @@
         unidad: 'NIU',
       };
     });
+    if (/yape/i.test(order.pago?.metodo || '')) field('pago').value = 'yape';
+    syncPago();
     if (type === 'guia') {
       field('llegada_direccion').value = address;
       field('llegada_ubigeo').value = '';
@@ -329,7 +376,9 @@
       serie: f.serie.value.trim().toUpperCase(),
       fecha: f.fecha.value,
       pedido: f.pedido.value.trim(),
-      condicion: f.condicion.value,
+      pago: f.pago.value,
+      dias: Number(f.dias.value) || 0,
+      vencimiento: f.vencimiento.value,
       observaciones: f.observaciones.value.trim(),
       cliente: {
         tipo: f.docTipo.value,
@@ -377,6 +426,8 @@
     if (c.tipo === 'DNI' && !/^\d{8}$/.test(c.numero)) return ['El DNI debe tener 8 dígitos.', 'docNumero'];
     if (c.tipo !== 'VARIOS' && c.nombre.length < 3) return ['Escribe el nombre o la razón social (puedes usar «Buscar»).', 'nombre'];
     if (type === 'factura' && c.direccion.length < 5) return ['La factura necesita la dirección fiscal del cliente.', 'direccion'];
+    if (type !== 'guia' && !payment(data.pago)) return ['Elige el tipo de pago.', 'pago'];
+    if (pendingRate() > 0 && !(data.vencimiento > data.fecha)) return ['El vencimiento debe ser posterior a la fecha de emisión.', 'vencimiento'];
     if (!data.items.length) return ['Agrega al menos un producto.', null];
     const bad = data.items.findIndex((item) => item.descripcion.length < 2 || !(item.cantidad > 0) || (type !== 'guia' && !(item.precio > 0)));
     if (bad >= 0) return [`Revisa la línea ${bad + 1}: descripción, cantidad${type === 'guia' ? '' : ' y precio'}.`, null];
@@ -417,7 +468,7 @@
       return;
     }
     const who = data.cliente.tipo === 'VARIOS' ? 'clientes varios' : `${data.cliente.nombre} (${data.cliente.tipo} ${data.cliente.numero})`;
-    const amount = type === 'guia' ? `${data.items.length} producto(s)` : GR.money(totals().total);
+    const amount = type === 'guia' ? `${data.items.length} producto(s)` : `${GR.money(totals().total)} (${payment(data.pago)[1]})`;
     if (!confirm(`¿Emitir ${TYPES[type].label.toLowerCase()} serie ${data.serie} por ${amount} a nombre de ${who}?\n\nSe enviará a SUNAT y ya no se podrá borrar; solo anular con una nota de crédito o una comunicación de baja.`)) return;
 
     let key;
@@ -437,7 +488,8 @@
       history = [invoice, ...history.filter((item) => item.id !== invoice.id)];
       renderHistory();
       showIssued(invoice, data);
-      GR.toast(`${TYPES[invoice.tipo].label} ${invoice.id} emitida.`);
+      if (invoice.estado === 'por_enviar') GR.toast(`${invoice.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
+      else GR.toast(`${TYPES[invoice.tipo].label} ${invoice.id} emitida.`);
     } catch (error) {
       err.textContent = error.message;
       err.hidden = false;
@@ -456,13 +508,14 @@
     box.hidden = false;
     box.innerHTML = `
       <div class="bill-issued-head">
-        <span class="bill-person-icon ok">${GR.icon('check', 22)}</span>
-        <div><small>${GR.esc(TYPES[invoice.tipo].label)} emitida</small><b>${GR.esc(invoice.id)}</b>
+        <span class="bill-person-icon ${invoice.estado === 'por_enviar' ? 'warn' : 'ok'}">${GR.icon(invoice.estado === 'por_enviar' ? 'clock' : 'check', 22)}</span>
+        <div><small>${GR.esc(TYPES[invoice.tipo].label)} ${invoice.estado === 'por_enviar' ? 'guardada · pendiente de enviar' : 'emitida'}</small><b>${GR.esc(invoice.id)}</b>
           <span>${GR.esc(invoice.cliente.nombre)}${invoice.tipo === 'guia' ? '' : ` · ${GR.money(invoice.total)}`}</span>
           <em class="bill-badge ${GR.esc(invoice.estado)}">${GR.esc(STATUS[invoice.estado] || invoice.estado)}${invoice.descripcion ? ` · ${GR.esc(invoice.descripcion)}` : ''}</em></div>
       </div>
       <div class="bill-person-actions">
-        ${pdf ? `<a class="btn btn-primary btn-sm" href="${GR.esc(pdf)}" target="_blank" rel="noopener">${GR.icon('printer', 15)} Ver / imprimir PDF</a>` : ''}
+        <button type="button" class="btn btn-primary btn-sm" data-print-issued>${GR.icon('printer', 15)} Imprimir comprobante</button>
+        ${pdf ? `<a class="btn btn-sm" href="${GR.esc(pdf)}" target="_blank" rel="noopener">${GR.icon('download', 15)} PDF Nubefact</a>` : ''}
         ${xml ? `<a class="btn btn-sm" href="${GR.esc(xml)}" target="_blank" rel="noopener">${GR.icon('download', 15)} XML</a>` : ''}
         ${invoice.tipo !== 'guia' ? `<button type="button" class="btn btn-sm" data-issued-guide>${GR.icon('truck', 15)} Emitir guía para esta venta</button>` : ''}
         <button type="button" class="btn btn-sm" data-issued-new>${GR.icon('plus', 15)} Nuevo comprobante</button>
@@ -537,30 +590,266 @@
         const xml = safeUrl(item.xml);
         const date = item.fecha ? new Date(item.fecha) : null;
         return `<tr>
-          <td><b>${GR.esc(item.id)}</b><br><small class="muted">${GR.esc(TYPES[item.tipo]?.label || item.tipo)}${item.pedido ? ` · Pedido ${GR.esc(item.pedido)}` : ''}</small></td>
+          <td><b>${GR.esc(item.id)}</b><br><small class="muted">${GR.esc(docLabel(item.tipo))}${item.ref ? ` · modifica ${GR.esc(item.ref)}` : ''}${item.pedido ? ` · Pedido ${GR.esc(item.pedido)}` : ''}</small></td>
           <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
           <td><b>${GR.esc(item.cliente?.nombre || '—')}</b><br><small class="muted">${GR.esc(item.cliente?.tipo === 'VARIOS' ? 'Sin documento' : `${item.cliente?.tipo || ''} ${item.cliente?.numero || ''}`)}</small></td>
           <td class="num">${item.tipo === 'guia' ? '—' : GR.money(item.total)}</td>
           <td><span class="bill-badge ${GR.esc(item.estado)}" title="${GR.esc(item.descripcion || '')}">${GR.esc(STATUS[item.estado] || item.estado)}</span></td>
           <td class="actions">
-            ${pdf ? `<a class="icon-btn" href="${GR.esc(pdf)}" target="_blank" rel="noopener" aria-label="PDF de ${GR.esc(item.id)}" title="PDF">${GR.icon('printer', 16)}</a>` : ''}
+            ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-print="${GR.esc(item.id)}" aria-label="Imprimir ${GR.esc(item.id)}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button>` : ''}
+            ${pdf ? `<a class="icon-btn" href="${GR.esc(pdf)}" target="_blank" rel="noopener" aria-label="PDF de Nubefact de ${GR.esc(item.id)}" title="PDF de Nubefact">${GR.icon('download', 16)}</a>` : ''}
             ${xml ? `<a class="icon-btn" href="${GR.esc(xml)}" target="_blank" rel="noopener" aria-label="XML de ${GR.esc(item.id)}" title="XML">${GR.icon('download', 16)}</a>` : ''}
-            ${item.estado !== 'aceptada' ? `<button type="button" class="icon-btn" data-bill-status="${GR.esc(item.id)}" aria-label="Consultar estado de ${GR.esc(item.id)} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
+            ${item.estado !== 'aceptada' && item.estado !== 'anulada' ? `<button type="button" class="icon-btn" data-bill-status="${GR.esc(item.id)}" aria-label="Consultar estado de ${GR.esc(item.id)} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
+            ${historyActions(item)}
           </td></tr>`;
       }).join('') : `<tr><td colspan="6" class="muted center">${!GR.sheetsConfigured ? 'Conecta Google Sheets para ver los comprobantes.' : historyLoaded ? 'No hay comprobantes para estos filtros.' : 'Cargando comprobantes…'}</td></tr>`}</tbody>`;
+    renderSunat();
+  }
+
+  // Envía (si quedó «por enviar») o consulta en SUNAT un comprobante. Devuelve el comprobante actualizado.
+  async function sendOrQuery(id) {
+    const result = await GR.enviarComprobante(adminKey('enviar comprobantes a SUNAT'), id);
+    history = history.map((item) => (item.id === id ? result.data : item));
+    return result.data;
   }
 
   async function refreshStatus(id, button) {
     button.disabled = true;
     try {
-      const result = await GR.consultarEstadoComprobante(adminKey('consultar el estado en SUNAT'), id);
-      history = history.map((item) => (item.id === id ? result.data : item));
+      const invoice = await sendOrQuery(id);
       renderHistory();
-      GR.toast(`${id}: ${STATUS[result.data.estado] || result.data.estado}.`);
+      GR.toast(`${id}: ${STATUS[invoice.estado] || invoice.estado}.`, invoice.estado === 'aceptada' ? 'ok' : 'error');
     } catch (error) {
       button.disabled = false;
-      handleError(error, 'No se pudo consultar el estado');
+      handleError(error, `No se pudo procesar ${id}`);
     }
+  }
+
+  // ── Notas de crédito, notas de débito y bajas ──
+  const CREDIT_REASONS = [[1, 'Anulación de la operación'], [2, 'Anulación por error en el RUC'], [6, 'Devolución total'], [7, 'Devolución por ítem'], [9, 'Disminución en el valor'], [10, 'Otros conceptos']];
+  const DEBIT_REASONS = [[1, 'Intereses por mora'], [2, 'Aumento en el valor'], [3, 'Penalidades / otros conceptos']];
+  const FULL_CREDIT = [1, 2, 6];
+  const BAJA_DAYS = 7;
+  const SENT = ['aceptada', 'pendiente', 'observada'];
+  let noteMode = null; // { kind: 'nota_credito' | 'nota_debito' | 'baja', ref }
+  let noteLines = [];
+  const noteField = (name) => $('#n-form').elements[name];
+  const daysSince = (iso) => (Date.now() - new Date(iso).getTime()) / 86400000;
+  const noteFull = () => noteMode?.kind === 'nota_credito' && FULL_CREDIT.includes(Number(noteField('motivo_codigo').value));
+  const credited = (ref) => history.filter((item) => item.tipo === 'nota_credito' && item.ref === ref.id && item.estado !== 'anulada')
+    .reduce((sum, item) => sum + Number(item.total || 0), 0);
+
+  function historyActions(item) {
+    if (!SENT.includes(item.estado)) return '';
+    const id = GR.esc(item.id);
+    if (item.tipo === 'factura' || item.tipo === 'boleta') {
+      return `<button type="button" class="btn btn-sm" data-note="nota_credito" data-note-ref="${id}" title="Emitir nota de crédito">N. crédito</button>
+        <button type="button" class="btn btn-sm" data-note="nota_debito" data-note-ref="${id}" title="Emitir nota de débito">N. débito</button>
+        <button type="button" class="btn btn-sm danger-text" data-note="baja" data-note-ref="${id}" title="Anular ante SUNAT (comunicación de baja)">Anular</button>`;
+    }
+    if (item.tipo === 'nota_credito' || item.tipo === 'nota_debito') {
+      return `<button type="button" class="btn btn-sm danger-text" data-note="baja" data-note-ref="${id}" title="Anular ante SUNAT (comunicación de baja)">Anular</button>`;
+    }
+    return '';
+  }
+
+  function openNote(kind, refId) {
+    const ref = history.find((item) => item.id === refId);
+    if (!ref) return GR.toast('No se encontró el comprobante. Actualiza el historial.', 'error');
+    noteMode = { kind, ref };
+    const isBaja = kind === 'baja';
+    $('#n-title').textContent = isBaja ? `Anular ${ref.id}` : `${docLabel(kind)} sobre ${ref.id}`;
+    $('#n-ref').innerHTML = `<b>${GR.esc(docLabel(ref.tipo))} ${GR.esc(ref.id)}</b><span>${GR.esc(ref.cliente?.nombre || '—')} · ${GR.money(ref.total)}</span>`
+      + (kind === 'nota_credito' && credited(ref) ? `<small>Ya acreditado con notas de crédito: ${GR.money(credited(ref))}</small>` : '');
+    $('#n-form').reset();
+    $('#n-err').hidden = true;
+    $('#n-dialog').querySelectorAll('[data-n-note]').forEach((el) => { el.hidden = isBaja; });
+    $('#n-reason-label').textContent = isBaja ? 'Motivo de la baja' : 'Sustento (se imprime en la nota)';
+    noteField('motivo').placeholder = isBaja ? 'Ej. Error en los datos del comprobante' : 'Ej. El cliente devolvió el producto';
+    const late = isBaja && daysSince(ref.fecha) > BAJA_DAYS;
+    $('#n-hint').innerHTML = isBaja
+      ? (late
+        ? `Han pasado más de ${BAJA_DAYS} días desde la emisión: SUNAT ya no acepta la baja. Emite una <b>nota de crédito</b> por «Anulación de la operación».`
+        : `La baja anula ${GR.esc(ref.id)} ante SUNAT y no se puede revertir. SUNAT la acepta hasta ${BAJA_DAYS} días después de la emisión.`)
+      : `La nota se emite a nombre de ${GR.esc(ref.cliente?.nombre || 'el cliente')} y modifica ${GR.esc(ref.id)}.`;
+    $('#n-hint').classList.toggle('warn', late);
+    $('#n-submit').disabled = late;
+    $('#n-submit').textContent = isBaja ? 'Anular comprobante' : `Emitir ${docLabel(kind).toLowerCase()}`;
+    if (!isBaja) {
+      const reasons = kind === 'nota_credito' ? CREDIT_REASONS : DEBIT_REASONS;
+      noteField('motivo_codigo').innerHTML = reasons.map(([code, label]) => `<option value="${code}">${GR.esc(label)}</option>`).join('');
+      noteField('serie').value = (prefs.series && prefs.series[`${kind}_${ref.tipo}`]) || ref.serie;
+      noteField('fecha').value = today();
+      noteLines = kind === 'nota_credito'
+        ? refLines(ref)
+        : [{ key: GR.uid('ln'), codigo: '', descripcion: 'Intereses por mora', cantidad: 1, precio: '', unidad: 'ZZ' }];
+      renderNoteLines();
+    }
+    $('#n-dialog').showModal();
+    noteField('motivo').focus();
+  }
+
+  const refLines = (ref) => (ref.items || []).map((item) => ({ key: GR.uid('ln'), codigo: item.codigo || '', descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio, unidad: 'NIU' }));
+
+  function renderNoteLines() {
+    const locked = noteFull();
+    $('#n-lines').innerHTML = `
+      <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">P. unit. (con IGV)</th><th class="num">Importe</th><th></th></tr></thead>
+      <tbody>${noteLines.length ? noteLines.map((line, i) => `
+        <tr data-nline="${line.key}">
+          <td><input class="bill-cell" data-nline-k="descripcion" value="${GR.esc(line.descripcion)}" maxlength="250" ${locked ? 'readonly' : ''} aria-label="Descripción ${i + 1}"></td>
+          <td class="num"><input class="bill-cell bill-num" data-nline-k="cantidad" type="number" min="0.01" step="any" value="${GR.esc(line.cantidad)}" ${locked ? 'readonly' : ''} aria-label="Cantidad ${i + 1}"></td>
+          <td class="num"><input class="bill-cell bill-num" data-nline-k="precio" type="number" min="0.01" step="0.01" value="${GR.esc(line.precio)}" ${locked ? 'readonly' : ''} aria-label="Precio ${i + 1}"></td>
+          <td class="num" data-nline-total>${GR.money(lineAmounts(line).total)}</td>
+          <td class="actions">${locked ? '' : `<button type="button" class="icon-btn danger" data-nline-remove="${line.key}" aria-label="Quitar línea ${i + 1}">${GR.icon('trash', 16)}</button>`}</td>
+        </tr>`).join('') : '<tr><td colspan="5" class="muted center">Agrega una línea.</td></tr>'}</tbody>`;
+    $('#n-line-add').hidden = locked;
+    renderNoteTotals();
+  }
+
+  function noteTotals() {
+    return noteLines.reduce((sum, line) => {
+      const a = lineAmounts(line);
+      return { gravada: round2(sum.gravada + a.subtotal), igv: round2(sum.igv + a.igv), total: round2(sum.total + a.total) };
+    }, { gravada: 0, igv: 0, total: 0 });
+  }
+
+  function renderNoteTotals() {
+    const t = noteTotals();
+    $('#n-totals').innerHTML = `<div><dt>Op. gravada</dt><dd>${GR.money(t.gravada)}</dd></div><div><dt>IGV (18 %)</dt><dd>${GR.money(t.igv)}</dd></div><div class="grand"><dt>Total</dt><dd>${GR.money(t.total)}</dd></div>`;
+  }
+
+  async function submitNote() {
+    if (!noteMode || busy) return;
+    const { kind, ref } = noteMode;
+    const err = $('#n-err');
+    const fail = (message, name) => { err.textContent = message; err.hidden = false; if (name) noteField(name)?.focus(); };
+    err.hidden = true;
+    const motivo = noteField('motivo').value.trim();
+    if (motivo.length < 5) return fail('Describe el motivo (mínimo 5 caracteres).', 'motivo');
+    let data;
+    if (kind === 'baja') {
+      data = { ref: ref.id, motivo };
+      if (!confirm(`¿Anular ${ref.id} (${GR.money(ref.total)}) ante SUNAT?\n\nMotivo: ${motivo}\n\nNo se puede revertir.`)) return;
+    } else {
+      const letter = ref.tipo === 'factura' ? 'F' : 'B';
+      const serie = noteField('serie').value.trim().toUpperCase();
+      if (!new RegExp(`^${letter}[A-Z0-9]{3}$`).test(serie)) return fail(`La serie debe empezar con ${letter} y tener 4 caracteres.`, 'serie');
+      const items = noteLines.map((line) => ({ codigo: String(line.codigo || ''), descripcion: String(line.descripcion || '').trim(), cantidad: Number(line.cantidad), precio: Number(line.precio), unidad: line.unidad || 'NIU' }));
+      if (!items.length) return fail('Agrega al menos una línea.');
+      const bad = items.findIndex((item) => item.descripcion.length < 2 || !(item.cantidad > 0) || !(item.precio > 0));
+      if (bad >= 0) return fail(`Revisa la línea ${bad + 1}: descripción, cantidad y precio.`);
+      const total = noteTotals().total;
+      if (kind === 'nota_credito' && round2(credited(ref) + total) > round2(ref.total)) {
+        return fail(`La nota supera lo que queda por acreditar de ${ref.id} (${GR.money(round2(ref.total - credited(ref)))}).`);
+      }
+      data = { tipo: kind, ref: ref.id, serie, fecha: noteField('fecha').value, motivo_codigo: Number(noteField('motivo_codigo').value), motivo, items };
+      const reason = noteField('motivo_codigo').selectedOptions[0]?.textContent || '';
+      if (!confirm(`¿Emitir ${docLabel(kind).toLowerCase()} serie ${serie} por ${GR.money(total)} sobre ${ref.id}?\n\nMotivo: ${reason}\n\nSe enviará a SUNAT.`)) return;
+    }
+    let key;
+    try { key = adminKey(kind === 'baja' ? 'anular comprobantes' : 'emitir notas'); } catch (error) { return GR.toast(error.message, 'error'); }
+    busy = true;
+    const button = $('#n-submit');
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Enviando a SUNAT…';
+    try {
+      const result = kind === 'baja' ? await GR.emitirBaja(key, data) : await GR.emitirNota(key, data);
+      const doc = result.data;
+      if (kind !== 'baja') savePrefs({ series: { ...(prefs.series || {}), [`${kind}_${ref.tipo}`]: data.serie } });
+      $('#n-dialog').close();
+      history = [doc, ...history.filter((item) => item.id !== doc.id)];
+      renderHistory();
+      if (doc.estado === 'por_enviar') GR.toast(`${doc.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
+      else GR.toast(kind === 'baja' ? `Baja de ${ref.id} enviada (${STATUS[doc.estado] || doc.estado}).` : `${docLabel(kind)} ${doc.id} emitida.`);
+      if (safeUrl(doc.pdf) && kind !== 'baja') window.open(safeUrl(doc.pdf), '_blank', 'noopener');
+      loadHistory(true);
+    } catch (error) {
+      fail(error.message);
+      if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
+    } finally {
+      busy = false;
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  // ── SUNAT → Enviar comprobantes ──
+  const SUNAT_EMPTY = {
+    facturas: 'No hay facturas pendientes a enviar.',
+    bajas: 'No hay bajas pendientes a enviar.',
+    nc: 'No hay notas de crédito pendientes a enviar.',
+    nd: 'No hay notas de débito pendientes a enviar.',
+    boletas: 'No hay boletas pendientes a enviar.',
+    nc_boletas: 'No hay notas de crédito de boletas pendientes a enviar.',
+    guias: 'No hay guías pendientes a enviar.',
+    consultar: 'No hay comprobantes pendientes a consultar.',
+  };
+
+  function sunatGroup(item) {
+    if (item.estado === 'por_enviar') {
+      if (item.tipo === 'nota_credito') return item.afecta === 'boleta' ? 'nc_boletas' : 'nc';
+      return { factura: 'facturas', boleta: 'boletas', guia: 'guias', baja: 'bajas', nota_debito: 'nd' }[item.tipo] || null;
+    }
+    return item.estado === 'pendiente' || item.estado === 'observada' ? 'consultar' : null;
+  }
+
+  function sunatPending() {
+    return history.filter((item) => sunatGroup(item));
+  }
+
+  function renderSunat() {
+    if (!$('#tab-sunat')) return;
+    const groups = Object.fromEntries(Object.keys(SUNAT_EMPTY).map((key) => [key, []]));
+    sunatPending().forEach((item) => groups[sunatGroup(item)].push(item));
+    Object.entries(groups).forEach(([key, list]) => {
+      const count = document.querySelector(`[data-sunat-count="${key}"]`);
+      count.textContent = list.length;
+      count.classList.toggle('has', list.length > 0);
+      const action = key === 'consultar' ? 'Consultar' : 'Enviar';
+      document.querySelector(`[data-sunat-table="${key}"]`).innerHTML = `
+        <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th>Detalle</th><th></th></tr></thead>
+        <tbody>${list.length ? list.map((item) => {
+          const date = item.fecha ? new Date(item.fecha) : null;
+          const pdf = safeUrl(item.pdf);
+          return `<tr>
+            <td><b>${GR.esc(item.id)}</b><br><small class="muted">${GR.esc(docLabel(item.tipo))}</small></td>
+            <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
+            <td><b>${GR.esc(item.cliente?.nombre || '—')}</b><br><small class="muted">${GR.esc(item.cliente?.tipo === 'VARIOS' ? 'Sin documento' : `${item.cliente?.tipo || ''} ${item.cliente?.numero || ''}`)}</small></td>
+            <td class="num">${item.tipo === 'guia' ? '—' : GR.money(item.total)}</td>
+            <td><span class="bill-badge ${GR.esc(item.estado)}">${GR.esc(STATUS[item.estado] || item.estado)}</span>${item.descripcion ? `<br><small class="muted">${GR.esc(item.descripcion)}</small>` : ''}</td>
+            <td class="actions">
+              ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-print="${GR.esc(item.id)}" aria-label="Imprimir ${GR.esc(item.id)}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button>` : ''}
+            ${pdf ? `<a class="icon-btn" href="${GR.esc(pdf)}" target="_blank" rel="noopener" aria-label="PDF de Nubefact de ${GR.esc(item.id)}" title="PDF de Nubefact">${GR.icon('download', 16)}</a>` : ''}
+              <button type="button" class="btn btn-sm" data-sunat-send="${GR.esc(item.id)}">${action}</button>
+            </td></tr>`;
+        }).join('') : `<tr><td colspan="6" class="muted center">${!GR.sheetsConfigured ? 'Conecta Google Sheets para ver los comprobantes.' : historyLoaded ? SUNAT_EMPTY[key] : 'Cargando…'}</td></tr>`}</tbody>`;
+    });
+  }
+
+  async function sendAll() {
+    const pending = sunatPending();
+    if (!pending.length) return GR.toast('No hay comprobantes pendientes.');
+    const button = $('#sunat-send-all');
+    button.disabled = true;
+    let ok = 0;
+    let failed = 0;
+    for (const [index, item] of pending.entries()) {
+      button.querySelector('span').textContent = `Procesando ${index + 1} de ${pending.length}…`;
+      try {
+        const invoice = await sendOrQuery(item.id);
+        if (invoice.estado === 'aceptada') ok += 1;
+      } catch (error) {
+        failed += 1;
+        if (/clave de administración|se canceló/i.test(error.message)) { handleError(error, 'Envío detenido'); break; }
+      }
+    }
+    renderHistory();
+    button.disabled = false;
+    button.querySelector('span').textContent = 'Enviar y consultar todo';
+    const left = sunatPending().length;
+    GR.toast(`Listo: ${ok} aceptado(s) por SUNAT${failed ? `, ${failed} con error` : ''}${left ? `, ${left} siguen pendientes` : ''}.`, failed ? 'error' : 'ok');
   }
 
   function renderOrderOptions() {
@@ -579,17 +868,49 @@
     if (!$('#b-form')) return;
     $('#b-config-note').hidden = GR.sheetsConfigured;
     field('fecha').value = today();
+    field('pago').innerHTML = '<option value="">Seleccione pago</option>'
+      + PAYMENTS.map(([id, label]) => `<option value="${id}">${GR.esc(label)}</option>`).join('');
     setType('boleta');
     syncTransport();
     renderHistory();
 
-    document.addEventListener('grinser:tab', (event) => { if (event.detail.tab === 'facturacion') openTab(); });
+    document.addEventListener('grinser:tab', (event) => {
+      if (event.detail.tab === 'facturacion') openTab();
+      if (event.detail.tab === 'sunat') { renderSunat(); loadHistory(historyLoaded); }
+    });
+    $('#sunat-refresh').addEventListener('click', () => loadHistory(true));
+    $('#sunat-send-all').addEventListener('click', sendAll);
+    $('#n-form').addEventListener('submit', (e) => { e.preventDefault(); submitNote(); });
+    noteField('motivo_codigo').addEventListener('change', () => {
+      if (noteMode?.kind === 'nota_credito') noteLines = refLines(noteMode.ref);
+      renderNoteLines();
+    });
+    $('#n-line-add').addEventListener('click', () => {
+      noteLines.push({ key: GR.uid('ln'), codigo: '', descripcion: '', cantidad: 1, precio: '', unidad: 'ZZ' });
+      renderNoteLines();
+    });
+    $('#n-lines').addEventListener('input', (e) => {
+      const key = e.target.dataset.nlineK;
+      const row = e.target.closest('[data-nline]');
+      const line = row && noteLines.find((item) => item.key === row.dataset.nline);
+      if (!key || !line) return;
+      line[key] = e.target.value;
+      row.querySelector('[data-nline-total]').textContent = GR.money(lineAmounts(line).total);
+      renderNoteTotals();
+    });
 
     document.querySelectorAll('[data-bill-type]').forEach((button) => button.addEventListener('click', () => {
       if (button.dataset.billType !== 'consulta' && $('#b-issued').hidden === false) clearForm();
       setType(button.dataset.billType);
     }));
     field('docTipo').addEventListener('change', () => { syncDocInput(); $('#b-doc-status').hidden = true; });
+    field('pago').addEventListener('change', syncPago);
+    field('dias').addEventListener('input', () => { syncDueDate(); renderPending(); });
+    field('fecha').addEventListener('change', () => { if (pendingRate() > 0) { syncDueDate(); renderPending(); } });
+    field('vencimiento').addEventListener('change', () => {
+      if (field('fecha').value && field('vencimiento').value) field('dias').value = Math.max(0, daysBetween(field('fecha').value, field('vencimiento').value));
+      renderPending();
+    });
     $('#b-doc-search').addEventListener('click', lookupClient);
     $('#b-carrier-search').addEventListener('click', lookupCarrier);
     field('docNumero').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupClient(); } });
@@ -637,6 +958,11 @@
       if (t.dataset.billAdd) addProduct(t.dataset.billAdd);
       if (t.dataset.lineRemove) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       if (t.dataset.billStatus) refreshStatus(t.dataset.billStatus, t);
+      if (t.dataset.sunatSend) refreshStatus(t.dataset.sunatSend, t);
+      if (t.dataset.note) openNote(t.dataset.note, t.dataset.noteRef);
+      if (t.dataset.print) { const doc = history.find((item) => item.id === t.dataset.print); if (doc) GR.imprimirComprobante(doc); }
+      if (t.hasAttribute('data-print-issued') && lastIssued) GR.imprimirComprobante(lastIssued.invoice);
+      if (t.dataset.nlineRemove) { noteLines = noteLines.filter((line) => line.key !== t.dataset.nlineRemove); renderNoteLines(); }
       if (t.dataset.usePerson) usePerson(t.dataset.usePerson);
       if (t.hasAttribute('data-copy-person')) {
         const box = $('#b-lookup-result');

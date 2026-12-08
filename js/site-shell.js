@@ -6,7 +6,7 @@
 
   header.innerHTML = `
     <div class="wrap hdr-main">
-      <a href="${GR.appPath('index.html')}" class="brand"><img src="${GR.assetPath('img/logo-grinser1-azul.png')}" alt="Grinser EIRL – Grupo Innova Service" width="168" height="53"></a>
+      <a href="${GR.appPath('index.html')}" class="brand"><img src="${GR.assetPath('img/logo-grinser1-azul.png')}" alt="Grinser SAC – Grupo Innova Service" width="168" height="53"></a>
       <form class="hdr-search" role="search" action="${GR.pagePath('productos.html')}" method="get">
         <label for="q" class="sr-only">Buscar productos</label>
         <input id="q" name="q" type="search" placeholder="Buscar por producto o marca…" autocomplete="off">
@@ -56,7 +56,7 @@
   footer.innerHTML = `
     <div class="wrap footer-in">
       <div class="footer-info">
-        <img src="${GR.assetPath('img/logo-grinser1.png')}" alt="Grinser EIRL – Grupo Innova Service" width="210" height="66">
+        <img src="${GR.assetPath('img/logo-grinser1-letras-azules.png')}" alt="Grinser SAC – Grupo Innova Service" width="210" height="66">
         <div class="footer-social">
           <a href="https://www.facebook.com/Fotocopiadorasgrinser" target="_blank" rel="noopener" aria-label="Facebook de Grinser"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.6c0-.9.6-1.1 1-1.1h2.6V1.5L14 1.5C10.1 1.5 9.3 4.4 9.3 6.3v2.2H7v4h2.3V22.5H14V12.5h3.2l.4-4z"/></svg> Facebook</a>
           <a href="https://www.tiktok.com/@grinsergrupoinnova" target="_blank" rel="noopener" aria-label="TikTok de Grinser"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.6 1.5h-3.9v14.6a3.2 3.2 0 1 1-3.2-3.2c.3 0 .7 0 1 .1V9a7.2 7.2 0 1 0 6.1 7.1V8.7a8.9 8.9 0 0 0 5.2 1.7V6.5a5.1 5.1 0 0 1-5.2-5z"/></svg> TikTok</a>

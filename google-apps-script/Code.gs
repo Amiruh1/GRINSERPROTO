@@ -32,10 +32,21 @@ const CONSULTA_TOKEN_PROPERTY = 'CONSULTA_TOKEN';
 const DEFAULT_CONSULTA_RUC_URL = 'https://api.decolecta.com/v1/sunat/ruc?numero=';
 const DEFAULT_CONSULTA_DNI_URL = 'https://api.decolecta.com/v1/reniec/dni?numero=';
 const IGV_RATE = 0.18;
+// Tipos de pago del panel: texto que sale en el comprobante y parte que queda pendiente (0 = contado).
+const PAYMENT_TYPES = {
+  efectivo: ['EFECTIVO', 0], transferencia: ['TRANSFERENCIA', 0], deposito: ['DEPÓSITO', 0],
+  credito: ['CRÉDITO', 1], cheque_diferido: ['CHEQUE DIFERIDO', 1], letra: ['LETRA', 1],
+  adelanto_50: ['ADELANTO 50%', 0.5], nota_credito: ['NOTA DE CRÉDITO', 0], visa: ['VISA', 0],
+  mastercard: ['MASTERCARD', 0], contado: ['CONTADO', 0], contraentrega: ['CONTRAENTREGA', 0], yape: ['YAPE', 0],
+};
 const INVOICE_HEADERS = [
   'id', 'fecha', 'tipo', 'serie', 'numero', 'cliente_doc_tipo', 'cliente_doc', 'cliente_nombre',
   'cliente_direccion', 'total_gravada', 'total_igv', 'total', 'estado_sunat', 'descripcion_sunat',
   'enlace', 'enlace_pdf', 'enlace_xml', 'pedido', 'items', 'datos',
+  // payload: lo que se envía a Nubefact (permite reenviar); afecta: tipo del comprobante que modifica una nota o baja.
+  'payload', 'afecta',
+  // hash y qr: datos de SUNAT para la representación impresa (los devuelve Nubefact).
+  'hash', 'qr',
 ];
 
 const PRODUCT_HEADERS = [
@@ -304,6 +315,20 @@ function doPost(event) {
     if (parameters.action === 'listar-comprobantes') {
       verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Comprobantes cargados.', { comprobantes: listarComprobantes_() });
+    }
+    if (parameters.action === 'emitir-nota') {
+      verifyAdminKey_(parameters.adminKey);
+      const note = emitirNota_(JSON.parse(parameters.nota || '{}'));
+      return registrationResult_(nonce, true, 'Nota ' + note.id + ' emitida.', note);
+    }
+    if (parameters.action === 'emitir-baja') {
+      verifyAdminKey_(parameters.adminKey);
+      const baja = emitirBaja_(JSON.parse(parameters.baja || '{}'));
+      return registrationResult_(nonce, true, 'Baja registrada.', baja);
+    }
+    if (parameters.action === 'enviar-comprobante') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Comprobante procesado.', enviarComprobante_(parameters));
     }
     if (parameters.action === 'consultar-comprobante') {
       verifyAdminKey_(parameters.adminKey);
@@ -1276,19 +1301,60 @@ function nubefactRequest_(payload) {
   const url = scriptProperty_(NUBEFACT_URL_PROPERTY);
   const token = scriptProperty_(NUBEFACT_TOKEN_PROPERTY);
   if (!url || !token) throw new Error('Configura NUBEFACT_URL y NUBEFACT_TOKEN en las propiedades del script.');
-  const response = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    headers: { Authorization: 'Token token="' + token + '"' },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Token token="' + token + '"' },
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true,
+    });
+  } catch (error) {
+    // Sin conexión o tiempo agotado: se puede reintentar más tarde.
+    const failure = new Error('No se pudo conectar con Nubefact: ' + error.message);
+    failure.retryable = true;
+    throw failure;
+  }
+  const code = response.getResponseCode();
   let body = {};
   try { body = JSON.parse(response.getContentText() || '{}'); } catch (error) { body = {}; }
-  if (response.getResponseCode() >= 300 || body.errors) {
-    throw new Error('Nubefact: ' + (body.errors || ('respuesta ' + response.getResponseCode())));
+  if (code >= 300 || body.errors) {
+    const failure = new Error('Nubefact: ' + (body.errors || ('respuesta ' + code)));
+    failure.retryable = code >= 500 || code === 429;
+    failure.codigo = Number(body.codigo) || 0;
+    throw failure;
   }
   return body;
+}
+
+function applyNubefactResult_(record, result) {
+  record.estado_sunat = sunatStatus_(result);
+  record.descripcion_sunat = cleanText_(result.sunat_description || result.sunat_note || '', 500);
+  record.enlace = String(result.enlace || record.enlace || '');
+  record.hash = String(result.codigo_hash || record.hash || '');
+  record.qr = String(result.cadena_para_codigo_qr || record.qr || '');
+  record.enlace_pdf = String(result.enlace_del_pdf || record.enlace_pdf || '');
+  record.enlace_xml = String(result.enlace_del_xml || record.enlace_xml || '');
+}
+
+// Busca un comprobante por id y aplica cambios (o lo borra con change === null) bajo bloqueo.
+function updateInvoiceRow_(id, change) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = invoiceSheet_();
+    const records = readInvoiceRecords_(sheet);
+    const index = records.findIndex(function (record) { return String(record.id) === String(id); });
+    if (index < 0) return null;
+    if (change === null) { sheet.deleteRow(index + 2); return null; }
+    const record = Object.assign(records[index], change);
+    sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; })]);
+    SpreadsheetApp.flush();
+    return record;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function invoiceSheet_() {
@@ -1297,16 +1363,19 @@ function invoiceSheet_() {
   return spreadsheet.getSheetByName(SHEETS.invoices);
 }
 
-function nextInvoiceNumber_(sheet, serie) {
+// El correlativo es por tipo de documento y serie (una nota de crédito F001 no comparte números con la factura F001).
+function nextInvoiceNumber_(sheet, serie, tipo) {
   let max = 0;
   if (sheet.getLastRow() >= 2) {
-    const values = sheet.getRange(2, 4, sheet.getLastRow() - 1, 2).getValues();
+    const values = sheet.getRange(2, 3, sheet.getLastRow() - 1, 3).getValues(); // tipo, serie, numero
     values.forEach(function (row) {
-      if (String(row[0]) === serie) max = Math.max(max, Number(row[1]) || 0);
+      if (String(row[0]) === tipo && String(row[1]) === serie) max = Math.max(max, Number(row[2]) || 0);
     });
   }
-  // Si ya emitías comprobantes antes de este panel, define NUMERO_INICIAL_<SERIE> (ej. NUMERO_INICIAL_B001 = 250).
-  const start = Number(scriptProperty_('NUMERO_INICIAL_' + serie)) || 0;
+  // Si la serie ya se usó fuera de este panel: NUMERO_INICIAL_<SERIE> (ej. NUMERO_INICIAL_B001 = 250);
+  // para notas: NUMERO_INICIAL_NC_<SERIE> o NUMERO_INICIAL_ND_<SERIE>.
+  const prefix = tipo === 'nota_credito' ? 'NC_' : tipo === 'nota_debito' ? 'ND_' : '';
+  const start = Number(scriptProperty_('NUMERO_INICIAL_' + prefix + serie)) || 0;
   return Math.max(max, start - 1) + 1;
 }
 
@@ -1400,6 +1469,7 @@ function emitirComprobante_(data) {
   const fecha = limaDate_(data.fecha);
   const totals = { gravada: 0, igv: 0, total: 0 };
   let guia = null;
+  let pago = null;
 
   if (tipo === 'guia') {
     const g = data.guia || {};
@@ -1457,13 +1527,25 @@ function emitirComprobante_(data) {
     if (tipo === 'boleta' && totals.total >= 700 && docTipo === 'VARIOS') {
       throw new Error('Para boletas desde S/ 700 indica el DNI del cliente.');
     }
+    const paymentType = PAYMENT_TYPES[String(data.pago || '')];
+    if (!paymentType) throw new Error('Elige el tipo de pago.');
+    pago = { tipo: String(data.pago), medio: paymentType[0], pendiente: round2_(totals.total * paymentType[1]), vencimiento: '' };
+    if (pago.pendiente > 0) {
+      const vencimiento = String(data.vencimiento || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimiento) || vencimiento <= String(data.fecha || '')) {
+        throw new Error('El vencimiento debe ser posterior a la fecha de emisión.');
+      }
+      pago.vencimiento = limaDate_(vencimiento);
+    }
   }
 
+  let record;
+  let payload;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const sheet = invoiceSheet_();
-    const numero = nextInvoiceNumber_(sheet, serie);
+    const numero = nextInvoiceNumber_(sheet, serie, tipo);
     const common = {
       serie: serie,
       numero: numero,
@@ -1477,7 +1559,7 @@ function emitirComprobante_(data) {
       enviar_automaticamente_al_cliente: !!email,
       items: items,
     };
-    const payload = tipo === 'guia'
+    payload = tipo === 'guia'
       ? Object.assign({ operacion: 'generar_guia', tipo_de_comprobante: 7 }, common, guia)
       : Object.assign({
         operacion: 'generar_comprobante',
@@ -1489,13 +1571,19 @@ function emitirComprobante_(data) {
         total_igv: totals.igv,
         total: totals.total,
         orden_compra_servicio: pedido,
-        condiciones_de_pago: data.condicion === 'credito' ? 'CRÉDITO' : 'CONTADO',
+        medio_de_pago: pago.medio,
+        condiciones_de_pago: pago.pendiente > 0 ? 'CRÉDITO' : 'CONTADO',
         enviar_automaticamente_a_la_sunat: true,
         formato_de_pdf: '',
       }, common);
+    if (payload.operacion === 'generar_comprobante' && pago.pendiente > 0) {
+      payload.fecha_de_vencimiento = pago.vencimiento;
+      // En facturas a crédito SUNAT exige informar las cuotas del monto pendiente.
+      if (tipo === 'factura') payload.venta_al_credito = [{ cuota: 1, fecha_de_pago: pago.vencimiento, importe: pago.pendiente }];
+    }
 
-    const result = nubefactRequest_(payload);
-    const record = {
+    // Primero se guarda como «por enviar»: si se corta la conexión, queda en SUNAT → Enviar comprobantes.
+    record = {
       id: serie + '-' + numero,
       fecha: new Date(),
       tipo: tipo,
@@ -1508,23 +1596,62 @@ function emitirComprobante_(data) {
       total_gravada: totals.gravada,
       total_igv: totals.igv,
       total: totals.total,
-      estado_sunat: sunatStatus_(result),
-      descripcion_sunat: cleanText_(result.sunat_description || result.sunat_note || '', 500),
-      enlace: String(result.enlace || ''),
-      enlace_pdf: String(result.enlace_del_pdf || ''),
-      enlace_xml: String(result.enlace_del_xml || ''),
+      estado_sunat: 'por_enviar',
+      descripcion_sunat: '',
+      enlace: '',
+      enlace_pdf: '',
+      enlace_xml: '',
       pedido: pedido,
       items: JSON.stringify(items.map(function (item) {
         return { codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
       })),
-      datos: JSON.stringify(guia || {}),
+      datos: JSON.stringify(guia || pago || {}),
+      payload: JSON.stringify(payload),
+      afecta: '',
     };
-    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header]; }));
+    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
     SpreadsheetApp.flush();
-    return publicInvoice_(record);
   } finally {
     lock.releaseLock();
   }
+  return sendInvoice_(record, payload, true);
+}
+
+// Envía a Nubefact un comprobante guardado. Si Nubefact rechaza los datos de un comprobante nuevo,
+// se borra para liberar su número; si falla la conexión, queda «por enviar».
+function sendInvoice_(record, payload, isNew) {
+  try {
+    const result = nubefactRequest_(payload);
+    applyNubefactResult_(record, result);
+    const saved = updateInvoiceRow_(record.id, record) || record;
+    afterInvoiceStatus_(saved);
+    return publicInvoice_(saved);
+  } catch (error) {
+    if (error.codigo === 23 || /ya existe/i.test(error.message)) {
+      // Ya había llegado a Nubefact en un intento anterior: solo se consulta su estado.
+      return consultarEstadoComprobante_({ id: record.id });
+    }
+    if (!error.retryable) {
+      if (isNew) updateInvoiceRow_(record.id, null);
+      throw error;
+    }
+    record.descripcion_sunat = cleanText_(error.message, 500);
+    return publicInvoice_(updateInvoiceRow_(record.id, record) || record);
+  }
+}
+
+// Botón «Enviar» / «Consultar» de SUNAT → Enviar comprobantes.
+function enviarComprobante_(parameters) {
+  const id = String(parameters.id || '');
+  const record = readInvoiceRecords_(invoiceSheet_()).find(function (item) { return String(item.id) === id; });
+  if (!record) throw new Error('No se encontró el comprobante ' + id + '.');
+  if (String(record.estado_sunat) === 'por_enviar') {
+    let payload;
+    try { payload = JSON.parse(record.payload || ''); } catch (error) { payload = null; }
+    if (!payload) throw new Error('El comprobante ' + id + ' no tiene datos guardados para reenviar.');
+    return sendInvoice_(record, payload, false);
+  }
+  return consultarEstadoComprobante_({ id: id });
 }
 
 function publicInvoice_(record) {
@@ -1549,8 +1676,53 @@ function publicInvoice_(record) {
     pdf: String(record.enlace_pdf || ''),
     xml: String(record.enlace_xml || ''),
     pedido: String(record.pedido || ''),
+    afecta: String(record.afecta || ''),
+    ref: String((parseJson_(record.datos, {}) || {}).ref || ''),
+    hash: String(record.hash || ''),
+    qr: String(record.qr || ''),
+    impresion: printData_(record),
+    motivo: String((parseJson_(record.datos, {}) || {}).sustento || (parseJson_(record.datos, {}) || {}).motivo || ''),
     items: items,
   };
+}
+
+// Datos para imprimir el comprobante con el diseño de Grinser (se toman de lo enviado a Nubefact).
+function printData_(record) {
+  if (String(record.tipo) === 'baja') return null;
+  const p = parseJson_(record.payload, {}) || {};
+  const datos = parseJson_(record.datos, {}) || {};
+  const data = {
+    emision: String(p.fecha_de_emision || ''),
+    vencimiento: String(p.fecha_de_vencimiento || ''),
+    condicion: String(p.condiciones_de_pago || ''),
+    medio: String(p.medio_de_pago || ''),
+    email: String(p.cliente_email || ''),
+    observaciones: String(p.observaciones || ''),
+    gravada: Number(p.total_gravada || record.total_gravada || 0),
+    igv: Number(p.total_igv || record.total_igv || 0),
+    pendiente: Number(datos.pendiente || 0),
+    cuotas: Array.isArray(p.venta_al_credito) ? p.venta_al_credito : [],
+    items: (Array.isArray(p.items) ? p.items : []).map(function (item) {
+      return { codigo: String(item.codigo || ''), descripcion: String(item.descripcion || ''), unidad: String(item.unidad_de_medida || 'NIU'),
+        cantidad: Number(item.cantidad || 0), precio: Number(item.precio_unitario || 0), total: Number(item.total || 0) };
+    }),
+    modifica: null,
+    guia: null,
+  };
+  if (p.documento_que_se_modifica_serie) {
+    data.modifica = { tipo: Number(p.documento_que_se_modifica_tipo), serie: String(p.documento_que_se_modifica_serie),
+      numero: Number(p.documento_que_se_modifica_numero), motivo: String(datos.motivo || ''), codigo: Number(datos.motivo_codigo || 0) };
+  }
+  if (String(record.tipo) === 'guia') {
+    data.guia = {};
+    ['motivo_de_traslado', 'peso_bruto_total', 'numero_de_bultos', 'tipo_de_transporte', 'fecha_de_inicio_de_traslado',
+      'punto_de_partida_ubigeo', 'punto_de_partida_direccion', 'punto_de_llegada_ubigeo', 'punto_de_llegada_direccion',
+      'transportista_documento_numero', 'transportista_denominacion', 'transportista_placa_numero',
+      'conductor_documento_numero', 'conductor_nombre', 'conductor_apellidos', 'conductor_numero_licencia'].forEach(function (key) {
+      if (p[key] !== undefined && p[key] !== '') data.guia[key] = p[key];
+    });
+  }
+  return data;
 }
 
 function readInvoiceRecords_(sheet) {
@@ -1578,9 +1750,10 @@ function consultarEstadoComprobante_(parameters) {
   if (index < 0) throw new Error('No se encontró el comprobante ' + id + '.');
   const record = records[index];
   const tipo = String(record.tipo);
+  const operacion = tipo === 'guia' ? 'consultar_guia' : tipo === 'baja' ? 'consultar_anulacion' : 'consultar_comprobante';
   const result = nubefactRequest_({
-    operacion: tipo === 'guia' ? 'consultar_guia' : 'consultar_comprobante',
-    tipo_de_comprobante: tipo === 'guia' ? 7 : tipo === 'factura' ? 1 : 2,
+    operacion: operacion,
+    tipo_de_comprobante: tipo === 'guia' ? 7 : NOTE_TYPE_CODES[tipo === 'baja' ? String(record.afecta) : tipo],
     serie: String(record.serie),
     numero: Number(record.numero),
   });
@@ -1589,10 +1762,207 @@ function consultarEstadoComprobante_(parameters) {
   record.enlace_pdf = String(result.enlace_del_pdf || record.enlace_pdf || '');
   record.enlace_xml = String(result.enlace_del_xml || record.enlace_xml || '');
   record.enlace = String(result.enlace || record.enlace || '');
-  sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return record[header]; })]);
+  record.hash = String(result.codigo_hash || record.hash || '');
+  record.qr = String(result.cadena_para_codigo_qr || record.qr || '');
+  sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; })]);
+  SpreadsheetApp.flush();
+  afterInvoiceStatus_(record);
   return publicInvoice_(record);
 }
 
+// ═════════════ Notas de crédito, notas de débito y bajas ═════════════
+const NOTE_TYPE_CODES = { factura: 1, boleta: 2, nota_credito: 3, nota_debito: 4 };
+// Motivos admitidos. En 1, 2 y 6 la nota siempre es por el total del comprobante.
+const CREDIT_NOTE_REASONS = { 1: 'ANULACIÓN DE LA OPERACIÓN', 2: 'ANULACIÓN POR ERROR EN EL RUC', 6: 'DEVOLUCIÓN TOTAL', 7: 'DEVOLUCIÓN POR ÍTEM', 9: 'DISMINUCIÓN EN EL VALOR', 10: 'OTROS CONCEPTOS' };
+const DEBIT_NOTE_REASONS = { 1: 'INTERESES POR MORA', 2: 'AUMENTO EN EL VALOR', 3: 'PENALIDADES / OTROS CONCEPTOS' };
+const FULL_CREDIT_REASONS = [1, 2, 6];
+const BAJA_MAX_DAYS = 7;
+
+function parseJson_(value, fallback) {
+  try { return JSON.parse(value || ''); } catch (error) { return fallback; }
+}
+
+function invoiceById_(id) {
+  return readInvoiceRecords_(invoiceSheet_()).find(function (record) { return String(record.id) === String(id); }) || null;
+}
+
+function emitirNota_(data) {
+  const tipo = String(data.tipo || '');
+  if (tipo !== 'nota_credito' && tipo !== 'nota_debito') throw new Error('Tipo de nota no válido.');
+  const ref = invoiceById_(data.ref);
+  if (!ref) throw new Error('No se encontró el comprobante ' + data.ref + '.');
+  const refTipo = String(ref.tipo);
+  if (refTipo !== 'factura' && refTipo !== 'boleta') throw new Error('Solo se emiten notas sobre facturas o boletas.');
+  if (['aceptada', 'pendiente', 'observada'].indexOf(String(ref.estado_sunat)) < 0) {
+    throw new Error('El comprobante ' + ref.id + ' no está enviado a SUNAT o ya está anulado.');
+  }
+  const letter = refTipo === 'factura' ? 'F' : 'B';
+  const serie = String(data.serie || '').toUpperCase().trim();
+  if (!new RegExp('^' + letter + '[A-Z0-9]{3}$').test(serie)) {
+    throw new Error('La serie de una nota sobre ' + (refTipo === 'factura' ? 'factura' : 'boleta') + ' debe empezar con ' + letter + ' y tener 4 caracteres.');
+  }
+  const reasons = tipo === 'nota_credito' ? CREDIT_NOTE_REASONS : DEBIT_NOTE_REASONS;
+  const motivoCodigo = Number(data.motivo_codigo);
+  if (!reasons[motivoCodigo]) throw new Error('Elige el motivo de la nota.');
+  const sustento = cleanText_(data.motivo, 250);
+  if (sustento.length < 5) throw new Error('Describe el motivo de la nota (mínimo 5 caracteres).');
+
+  const fullCredit = tipo === 'nota_credito' && FULL_CREDIT_REASONS.indexOf(motivoCodigo) >= 0;
+  const sourceItems = fullCredit ? parseJson_(ref.items, []) : data.items;
+  const items = readInvoiceItems_(sourceItems, false);
+  const totals = { gravada: 0, igv: 0, total: 0 };
+  items.forEach(function (item) {
+    totals.gravada = round2_(totals.gravada + item.subtotal);
+    totals.igv = round2_(totals.igv + item.igv);
+    totals.total = round2_(totals.total + item.total);
+  });
+  if (tipo === 'nota_credito') {
+    const credited = readInvoiceRecords_(invoiceSheet_())
+      .filter(function (record) {
+        return record.tipo === 'nota_credito' && parseJson_(record.datos, {}).ref === ref.id && record.estado_sunat !== 'anulada';
+      })
+      .reduce(function (sum, record) { return sum + (Number(record.total) || 0); }, 0);
+    if (round2_(credited + totals.total) > round2_(Number(ref.total) || 0)) {
+      throw new Error('Las notas de crédito superarían el total de ' + ref.id + ' (S/ ' + Number(ref.total).toFixed(2) + '; ya acreditado S/ ' + credited.toFixed(2) + ').');
+    }
+  }
+
+  const docTipo = String(ref.cliente_doc_tipo || 'VARIOS');
+  const docCode = { RUC: '6', DNI: '1', CE: '4', VARIOS: '-' }[docTipo] || '-';
+  const fecha = limaDate_(data.fecha);
+  let record;
+  let payload;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = invoiceSheet_();
+    const numero = nextInvoiceNumber_(sheet, serie, tipo);
+    payload = {
+      operacion: 'generar_comprobante',
+      tipo_de_comprobante: NOTE_TYPE_CODES[tipo],
+      serie: serie,
+      numero: numero,
+      sunat_transaction: 1,
+      cliente_tipo_de_documento: docCode,
+      cliente_numero_de_documento: String(ref.cliente_doc || '-'),
+      cliente_denominacion: String(ref.cliente_nombre || 'CLIENTES VARIOS'),
+      cliente_direccion: String(ref.cliente_direccion || ''),
+      cliente_email: '',
+      fecha_de_emision: fecha,
+      moneda: 1,
+      porcentaje_de_igv: 18.0,
+      total_gravada: totals.gravada,
+      total_igv: totals.igv,
+      total: totals.total,
+      observaciones: sustento,
+      documento_que_se_modifica_tipo: NOTE_TYPE_CODES[refTipo],
+      documento_que_se_modifica_serie: String(ref.serie),
+      documento_que_se_modifica_numero: Number(ref.numero),
+      enviar_automaticamente_a_la_sunat: true,
+      enviar_automaticamente_al_cliente: false,
+      formato_de_pdf: '',
+      items: items,
+    };
+    payload[tipo === 'nota_credito' ? 'tipo_de_nota_de_credito' : 'tipo_de_nota_de_debito'] = motivoCodigo;
+    record = {
+      id: (tipo === 'nota_credito' ? 'NC-' : 'ND-') + serie + '-' + numero, // prefijo: la serie puede ser la misma de la boleta o factura
+      fecha: new Date(),
+      tipo: tipo,
+      serie: serie,
+      numero: numero,
+      cliente_doc_tipo: docTipo,
+      cliente_doc: String(ref.cliente_doc || ''),
+      cliente_nombre: String(ref.cliente_nombre || ''),
+      cliente_direccion: String(ref.cliente_direccion || ''),
+      total_gravada: totals.gravada,
+      total_igv: totals.igv,
+      total: totals.total,
+      estado_sunat: 'por_enviar',
+      descripcion_sunat: '',
+      enlace: '', enlace_pdf: '', enlace_xml: '',
+      pedido: String(ref.pedido || ''),
+      items: JSON.stringify(items.map(function (item) {
+        return { codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
+      })),
+      datos: JSON.stringify({ ref: String(ref.id), motivo_codigo: motivoCodigo, motivo: reasons[motivoCodigo], sustento: sustento }),
+      payload: JSON.stringify(payload),
+      afecta: refTipo,
+    };
+    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return sendInvoice_(record, payload, true);
+}
+
+// Comunicación de baja (anulación) de una factura, boleta o nota ya enviada.
+function emitirBaja_(data) {
+  const ref = invoiceById_(data.ref);
+  if (!ref) throw new Error('No se encontró el comprobante ' + data.ref + '.');
+  const refTipo = String(ref.tipo);
+  if (!NOTE_TYPE_CODES[refTipo]) throw new Error('Este tipo de documento no se anula desde aquí.');
+  if (['aceptada', 'pendiente', 'observada'].indexOf(String(ref.estado_sunat)) < 0) {
+    throw new Error('El comprobante ' + ref.id + ' no está enviado a SUNAT o ya está anulado.');
+  }
+  const motivo = cleanText_(data.motivo, 100);
+  if (motivo.length < 5) throw new Error('Escribe el motivo de la baja (mínimo 5 caracteres).');
+  const emitted = ref.fecha instanceof Date ? ref.fecha : new Date(ref.fecha);
+  if (!isNaN(emitted.getTime()) && (Date.now() - emitted.getTime()) > BAJA_MAX_DAYS * 86400000) {
+    throw new Error('SUNAT solo acepta bajas hasta ' + BAJA_MAX_DAYS + ' días después de la emisión. Emite una nota de crédito por «Anulación de la operación».');
+  }
+  const id = 'BAJA-' + ref.id;
+  const existing = invoiceById_(id);
+  if (existing) throw new Error('Ya se registró la baja de ' + ref.id + '. Revísala en SUNAT → Enviar comprobantes.');
+
+  const payload = {
+    operacion: 'generar_anulacion',
+    tipo_de_comprobante: NOTE_TYPE_CODES[refTipo],
+    serie: String(ref.serie),
+    numero: Number(ref.numero),
+    motivo: motivo,
+    codigo_unico: '',
+  };
+  const record = {
+    id: id,
+    fecha: new Date(),
+    tipo: 'baja',
+    serie: String(ref.serie),
+    numero: Number(ref.numero),
+    cliente_doc_tipo: String(ref.cliente_doc_tipo || ''),
+    cliente_doc: String(ref.cliente_doc || ''),
+    cliente_nombre: String(ref.cliente_nombre || ''),
+    cliente_direccion: String(ref.cliente_direccion || ''),
+    total_gravada: Number(ref.total_gravada) || 0,
+    total_igv: Number(ref.total_igv) || 0,
+    total: Number(ref.total) || 0,
+    estado_sunat: 'por_enviar',
+    descripcion_sunat: '',
+    enlace: '', enlace_pdf: '', enlace_xml: '',
+    pedido: String(ref.pedido || ''),
+    items: String(ref.items || '[]'),
+    datos: JSON.stringify({ ref: String(ref.id), motivo: motivo }),
+    payload: JSON.stringify(payload),
+    afecta: refTipo,
+  };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    invoiceSheet_().appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return sendInvoice_(record, payload, true);
+}
+
+// Cuando SUNAT acepta una baja, el comprobante original queda «anulada».
+function afterInvoiceStatus_(record) {
+  if (String(record.tipo) === 'baja' && String(record.estado_sunat) === 'aceptada') {
+    const ref = parseJson_(record.datos, {}).ref;
+    if (ref) updateInvoiceRow_(ref, { estado_sunat: 'anulada' });
+  }
+}
 function registrationResult_(nonce, ok, message, data) {
   const payload = JSON.stringify({ source: 'grinser-sheets', nonce: nonce, ok: ok, message: message, data: data || null });
   const html = '<!doctype html><meta charset="utf-8"><script>window.top.postMessage('

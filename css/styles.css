@@ -1925,3 +1925,31 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
   .ce-accordion summary { padding: 14px; font-size: 14px; }
   .ce-accordion ul { padding-left: 34px; }
 }
+.bill-pending { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 14px; border-radius: 12px; background: #fff8e9; color: #986300; }
+.bill-pending small { font-size: 12px; font-weight: 600; }
+.bill-pending b { color: var(--navy); font-size: 18px; }
+.bill-pending span { font-size: 12px; }
+
+/* ── SUNAT: enviar comprobantes ── */
+.sunat-grid { display: grid; gap: 16px; }
+.sunat-panel .table { min-width: 720px; }
+.sunat-panel .table-wrap { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.sunat-panel .sales-panel-head { padding-bottom: 12px; }
+.sunat-count { display: inline-grid; place-items: center; min-width: 24px; height: 22px; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: #eef1f6; color: var(--muted); font-size: 12px; font-weight: 700; vertical-align: middle; }
+.sunat-count.has { background: #fff1f2; color: var(--danger); }
+.bill-badge.por_enviar { background: #fff1f2; color: var(--danger); }
+.bill-person-icon.warn { background: #fff8e9; color: #986300; }
+
+/* ── Notas de crédito / débito y bajas ── */
+.note-dialog { width: min(860px, calc(100% - 24px)); }
+.note-ref { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: var(--soft); color: var(--navy); }
+.note-ref span { color: var(--ink); font-size: 14px; }
+.note-ref small { flex-basis: 100%; color: #986300; font-size: 12px; font-weight: 600; }
+.note-reason { margin-top: 12px; }
+.note-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.note-hint { margin: 16px 0 0; }
+.note-hint.warn { background: #fff1f2; color: var(--danger); }
+.note-dialog .bill-lines { min-width: 600px; }
+.btn.danger-text { color: var(--danger); }
+.bill-badge.anulada { background: #eef1f6; color: var(--muted); text-decoration: line-through; }
+.table .actions .btn-sm { margin-left: 4px; }

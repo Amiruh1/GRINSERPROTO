@@ -1,6 +1,6 @@
 # Grinser · Tienda (HTML, CSS y JavaScript)
 
-Sitio estático de **Grinser EIRL – Grupo Innova Service**. Tiene catálogo, carrito, inicio de sesión y roles (cliente y administrador). No usa servidor: funciona directo en GitHub Pages.
+Sitio estático de **Grinser SAC – Grupo Innova Service**. Tiene catálogo, carrito, inicio de sesión y roles (cliente y administrador). No usa servidor: funciona directo en GitHub Pages.
 
 ## Estructura
 

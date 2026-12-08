@@ -1,10 +1,10 @@
 // Grinser · métodos de pago directos (sin pasarela): billetera digital y transferencias bancarias.
-// Cuentas de transferencia: datos reales (BBVA e Interbank). ⚠️ El QR de la billetera todavía es de ejemplo.
+// Cuentas de transferencia: datos reales (BBVA, Interbank y Banco de la Nación). ⚠️ El QR de la billetera todavía es de ejemplo.
 // Para quitar un método, bórralo de esta lista. Culqi (tarjeta) se agrega siempre al final desde checkout-page.js.
 // El cliente envía su voucher por WhatsApp (botón con el número de pedido en la página de confirmación).
 (function () {
 const TITULAR_CUENTAS = 'Nicohols Saldana Canchari';
-const LOGOS = { BCP: 'img/pagos/bcp.png', BBVA: 'img/pagos/bbva.png', Interbank: 'img/pagos/interbank.png' };
+const LOGOS = { BCP: 'img/pagos/bcp.png', BBVA: 'img/pagos/bbva.png', Interbank: 'img/pagos/interbank.png', Nacion: 'img/pagos/banco-nacion.png' };
 
 window.GRINSER_PAGOS = {
   metodos: [
@@ -24,13 +24,14 @@ window.GRINSER_PAGOS = {
       tipo: 'banco',
       moneda: 'S/',
       titulo: 'Transferencia bancaria en soles',
-      detalle: 'BBVA · Interbank · sin recargo',
+      detalle: 'BBVA · Interbank · Banco de la Nación · sin recargo',
       cabecera: 'Pago mediante transferencia bancaria',
       nombre: 'Cuentas corrientes en soles',
       titular: TITULAR_CUENTAS,
       cuentas: [
         { banco: 'BBVA', logo: LOGOS.BBVA, cuenta: '0011-0234-0200537672', cci: '011-234-000200537672-24' },
-        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-300-5057050', cci: '003-200-0003005057050-33' },
+        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-300-5057050', cci: '003-200-003005057050-33' },
+        { banco: 'Banco de la Nación', logo: LOGOS.Nacion, cuenta: '00-028-096348', cci: '018-028-000028096348-19' },
       ],
     },
     {
@@ -44,7 +45,7 @@ window.GRINSER_PAGOS = {
       titular: TITULAR_CUENTAS,
       nota: 'Si pagas en dólares, escríbenos por WhatsApp antes de transferir para confirmarte el tipo de cambio del día.',
       cuentas: [
-        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-3002034430', cci: '003-200-003002034430-32' },
+        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-300-5057067', cci: '003-200-003005057067-37' },
       ],
     },
   ],
