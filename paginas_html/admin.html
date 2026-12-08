@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261206-rotulos-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261207-facturacion-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -24,10 +24,11 @@
 
   <div id="admin" class="admin-shell" hidden>
     <aside class="as-side" id="admin-menu" aria-label="Menú del panel">
-      <a href="admin.html" class="as-brand"><img src="../img/logo-grinser.png" alt="Grinser, panel de empresa" width="180" height="56"></a>
+      <a href="admin.html" class="as-brand"><img src="../img/logo-grinser1-azul.png" alt="Grinser, panel de empresa" width="180" height="56"></a>
       <span class="as-section-title">Operación empresa</span>
       <nav class="as-nav">
         <button type="button" class="as-link" data-tab="ventas"><i data-icon="cart" data-size="19"></i> Ventas</button>
+        <button type="button" class="as-link" data-tab="facturacion"><i data-icon="file" data-size="19"></i> Facturación</button>
         <button type="button" class="as-link on" data-tab="productos"><i data-icon="box" data-size="19"></i> Catálogo admin</button>
         <button type="button" class="as-link" data-tab="categorias"><i data-icon="grid" data-size="19"></i> Categorías</button>
         <button type="button" class="as-link" data-tab="eventos"><i data-icon="calendar" data-size="19"></i> Eventos</button>
@@ -90,6 +91,125 @@
               <label class="date-range"><span class="sr-only">Hasta</span><input id="s-to" type="date" aria-label="Hasta"></label>
             </div>
             <div class="table-wrap"><table class="table sales-table" id="s-table"></table></div>
+          </div>
+        </section>
+
+        <!-- Facturación electrónica -->
+        <section id="tab-facturacion" class="tab" hidden>
+          <div class="toolbar">
+            <div><h2 class="tab-heading">Facturación electrónica</h2><p class="muted">Emite boletas, facturas y guías de remisión que se envían a SUNAT.</p></div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn" id="b-history-refresh"><i data-icon="refresh" data-size="16"></i> Actualizar historial</button>
+            </div>
+          </div>
+          <p class="note" id="b-config-note" hidden>Para emitir comprobantes conecta Google Sheets y configura <b>NUBEFACT_URL</b>, <b>NUBEFACT_TOKEN</b> y <b>CONSULTA_TOKEN</b> en las propiedades del Apps Script.</p>
+
+          <div class="bill-types" role="tablist" aria-label="Tipo de documento">
+            <button type="button" class="bill-type on" role="tab" aria-selected="true" data-bill-type="boleta"><i data-icon="file" data-size="18"></i><span><b>Boleta</b><small>Consumidor final</small></span></button>
+            <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="factura"><i data-icon="bank" data-size="18"></i><span><b>Factura</b><small>Empresas con RUC</small></span></button>
+            <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="guia"><i data-icon="truck" data-size="18"></i><span><b>Guía de remisión</b><small>Traslado de bienes</small></span></button>
+            <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="consulta"><i data-icon="search" data-size="18"></i><span><b>Buscar RUC / DNI</b><small>Datos de SUNAT y RENIEC</small></span></button>
+          </div>
+
+          <!-- Consulta de RUC / DNI -->
+          <div class="bill-card" id="b-lookup-panel" hidden>
+            <form class="bill-lookup" id="b-lookup-form" novalidate>
+              <label>RUC o DNI<input id="b-lookup-num" inputmode="numeric" maxlength="11" placeholder="20601873223 o 12345678" autocomplete="off"></label>
+              <button type="submit" class="btn btn-primary"><i data-icon="search" data-size="16"></i> Buscar</button>
+            </form>
+            <div id="b-lookup-result" class="bill-lookup-result" aria-live="polite"></div>
+          </div>
+
+          <!-- Formulario del comprobante -->
+          <form class="bill-card" id="b-form" novalidate>
+            <h3 class="bill-section first">Documento</h3>
+            <div class="bill-grid">
+              <label>Serie<input name="serie" maxlength="4" autocomplete="off" required></label>
+              <label>Fecha de emisión<input name="fecha" type="date" required></label>
+              <label data-b-sale>Condición de pago<select name="condicion"><option value="contado">Contado</option><option value="credito">Crédito</option></select></label>
+              <label>Pedido de la tienda (opcional)<input name="pedido" maxlength="40" list="b-orders" placeholder="Código del pedido" autocomplete="off"><datalist id="b-orders"></datalist></label>
+            </div>
+
+            <h3 class="bill-section" id="b-client-title">Cliente</h3>
+            <div class="bill-grid">
+              <label>Documento<select name="docTipo" id="b-doc-tipo"></select></label>
+              <label class="bill-doc">Número
+                <span class="bill-inline"><input name="docNumero" id="b-doc-num" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="b-doc-search" title="Buscar en SUNAT / RENIEC"><i data-icon="search" data-size="15"></i> Buscar</button></span>
+              </label>
+              <label class="span-2" id="b-name-label">Nombre o razón social<input name="nombre" maxlength="200" autocomplete="off"></label>
+              <label class="span-2">Dirección<input name="direccion" maxlength="250" autocomplete="off"></label>
+              <label class="span-2">Correo para enviarle el comprobante (opcional)<input name="email" type="email" maxlength="120" autocomplete="off"></label>
+            </div>
+            <p class="bill-doc-status" id="b-doc-status" hidden></p>
+
+            <h3 class="bill-section">Productos que se lleva</h3>
+            <div class="bill-product-search">
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="b-prod-q" type="search" placeholder="Busca por nombre, SKU o marca y presiona Enter…" autocomplete="off" aria-controls="b-prod-results"></label>
+              <button type="button" class="btn btn-sm" id="b-line-free"><i data-icon="plus" data-size="15"></i> Línea libre</button>
+              <ul class="bill-prod-results" id="b-prod-results" role="listbox" hidden></ul>
+            </div>
+            <div class="table-wrap"><table class="table bill-lines" id="b-lines"></table></div>
+
+            <div id="b-guide" hidden>
+              <h3 class="bill-section">Traslado</h3>
+              <div class="bill-grid">
+                <label>Motivo<select name="motivo">
+                  <option value="01">Venta</option>
+                  <option value="14">Venta sujeta a confirmación del comprador</option>
+                  <option value="02">Compra</option>
+                  <option value="04">Traslado entre establecimientos de la misma empresa</option>
+                  <option value="13">Otros</option>
+                </select></label>
+                <label>Inicio del traslado<input name="fecha_traslado" type="date"></label>
+                <label>Peso bruto total (kg)<input name="peso" type="number" min="0.01" step="0.01"></label>
+                <label>Número de bultos<input name="bultos" type="number" min="1" step="1" value="1"></label>
+                <label class="span-3">Punto de partida<input name="partida_direccion" maxlength="150"></label>
+                <label>Ubigeo partida<input name="partida_ubigeo" inputmode="numeric" maxlength="6" placeholder="150101"></label>
+                <label class="span-3">Punto de llegada<input name="llegada_direccion" maxlength="150"></label>
+                <label>Ubigeo llegada<input name="llegada_ubigeo" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></label>
+              </div>
+              <fieldset class="bill-choice">
+                <legend>Transporte</legend>
+                <label><input type="radio" name="transporte" value="publico" checked> Público (empresa de transporte o agencia)</label>
+                <label><input type="radio" name="transporte" value="privado"> Privado (vehículo propio)</label>
+              </fieldset>
+              <div class="bill-grid" data-b-transport="publico">
+                <label class="bill-doc">RUC del transportista
+                  <span class="bill-inline"><input name="transportista_ruc" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="b-carrier-search"><i data-icon="search" data-size="15"></i> Buscar</button></span>
+                </label>
+                <label class="span-3">Razón social del transportista<input name="transportista_nombre" maxlength="200"></label>
+              </div>
+              <div class="bill-grid" data-b-transport="privado" hidden>
+                <label>Placa del vehículo<input name="placa" maxlength="8" placeholder="ABC123"></label>
+                <label>DNI del conductor<input name="conductor_dni" inputmode="numeric" maxlength="8"></label>
+                <label>Nombres del conductor<input name="conductor_nombre" maxlength="100"></label>
+                <label>Apellidos del conductor<input name="conductor_apellidos" maxlength="100"></label>
+                <label>Licencia de conducir<input name="licencia" maxlength="20"></label>
+              </div>
+            </div>
+
+            <h3 class="bill-section">Observaciones</h3>
+            <div class="bill-grid"><label class="span-4"><span class="sr-only">Observaciones</span><textarea name="observaciones" rows="2" maxlength="500" placeholder="Opcional: se imprime en el comprobante."></textarea></label></div>
+
+            <div class="bill-foot">
+              <dl class="bill-totals" id="b-totals"></dl>
+              <p class="err" id="b-err" role="alert" hidden></p>
+              <div class="bill-actions">
+                <button type="button" class="btn" id="b-clear">Limpiar</button>
+                <button type="submit" class="btn btn-primary" id="b-submit"><i data-icon="check" data-size="17"></i> <span>Emitir boleta</span></button>
+              </div>
+            </div>
+          </form>
+
+          <div class="bill-card bill-issued" id="b-issued" hidden></div>
+
+          <div class="sales-panel bill-history">
+            <div class="sales-panel-head"><div><h3>Comprobantes emitidos</h3><p>Desde aquí descargas el PDF o el XML y revisas el estado en SUNAT.</p></div></div>
+            <div class="sales-filters bill-history-filters">
+              <label>Buscar<input id="b-h-q" type="search" placeholder="Número, cliente o documento"></label>
+              <label>Tipo<select id="b-h-tipo"><option value="">Todos</option><option value="boleta">Boletas</option><option value="factura">Facturas</option><option value="guia">Guías de remisión</option></select></label>
+            </div>
+            <div class="table-wrap"><table class="table" id="b-history"></table></div>
           </div>
         </section>
 
@@ -324,8 +444,9 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261206-rotulos-1"></script>
+  <script src="../js/data.js?v=20261207-facturacion-1"></script>
   <script src="../js/auth.js?v=20261201-shirt-logo-2"></script>
-  <script src="../js/admin.js?v=rotulos-3"></script>
+  <script src="../js/admin.js?v=facturacion-1"></script>
+  <script src="../js/facturacion.js?v=facturacion-1"></script>
 </body>
 </html>

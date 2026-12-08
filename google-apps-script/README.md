@@ -75,3 +75,38 @@ Si la tienda muestra un error `401`, revisa en **Gestionar implementaciones** qu
 - El stock actualizado desde el panel se refleja en Productos y los pedidos aprobados o pendientes se guardan en la pestaña privada **Pedidos**. Desde el panel de Ventas pueden consultarse, cambiarse de estado e imprimirse como rótulo.
 
 La URL de la aplicación web es pública y cualquiera puede intentar registrar o iniciar sesión. El script valida los campos y evita duplicar correos. La clave de administración no está en los archivos del sitio, pero se transmite desde el navegador para operaciones protegidas; no la compartas. Es una protección básica para este prototipo, no sustituye autenticación robusta con backend. No publiques ni compartas la hoja de cálculo.
+
+## Facturación electrónica (boletas, facturas y guías de remisión)
+
+La sección **Facturación** del panel de empresa emite comprobantes electrónicos por medio de **Nubefact** (PSE/OSE autorizado por SUNAT) y consulta RUC/DNI con un servicio externo. El navegador nunca ve los tokens: todo pasa por este Apps Script y requiere `GRINSER_ADMIN_KEY`.
+
+### Antes de empezar
+
+1. Tu RUC debe estar afiliado como **emisor electrónico** en SUNAT (Clave SOL → Empresas → Comprobantes de pago → SEE - Del contribuyente) y tener a Nubefact autorizado como PSE/OSE. Nubefact te guía en ese trámite.
+2. En Nubefact, entra a **API (Integración)** y copia la **RUTA** y el **TOKEN**. Para practicar, usa primero una cuenta o ruta **DEMO**: así no se envía nada a SUNAT.
+3. Para las guías de remisión, activa en Nubefact la **GRE (guía de remisión electrónica remitente)**. SUNAT ya no acepta guías en papel para la mayoría de traslados.
+4. Para buscar RUC/DNI, crea un token en [apis.net.pe](https://apis.net.pe) u otro servicio parecido.
+
+### Propiedades del script
+
+En **Configuración del proyecto → Propiedades del script**, agrega:
+
+| Propiedad | Valor |
+|---|---|
+| `NUBEFACT_URL` | La RUTA de Nubefact, por ejemplo `https://api.nubefact.com/api/v1/xxxxxxxx-...` |
+| `NUBEFACT_TOKEN` | El TOKEN de esa ruta |
+| `CONSULTA_TOKEN` | El token del servicio de consulta de RUC/DNI |
+| `CONSULTA_RUC_URL` *(opcional)* | Otra URL de consulta de RUC; el número se agrega al final. Por defecto `https://api.apis.net.pe/v2/sunat/ruc?numero=` |
+| `CONSULTA_DNI_URL` *(opcional)* | Igual, para DNI. Por defecto `https://api.apis.net.pe/v2/reniec/dni?numero=` |
+| `NUMERO_INICIAL_B001` *(opcional)* | Si la serie ya se usó fuera de este panel, el siguiente número que toca (uno por serie: `NUMERO_INICIAL_F001`, `NUMERO_INICIAL_T001`, etc.) |
+
+Después copia el `Code.gs` actualizado, ejecuta `setupGrinserSheets` (crea la pestaña **Comprobantes**) y publica una **nueva versión** de la implementación web.
+
+### Cómo funciona
+
+- **Boleta / Factura**: eliges los productos del catálogo (o escribes líneas libres, como un servicio técnico). Los precios llevan IGV incluido, igual que en la tienda; el Apps Script calcula la operación gravada y el IGV (18 %). La factura exige un RUC y su dirección fiscal. La boleta desde S/ 700 exige el DNI.
+- **Guía de remisión**: destinatario, productos, peso, bultos, puntos de partida y llegada con su **ubigeo** de 6 dígitos (INEI), y el transporte: público (RUC del transportista) o privado (placa, conductor y licencia).
+- **Buscar RUC / DNI**: muestra la razón social o el nombre, la dirección, el estado y la condición (ACTIVO/HABIDO). Desde ahí puedes pasar directo a emitir.
+- **Desde un pedido**: en **Ventas**, abre un pedido y pulsa **Emitir comprobante** o **Guía de remisión** para completar el formulario con sus datos.
+- El correlativo de cada serie se calcula a partir de la pestaña **Comprobantes**. No borres sus filas. Un comprobante emitido no se elimina: se anula con una nota de crédito o una comunicación de baja desde Nubefact.
+- Si SUNAT todavía no responde (es frecuente en las guías), el comprobante queda **Pendiente**; usa el botón de actualizar en el historial para volver a consultar.

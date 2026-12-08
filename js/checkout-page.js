@@ -424,7 +424,7 @@
       appearance: {
         theme: 'default', hiddenCulqiLogo: false, menuType: 'sidebar',
         buttonCardPayText: 'Pagar', // Culqi agrega el monto al lado
-        logo: new URL(GR.assetPath('img/logo-grinser.png'), location.href).href,
+        logo: new URL(GR.assetPath('img/logo-grinser1.png'), location.href).href,
         defaultStyle: { bannerColor: '#215f9a', buttonBackground: '#0f2c4c', menuColor: '#215f9a', linksColor: '#215f9a', buttonTextColor: '#ffffff', priceColor: '#0f2c4c' },
       },
     };

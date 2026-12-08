@@ -26,7 +26,7 @@
     if (!u) {
       $('#admin').hidden = true;
       $('#guard').hidden = false;
-      $('#guard').innerHTML = `<div class="guard-card"><img src="${GR.assetPath('img/logo-grinser.png')}" alt="Grinser" width="220" height="69"><h1>Panel de empresa</h1><p class="muted">Inicia sesión con una cuenta de administrador.</p><button type="button" class="btn btn-primary" data-login>${GR.icon('lock', 17)} Ingresar</button><a class="link-btn" href="${GR.appPath('index.html')}">Volver a la tienda</a></div>`;
+      $('#guard').innerHTML = `<div class="guard-card"><img src="${GR.assetPath('img/logo-grinser1.png')}" alt="Grinser" width="220" height="69"><h1>Panel de empresa</h1><p class="muted">Inicia sesión con una cuenta de administrador.</p><button type="button" class="btn btn-primary" data-login>${GR.icon('lock', 17)} Ingresar</button><a class="link-btn" href="${GR.appPath('index.html')}">Volver a la tienda</a></div>`;
       GR.openAuth('login', { modo: 'empresa', onSuccess: guard });
       return false;
     }
@@ -145,6 +145,11 @@
     return sheetsWriteKey;
   }
 
+  // Compartido con js/facturacion.js (misma clave de administración y mismos pedidos).
+  GR.adminKey = ensureSheetsWriteKey;
+  GR.forgetAdminKey = () => { sheetsWriteKey = ''; };
+  GR.adminOrders = () => (GR.sheetsConfigured ? remoteOrders : GR.read('pedidos', []));
+
   function renderStats() {
     const users = GR.sheetsConfigured && usersLoaded ? remoteUsers : GR.getUsers();
     const items = [
@@ -254,6 +259,10 @@
                 <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}" data-label-fragile="true">FRÁGIL con Grinser</button>
                 <button type="button" class="btn btn-sm" data-print-label="${GR.esc(order.id)}" data-label-branded="false" data-label-fragile="true">FRÁGIL sin Grinser</button>
               </div>` : ''}
+              <div class="label-actions">
+                <button type="button" class="btn btn-sm" data-bill-order="${GR.esc(order.id)}">${GR.icon('file', 15)} Emitir comprobante</button>
+                <button type="button" class="btn btn-sm" data-guide-order="${GR.esc(order.id)}">${GR.icon('truck', 15)} Guía de remisión</button>
+              </div>
             </div>
           </td></tr>`;
       }).join('') : '<tr><td colspan="6" class="muted center">No hay pedidos para estos filtros.</td></tr>'}</tbody>`;
@@ -671,7 +680,7 @@
     const popup = window.open('', '_blank', 'width=760,height=560');
     if (!popup) return GR.toast('Permite ventanas emergentes para imprimir el rótulo.', 'error');
     const destination = labelDestination(data.provincia, data.departamento);
-    const logo = GR.esc(GR.assetPath('img/logo-grinser-transparente.png'));
+    const logo = GR.esc(GR.assetPath('img/logo-grinser1.png'));
     const brandHeader = branded ? `<header class="brand-header"><img src="${logo}" alt="Grinser"></header>` : '';
     const footer = branded ? `<footer class="footer"><span>RUC&nbsp; 20601873223</span><b class="web">grinser.com.pe</b><span class="wa">${GR.waIcon(34)}<b>+51 ${GR.esc(GR.EMPRESA.whatsapp.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'))}</b></span></footer>` : '';
     const arrow = '<svg class="up-arrow" viewBox="0 0 160 500" preserveAspectRatio="none" aria-hidden="true"><path d="M80 0 160 170h-50v330H50V170H0z"/></svg>';
@@ -1183,7 +1192,7 @@
     document.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
     document.querySelectorAll('.tab').forEach((section) => { section.hidden = section.id !== `tab-${tab}`; });
     $('#stats').hidden = tab !== 'productos';
-    $('#as-title').textContent = ({ productos: 'Catálogo admin', ventas: 'Ventas', categorias: 'Categorías', eventos: 'Eventos', usuarios: 'Usuarios y roles' })[tab] || 'Panel de empresa';
+    $('#as-title').textContent = ({ productos: 'Catálogo admin', ventas: 'Ventas', categorias: 'Categorías', eventos: 'Eventos', usuarios: 'Usuarios y roles', facturacion: 'Facturación' })[tab] || 'Panel de empresa';
     if (tab === 'ventas') {
       if (GR.sheetsConfigured) loadOrders();
       else renderSales();
@@ -1191,6 +1200,7 @@
     if (tab === 'categorias') renderCategories();
     if (tab === 'eventos') renderEvents();
     if (tab === 'usuarios') loadUsers();
+    document.dispatchEvent(new CustomEvent('grinser:tab', { detail: { tab } }));
     document.body.classList.remove('menu-open');
   }
 

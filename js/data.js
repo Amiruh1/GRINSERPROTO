@@ -765,7 +765,7 @@
         ${image}
         <span class="product-artwork-signature" aria-hidden="true">
           ${brandMark}
-          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser-transparente.png'))}" alt="" loading="lazy">
+          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser1.png'))}" alt="" loading="lazy">
         </span>
       </span>`;
   };
@@ -1100,6 +1100,8 @@
         }
         else finish(new Error(fields.action === 'culqi-charge'
           ? 'No recibimos la confirmación del pago. Antes de volver a intentar, escríbenos por WhatsApp para verificar si se realizó el cobro.'
+          : fields.action === 'emitir-comprobante'
+            ? 'No se recibió respuesta. Antes de volver a emitir, actualiza el historial para revisar si el comprobante ya se generó.'
           : 'No se recibió confirmación de Google Sheets. Inténtalo nuevamente.'));
       }, timeoutMs);
       window.addEventListener('message', onMessage);
@@ -1189,6 +1191,21 @@
       manualEventId: GR.MANUAL_EVENT_ID,
     });
   };
+
+  // Facturación electrónica: el Apps Script habla con Nubefact (SUNAT) y con el servicio de consulta RUC/DNI.
+  GR.consultarDocumento = (adminKey, numero) => postToSheets({
+    action: 'consultar-documento', adminKey, numero,
+  }, null, 30000);
+
+  GR.emitirComprobante = (adminKey, comprobante) => postToSheets({
+    action: 'emitir-comprobante', adminKey, comprobante: JSON.stringify(comprobante),
+  }, null, 60000);
+
+  GR.listarComprobantes = (adminKey) => postToSheets({ action: 'listar-comprobantes', adminKey }, null, 30000);
+
+  GR.consultarEstadoComprobante = (adminKey, id) => postToSheets({
+    action: 'consultar-comprobante', adminKey, id,
+  }, null, 45000);
 
   GR.uploadImageToSheets = (adminKey, { filename, mimeType, base64 }) => postToSheets({
     action: 'upload-image', adminKey, filename, mimeType, base64,

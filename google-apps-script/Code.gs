@@ -5,6 +5,7 @@ const SHEETS = {
   users: 'Usuarios',
   events: 'Eventos',
   orders: 'Pedidos',
+  invoices: 'Comprobantes',
 };
 // Pagos con Culqi: la LLAVE SECRETA (sk_test_… / sk_live_…) se guarda en
 // Configuración del proyecto → Propiedades del script → CULQI_SECRET_KEY. Nunca en la página web.
@@ -17,6 +18,25 @@ const ORDER_HEADERS = [
   'destinatario', 'codigo_postal', 'telefono_contacto',
 ];
 const ADMIN_KEY_PROPERTY = 'GRINSER_ADMIN_KEY';
+
+// Facturación electrónica (boletas, facturas y guías de remisión) mediante el PSE/OSE Nubefact.
+// Propiedades del script (Configuración del proyecto → Propiedades del script):
+//   NUBEFACT_URL   → la RUTA de tu cuenta Nubefact (https://api.nubefact.com/api/v1/...)
+//   NUBEFACT_TOKEN → el TOKEN de esa ruta
+//   CONSULTA_TOKEN → token del servicio de consulta de RUC/DNI (por defecto apis.net.pe v2)
+//   CONSULTA_RUC_URL / CONSULTA_DNI_URL (opcionales) → URL de consulta; el número se agrega al final.
+//   NUMERO_INICIAL_<SERIE> (opcional) → primer correlativo si la serie ya se usó antes (ej. NUMERO_INICIAL_B001).
+const NUBEFACT_URL_PROPERTY = 'NUBEFACT_URL';
+const NUBEFACT_TOKEN_PROPERTY = 'NUBEFACT_TOKEN';
+const CONSULTA_TOKEN_PROPERTY = 'CONSULTA_TOKEN';
+const DEFAULT_CONSULTA_RUC_URL = 'https://api.apis.net.pe/v2/sunat/ruc?numero=';
+const DEFAULT_CONSULTA_DNI_URL = 'https://api.apis.net.pe/v2/reniec/dni?numero=';
+const IGV_RATE = 0.18;
+const INVOICE_HEADERS = [
+  'id', 'fecha', 'tipo', 'serie', 'numero', 'cliente_doc_tipo', 'cliente_doc', 'cliente_nombre',
+  'cliente_direccion', 'total_gravada', 'total_igv', 'total', 'estado_sunat', 'descripcion_sunat',
+  'enlace', 'enlace_pdf', 'enlace_xml', 'pedido', 'items', 'datos',
+];
 
 const PRODUCT_HEADERS = [
   'id', 'nombre', 'categoria', 'marca', 'precio', 'precio_oferta',
@@ -94,8 +114,9 @@ function setupGrinserSheets() {
   ensureSheet_(spreadsheet, SHEETS.users, USER_HEADERS, []);
   ensureSheet_(spreadsheet, SHEETS.events, EVENT_HEADERS, DEFAULT_EVENT_ROWS);
   ensureSheet_(spreadsheet, SHEETS.orders, ORDER_HEADERS, []);
+  ensureSheet_(spreadsheet, SHEETS.invoices, INVOICE_HEADERS, []);
   spreadsheet.setSpreadsheetTimeZone('America/Lima');
-  console.log('Pestañas Productos, Categorias, Clientes, Usuarios, Eventos y Pedidos preparadas.');
+  console.log('Pestañas Productos, Categorias, Clientes, Usuarios, Eventos, Pedidos y Comprobantes preparadas.');
 }
 
 function ensureSheet_(spreadsheet, name, headers, seedRows) {
@@ -239,6 +260,23 @@ function doPost(event) {
       verifyAdminKey_(parameters.adminKey);
       updateOrderStatusRemote_(parameters);
       return registrationResult_(nonce, true, 'Estado actualizado.');
+    }
+    if (parameters.action === 'consultar-documento') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Consulta realizada.', consultarDocumento_(parameters));
+    }
+    if (parameters.action === 'emitir-comprobante') {
+      verifyAdminKey_(parameters.adminKey);
+      const invoice = emitirComprobante_(JSON.parse(parameters.comprobante || '{}'));
+      return registrationResult_(nonce, true, 'Comprobante ' + invoice.id + ' emitido.', invoice);
+    }
+    if (parameters.action === 'listar-comprobantes') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Comprobantes cargados.', { comprobantes: listarComprobantes_() });
+    }
+    if (parameters.action === 'consultar-comprobante') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Estado actualizado.', consultarEstadoComprobante_(parameters));
     }
     if (parameters.action === 'culqi-order') return createCulqiOrder_(parameters, nonce);
     if (parameters.action === 'culqi-charge') return chargeWithCulqi_(parameters, nonce);
@@ -1074,6 +1112,391 @@ function verifyPaidOrder_(secretKey, culqiOrder, priced, orderId) {
     throw new Error('El pago aún no figura como realizado. Si ya pagaste, escríbenos por WhatsApp para confirmarlo.');
   }
   return { id: order.id, method: 'Culqi (orden)' };
+}
+
+// ═════════════ Facturación electrónica ═════════════
+
+function scriptProperty_(name) {
+  return String(PropertiesService.getScriptProperties().getProperty(name) || '').trim();
+}
+
+function round2_(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+
+function cleanText_(value, max) {
+  return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+// Consulta de RUC (SUNAT) o DNI (RENIEC) por un servicio externo configurable.
+function consultarDocumento_(parameters) {
+  const numero = String(parameters.numero || '').replace(/\D/g, '');
+  const isRuc = numero.length === 11;
+  if (!isRuc && numero.length !== 8) throw new Error('Escribe un RUC de 11 dígitos o un DNI de 8 dígitos.');
+  if (isRuc && !/^(10|15|16|17|20)\d{9}$/.test(numero)) throw new Error('El RUC no es válido.');
+  const token = scriptProperty_(CONSULTA_TOKEN_PROPERTY);
+  if (!token) throw new Error('Configura CONSULTA_TOKEN en las propiedades del script para consultar RUC/DNI.');
+  const base = scriptProperty_(isRuc ? 'CONSULTA_RUC_URL' : 'CONSULTA_DNI_URL') || (isRuc ? DEFAULT_CONSULTA_RUC_URL : DEFAULT_CONSULTA_DNI_URL);
+  const response = UrlFetchApp.fetch(base + encodeURIComponent(numero), {
+    method: 'get',
+    headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+    muteHttpExceptions: true,
+  });
+  const code = response.getResponseCode();
+  let body = {};
+  try { body = JSON.parse(response.getContentText() || '{}'); } catch (error) { body = {}; }
+  if (code === 404 || code === 422) throw new Error('No se encontró el ' + (isRuc ? 'RUC' : 'DNI') + ' ' + numero + '.');
+  if (code === 401 || code === 403) throw new Error('El token de consulta no es válido o venció.');
+  if (code >= 300) throw new Error(body.message || body.error || ('El servicio de consulta respondió ' + code + '.'));
+  const data = body.data && typeof body.data === 'object' ? body.data : body;
+  const pick = function () {
+    for (let i = 0; i < arguments.length; i += 1) {
+      const value = data[arguments[i]];
+      if (value != null && String(value).trim() && String(value).trim() !== '-') return String(value).trim();
+    }
+    return '';
+  };
+  if (isRuc) {
+    const nombre = pick('razonSocial', 'razon_social', 'nombre', 'nombre_o_razon_social');
+    if (!nombre) throw new Error('No se encontró el RUC ' + numero + '.');
+    const direccion = pick('direccion_completa', 'direccion', 'domicilio_fiscal');
+    const ubicacion = [pick('distrito'), pick('provincia'), pick('departamento')].filter(Boolean).join(' - ');
+    return {
+      tipo: 'RUC',
+      numero: numero,
+      nombre: nombre,
+      direccion: direccion && ubicacion && direccion.indexOf(ubicacion) < 0 ? direccion + ', ' + ubicacion : direccion,
+      estado: pick('estado'),
+      condicion: pick('condicion'),
+      ubigeo: pick('ubigeo'),
+    };
+  }
+  const nombres = pick('nombres', 'first_name');
+  const apellidos = [pick('apellidoPaterno', 'apellido_paterno', 'first_last_name'), pick('apellidoMaterno', 'apellido_materno', 'second_last_name')].filter(Boolean).join(' ');
+  const nombre = pick('nombreCompleto', 'nombre_completo', 'full_name') || [nombres, apellidos].filter(Boolean).join(' ') || pick('nombre');
+  if (!nombre) throw new Error('No se encontró el DNI ' + numero + '.');
+  return { tipo: 'DNI', numero: numero, nombre: nombre, direccion: pick('direccion'), estado: '', condicion: '', ubigeo: pick('ubigeo') };
+}
+
+function nubefactRequest_(payload) {
+  const url = scriptProperty_(NUBEFACT_URL_PROPERTY);
+  const token = scriptProperty_(NUBEFACT_TOKEN_PROPERTY);
+  if (!url || !token) throw new Error('Configura NUBEFACT_URL y NUBEFACT_TOKEN en las propiedades del script.');
+  const response = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Token token="' + token + '"' },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+  let body = {};
+  try { body = JSON.parse(response.getContentText() || '{}'); } catch (error) { body = {}; }
+  if (response.getResponseCode() >= 300 || body.errors) {
+    throw new Error('Nubefact: ' + (body.errors || ('respuesta ' + response.getResponseCode())));
+  }
+  return body;
+}
+
+function invoiceSheet_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheet_(spreadsheet, SHEETS.invoices, INVOICE_HEADERS, []);
+  return spreadsheet.getSheetByName(SHEETS.invoices);
+}
+
+function nextInvoiceNumber_(sheet, serie) {
+  let max = 0;
+  if (sheet.getLastRow() >= 2) {
+    const values = sheet.getRange(2, 4, sheet.getLastRow() - 1, 2).getValues();
+    values.forEach(function (row) {
+      if (String(row[0]) === serie) max = Math.max(max, Number(row[1]) || 0);
+    });
+  }
+  // Si ya emitías comprobantes antes de este panel, define NUMERO_INICIAL_<SERIE> (ej. NUMERO_INICIAL_B001 = 250).
+  const start = Number(scriptProperty_('NUMERO_INICIAL_' + serie)) || 0;
+  return Math.max(max, start - 1) + 1;
+}
+
+function readInvoiceItems_(items, forGuide) {
+  if (!Array.isArray(items) || !items.length) throw new Error('Agrega al menos un producto.');
+  if (items.length > 100) throw new Error('Máximo 100 productos por comprobante.');
+  return items.map(function (item, index) {
+    const descripcion = cleanText_(item.descripcion, 250);
+    const cantidad = round2_(item.cantidad);
+    const codigo = cleanText_(item.codigo, 30);
+    const unidad = /^(NIU|ZZ|KGM|MTR|BX|PK)$/.test(String(item.unidad || '')) ? String(item.unidad) : 'NIU';
+    if (descripcion.length < 2) throw new Error('Falta la descripción del producto ' + (index + 1) + '.');
+    if (!(cantidad > 0) || cantidad > 100000) throw new Error('Cantidad no válida en «' + descripcion + '».');
+    if (forGuide) return { unidad_de_medida: unidad, codigo: codigo, descripcion: descripcion, cantidad: cantidad };
+    const precio = round2_(item.precio);
+    if (!(precio > 0) || precio > 1000000) throw new Error('Precio no válido en «' + descripcion + '».');
+    // El precio del panel incluye IGV, igual que en la tienda.
+    const total = round2_(precio * cantidad);
+    const subtotal = round2_(total / (1 + IGV_RATE));
+    return {
+      unidad_de_medida: unidad,
+      codigo: codigo,
+      descripcion: descripcion,
+      cantidad: cantidad,
+      valor_unitario: Math.round(precio / (1 + IGV_RATE) * 1e6) / 1e6,
+      precio_unitario: precio,
+      descuento: '',
+      subtotal: subtotal,
+      tipo_de_igv: 1,
+      igv: round2_(total - subtotal),
+      total: total,
+      anticipo_regularizacion: false,
+      anticipo_documento_serie: '',
+      anticipo_documento_numero: '',
+    };
+  });
+}
+
+function limaDate_(value) {
+  const date = value ? new Date(String(value) + 'T12:00:00-05:00') : new Date();
+  if (isNaN(date.getTime())) throw new Error('Fecha no válida.');
+  return Utilities.formatDate(date, 'America/Lima', 'dd-MM-yyyy');
+}
+
+function sunatStatus_(result) {
+  if (result.aceptada_por_sunat === true) return 'aceptada';
+  if (result.sunat_responsecode && String(result.sunat_responsecode) !== '0') return 'observada';
+  return 'pendiente';
+}
+
+function emitirComprobante_(data) {
+  const tipo = String(data.tipo || '');
+  if (['boleta', 'factura', 'guia'].indexOf(tipo) < 0) throw new Error('Tipo de comprobante no válido.');
+  const letter = { factura: 'F', boleta: 'B', guia: 'T' }[tipo];
+  const serie = String(data.serie || '').toUpperCase().trim();
+  if (!new RegExp('^' + letter + '[A-Z0-9]{3}$').test(serie)) {
+    throw new Error('La serie debe tener 4 caracteres y empezar con ' + letter + ' (ej. ' + letter + '001).');
+  }
+
+  const cliente = data.cliente || {};
+  let docTipo = String(cliente.tipo || '');
+  let docNumero = String(cliente.numero || '').replace(/\D/g, '');
+  let nombre = cleanText_(cliente.nombre, 200);
+  const direccion = cleanText_(cliente.direccion, 250);
+  const email = cleanText_(cliente.email, 120);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('El correo del cliente no es válido.');
+
+  if (tipo === 'factura' || docTipo === 'RUC') {
+    if (!/^(10|15|16|17|20)\d{9}$/.test(docNumero)) throw new Error('Indica un RUC válido de 11 dígitos.');
+    if (nombre.length < 3) throw new Error('Indica la razón social.');
+    if (tipo === 'factura' && direccion.length < 5) throw new Error('La factura necesita la dirección fiscal del cliente.');
+    docTipo = 'RUC';
+  } else if (docTipo === 'DNI') {
+    if (!/^\d{8}$/.test(docNumero)) throw new Error('El DNI debe tener 8 dígitos.');
+    if (nombre.length < 3) throw new Error('Indica el nombre del cliente.');
+  } else if (docTipo === 'CE') {
+    docNumero = String(cliente.numero || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z0-9]{8,12}$/.test(docNumero)) throw new Error('El carnet de extranjería no es válido.');
+    if (nombre.length < 3) throw new Error('Indica el nombre del cliente.');
+  } else {
+    if (tipo === 'guia') throw new Error('La guía necesita el DNI o RUC del destinatario.');
+    docTipo = 'VARIOS';
+    docNumero = '-';
+    nombre = nombre || 'CLIENTES VARIOS';
+  }
+  const docCode = { RUC: '6', DNI: '1', CE: '4', VARIOS: '-' }[docTipo];
+
+  const items = readInvoiceItems_(data.items, tipo === 'guia');
+  const pedido = cleanText_(data.pedido, 40);
+  const observaciones = cleanText_(data.observaciones, 500);
+  const fecha = limaDate_(data.fecha);
+  const totals = { gravada: 0, igv: 0, total: 0 };
+  let guia = null;
+
+  if (tipo === 'guia') {
+    const g = data.guia || {};
+    const ubigeo = function (value, label) {
+      const v = String(value || '').replace(/\D/g, '');
+      if (!/^\d{6}$/.test(v)) throw new Error('El ubigeo de ' + label + ' debe tener 6 dígitos.');
+      return v;
+    };
+    const peso = round2_(g.peso);
+    if (!(peso > 0)) throw new Error('Indica el peso bruto total en kg.');
+    const transporte = g.transporte === 'privado' ? '02' : '01';
+    guia = {
+      motivo_de_traslado: /^\d{2}$/.test(String(g.motivo || '')) ? String(g.motivo) : '01',
+      peso_bruto_total: peso,
+      peso_bruto_unidad_de_medida: 'KGM',
+      numero_de_bultos: Math.max(1, Math.round(Number(g.bultos) || 1)),
+      tipo_de_transporte: transporte,
+      fecha_de_inicio_de_traslado: limaDate_(g.fecha_traslado || data.fecha),
+      punto_de_partida_ubigeo: ubigeo(g.partida_ubigeo, 'partida'),
+      punto_de_partida_direccion: cleanText_(g.partida_direccion, 150),
+      punto_de_llegada_ubigeo: ubigeo(g.llegada_ubigeo, 'llegada'),
+      punto_de_llegada_direccion: cleanText_(g.llegada_direccion, 150),
+    };
+    if (guia.punto_de_partida_direccion.length < 5 || guia.punto_de_llegada_direccion.length < 5) {
+      throw new Error('Indica las direcciones de partida y de llegada.');
+    }
+    if (transporte === '01') {
+      const ruc = String(g.transportista_ruc || '').replace(/\D/g, '');
+      if (!/^(10|15|16|17|20)\d{9}$/.test(ruc)) throw new Error('Indica el RUC de la empresa de transporte.');
+      if (cleanText_(g.transportista_nombre, 200).length < 3) throw new Error('Indica la razón social del transportista.');
+      guia.transportista_documento_tipo = '6';
+      guia.transportista_documento_numero = ruc;
+      guia.transportista_denominacion = cleanText_(g.transportista_nombre, 200);
+    } else {
+      const placa = String(g.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const dni = String(g.conductor_dni || '').replace(/\D/g, '');
+      if (placa.length < 5) throw new Error('Indica la placa del vehículo.');
+      if (!/^\d{8}$/.test(dni)) throw new Error('El DNI del conductor debe tener 8 dígitos.');
+      if (cleanText_(g.conductor_nombre, 100).length < 2 || cleanText_(g.conductor_apellidos, 100).length < 2) throw new Error('Indica nombres y apellidos del conductor.');
+      if (cleanText_(g.licencia, 20).length < 5) throw new Error('Indica la licencia de conducir.');
+      guia.transportista_placa_numero = placa;
+      guia.conductor_documento_tipo = '1';
+      guia.conductor_documento_numero = dni;
+      guia.conductor_nombre = cleanText_(g.conductor_nombre, 100);
+      guia.conductor_apellidos = cleanText_(g.conductor_apellidos, 100);
+      guia.conductor_numero_licencia = cleanText_(g.licencia, 20).toUpperCase();
+    }
+  } else {
+    items.forEach(function (item) {
+      totals.gravada = round2_(totals.gravada + item.subtotal);
+      totals.igv = round2_(totals.igv + item.igv);
+      totals.total = round2_(totals.total + item.total);
+    });
+    // SUNAT exige identificar al cliente en boletas desde S/ 700.
+    if (tipo === 'boleta' && totals.total >= 700 && docTipo === 'VARIOS') {
+      throw new Error('Para boletas desde S/ 700 indica el DNI del cliente.');
+    }
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = invoiceSheet_();
+    const numero = nextInvoiceNumber_(sheet, serie);
+    const common = {
+      serie: serie,
+      numero: numero,
+      cliente_tipo_de_documento: docCode,
+      cliente_numero_de_documento: docNumero,
+      cliente_denominacion: nombre,
+      cliente_direccion: direccion,
+      cliente_email: email,
+      fecha_de_emision: fecha,
+      observaciones: observaciones,
+      enviar_automaticamente_al_cliente: !!email,
+      items: items,
+    };
+    const payload = tipo === 'guia'
+      ? Object.assign({ operacion: 'generar_guia', tipo_de_comprobante: 7 }, common, guia)
+      : Object.assign({
+        operacion: 'generar_comprobante',
+        tipo_de_comprobante: tipo === 'factura' ? 1 : 2,
+        sunat_transaction: 1,
+        moneda: 1,
+        porcentaje_de_igv: 18.0,
+        total_gravada: totals.gravada,
+        total_igv: totals.igv,
+        total: totals.total,
+        orden_compra_servicio: pedido,
+        condiciones_de_pago: data.condicion === 'credito' ? 'CRÉDITO' : 'CONTADO',
+        enviar_automaticamente_a_la_sunat: true,
+        formato_de_pdf: '',
+      }, common);
+
+    const result = nubefactRequest_(payload);
+    const record = {
+      id: serie + '-' + numero,
+      fecha: new Date(),
+      tipo: tipo,
+      serie: serie,
+      numero: numero,
+      cliente_doc_tipo: docTipo,
+      cliente_doc: docNumero,
+      cliente_nombre: nombre,
+      cliente_direccion: direccion,
+      total_gravada: totals.gravada,
+      total_igv: totals.igv,
+      total: totals.total,
+      estado_sunat: sunatStatus_(result),
+      descripcion_sunat: cleanText_(result.sunat_description || result.sunat_note || '', 500),
+      enlace: String(result.enlace || ''),
+      enlace_pdf: String(result.enlace_del_pdf || ''),
+      enlace_xml: String(result.enlace_del_xml || ''),
+      pedido: pedido,
+      items: JSON.stringify(items.map(function (item) {
+        return { codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
+      })),
+      datos: JSON.stringify(guia || {}),
+    };
+    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header]; }));
+    SpreadsheetApp.flush();
+    return publicInvoice_(record);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function publicInvoice_(record) {
+  let items = [];
+  try { items = JSON.parse(record.items || '[]'); } catch (error) { items = []; }
+  return {
+    id: String(record.id),
+    fecha: record.fecha instanceof Date ? record.fecha.toISOString() : String(record.fecha || ''),
+    tipo: String(record.tipo),
+    serie: String(record.serie),
+    numero: Number(record.numero),
+    cliente: {
+      tipo: String(record.cliente_doc_tipo || ''),
+      numero: String(record.cliente_doc || ''),
+      nombre: String(record.cliente_nombre || ''),
+      direccion: String(record.cliente_direccion || ''),
+    },
+    total: Number(record.total || 0),
+    estado: String(record.estado_sunat || 'pendiente'),
+    descripcion: String(record.descripcion_sunat || ''),
+    enlace: String(record.enlace || ''),
+    pdf: String(record.enlace_pdf || ''),
+    xml: String(record.enlace_xml || ''),
+    pedido: String(record.pedido || ''),
+    items: items,
+  };
+}
+
+function readInvoiceRecords_(sheet) {
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, INVOICE_HEADERS.length).getValues().map(function (row) {
+    const record = {};
+    INVOICE_HEADERS.forEach(function (header, index) { record[header] = row[index]; });
+    return record;
+  });
+}
+
+function listarComprobantes_() {
+  return readInvoiceRecords_(invoiceSheet_())
+    .filter(function (record) { return record.serie; })
+    .map(publicInvoice_)
+    .reverse();
+}
+
+// Vuelve a preguntar a Nubefact el estado en SUNAT (útil para guías, que SUNAT responde con demora).
+function consultarEstadoComprobante_(parameters) {
+  const id = String(parameters.id || '');
+  const sheet = invoiceSheet_();
+  const records = readInvoiceRecords_(sheet);
+  const index = records.findIndex(function (record) { return String(record.id) === id; });
+  if (index < 0) throw new Error('No se encontró el comprobante ' + id + '.');
+  const record = records[index];
+  const tipo = String(record.tipo);
+  const result = nubefactRequest_({
+    operacion: tipo === 'guia' ? 'consultar_guia' : 'consultar_comprobante',
+    tipo_de_comprobante: tipo === 'guia' ? 7 : tipo === 'factura' ? 1 : 2,
+    serie: String(record.serie),
+    numero: Number(record.numero),
+  });
+  record.estado_sunat = sunatStatus_(result);
+  record.descripcion_sunat = cleanText_(result.sunat_description || result.sunat_note || record.descripcion_sunat, 500);
+  record.enlace_pdf = String(result.enlace_del_pdf || record.enlace_pdf || '');
+  record.enlace_xml = String(result.enlace_del_xml || record.enlace_xml || '');
+  record.enlace = String(result.enlace || record.enlace || '');
+  sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return record[header]; })]);
+  return publicInvoice_(record);
 }
 
 function registrationResult_(nonce, ok, message, data) {

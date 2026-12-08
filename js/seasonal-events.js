@@ -137,10 +137,10 @@
     const eventId = event ? event.id : '';
     const logo = document.querySelector('.brand img');
     const logoSources = {
-      navidad: 'img/logo-grinser-navidad.png',
-      fiestas_patrias: 'img/logo-grinser-fiestas-patrias.png',
+      navidad: 'img/logo-grinser1-navidad.png',
+      fiestas_patrias: 'img/logo-grinser1-fiestas-patrias.png',
     };
-    const logoSource = event && logoSources[event.id] ? logoSources[event.id] : 'img/logo-grinser.png';
+    const logoSource = event && logoSources[event.id] ? logoSources[event.id] : 'img/logo-grinser1-azul.png';
     if (logo && logo.getAttribute('src') !== GR.assetPath(logoSource)) {
       logo.setAttribute('src', GR.assetPath(logoSource));
     }

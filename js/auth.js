@@ -227,7 +227,7 @@
         <rect x="106" y="186" width="8" height="34" rx="2" fill="${C.poloDark}"/>
         <circle cx="110" cy="196" r="2.2" fill="#fff"/><circle cx="110" cy="209" r="2.2" fill="#fff"/>
         <!-- logo de la empresa bordado en el pecho -->
-        <image class="p-logo" href="${GR.assetPath('img/logo-grinser.png')}" x="137" y="198" width="42" height="13.1" preserveAspectRatio="xMidYMid meet"/>
+        <image class="p-logo" href="${GR.assetPath('img/logo-grinser1-azul.png')}" x="137" y="198" width="42" height="13.1" preserveAspectRatio="xMidYMid meet"/>
         <!-- Fiestas Patrias: escarapela a la izquierda y logo a la derecha -->
         <g class="p-acc p-acc-fiestas_patrias" transform="translate(-76 -12)">
           <path d="M141 210l-6 22 6-3 4 5 3-20Z" fill="#d9102a"/>
@@ -365,7 +365,7 @@
       <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
         <button type="button" class="auth-close" data-close aria-label="Cerrar">${GR.icon('x', 18)}</button>
         <aside class="auth-side" aria-hidden="true">
-          <img class="auth-logo" src="${GR.assetPath('img/logo-grinser.png')}" alt="" width="200" height="63">
+          <img class="auth-logo" src="${GR.assetPath('img/logo-grinser1-azul.png')}" alt="" width="200" height="63">
           <div class="auth-stage"><div class="auth-persona">${GR.personaSVG()}</div></div>
           <p class="auth-caption"></p>
         </aside>
