@@ -1830,3 +1830,98 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
   .bill-person-actions { padding-left: 0; }
   .bill-history-filters { grid-template-columns: 1fr; }
 }
+
+/* ── Precios por rol (técnico / distribuidor) ─────────────────────────── */
+.role-price-tag { display: inline-block; margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--blue-600); font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.pd-price .role-price-tag { margin-bottom: 8px; font-size: 12px; }
+.role-prices { white-space: nowrap; }
+.pm-note.is-warn { color: var(--warn); }
+
+/* ── Importar precios y stock desde Excel ─────────────────────────────── */
+.imp-dialog { width: min(860px, calc(100% - 24px)); max-height: calc(100vh - 32px); }
+.imp-dialog[open] { display: flex; flex-direction: column; }
+.imp-dialog form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.imp-body { display: grid; gap: 14px; overflow: auto; min-height: 0; }
+.imp-file { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--navy); }
+.imp-row label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; max-width: 420px; }
+.imp-row select, .imp-map select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+.imp-map { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.imp-map legend { padding: 0 6px; font-weight: 700; color: var(--navy); }
+.imp-hint { margin: 0 0 10px; font-size: 13px; }
+.imp-map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
+.imp-map-item { display: grid; gap: 4px; font-size: 13px; }
+.imp-map-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.imp-map-item.is-used span { color: var(--ink); font-weight: 600; }
+.imp-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.imp-summary div { display: grid; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.imp-summary b { font-size: 20px; color: var(--navy); }
+.imp-summary small { color: var(--muted); }
+.imp-summary .is-ok b { color: var(--ok); }
+.imp-summary .is-warn b { color: var(--warn); }
+.imp-table-wrap { max-height: 320px; overflow: auto; }
+.imp-diffs { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 13px; }
+.imp-diffs span { display: inline-block; min-width: 130px; color: var(--muted); }
+.imp-skipped summary { cursor: pointer; font-weight: 600; color: var(--warn); }
+.imp-skipped ul { max-height: 220px; overflow: auto; margin: 8px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.imp-skipped small { color: var(--muted); margin-right: 4px; }
+@media (max-width: 640px) {
+  .imp-summary { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Copia Express ─────────────────────────────────────────────────── */
+.ce-hero { position: relative; overflow: hidden; color: #fff; background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(120deg, var(--navy), var(--blue) 65%, var(--indigo)); }
+.ce-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--cmyk); }
+.ce-hero-in { padding-top: 56px; padding-bottom: 52px; }
+.ce-hero h1 { max-width: 20ch; margin: 12px 0 14px; font-size: clamp(32px, 4.4vw, 52px); letter-spacing: -.04em; line-height: 1.08; }
+.ce-hero p { max-width: 58ch; margin: 0 0 26px; color: #e1eef9; font-size: 16px; line-height: 1.7; }
+.ce-jump { display: flex; flex-wrap: wrap; gap: 10px; }
+.ce-jump a { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1px solid rgba(255,255,255,.3); border-radius: 99px; background: rgba(255,255,255,.1); color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; transition: background .2s, border-color .2s; }
+.ce-jump a:hover { border-color: var(--yellow); background: rgba(255,255,255,.18); }
+.ce-section { padding: 72px 0; scroll-margin-top: 20px; }
+.ce-section-alt { background: linear-gradient(135deg, #edf5fc, #f8faff 55%, #eef0fb); }
+.ce-row { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: clamp(28px, 5vw, 64px); }
+.ce-row-reverse .ce-copy { order: 2; }
+.ce-copy h2 { margin: 8px 0 16px; color: var(--navy); font-size: clamp(26px, 3.2vw, 36px); letter-spacing: -.02em; line-height: 1.15; }
+.ce-copy p { margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.75; }
+.ce-copy p b { color: var(--ink); }
+.ce-copy .ce-delivery { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; background: #fff7cc; color: var(--navy); font-weight: 700; }
+.ce-copy .ce-delivery .ic { color: var(--blue); }
+.ce-visual { position: sticky; top: 20px; margin: 0; overflow: hidden; border: 1px solid rgba(203,218,234,.9); border-radius: 22px; background: #fff; box-shadow: 0 24px 54px rgba(15,44,76,.14); }
+.ce-visual img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+.ce-wa { margin-top: 10px; border-color: var(--wa-dark); background: linear-gradient(135deg, var(--wa), var(--wa-dark)); color: #fff; box-shadow: 0 10px 24px rgba(18,140,126,.3); }
+.ce-wa:hover { border-color: #0e7368; background: linear-gradient(135deg, #1fbf5c, #0e7368); color: #fff; }
+.ce-wa-ic { display: inline-flex; }
+.ce-accordion { margin: 22px 0 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.ce-accordion details + details { border-top: 1px solid var(--line); }
+.ce-accordion summary { display: flex; align-items: center; gap: 12px; padding: 16px 18px; color: var(--ink); font-weight: 600; cursor: pointer; list-style: none; }
+.ce-accordion summary::-webkit-details-marker { display: none; }
+.ce-accordion summary::before { content: '+'; display: grid; place-items: center; flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--soft); color: var(--blue); font-size: 18px; font-weight: 700; line-height: 1; }
+.ce-accordion details[open] summary { color: var(--blue); border-bottom: 1px solid var(--line); }
+.ce-accordion details[open] summary::before { content: '−'; background: var(--blue); color: #fff; }
+.ce-accordion ul { margin: 0; padding: 14px 20px 18px 42px; color: var(--muted); font-size: 14px; line-height: 1.85; }
+.ce-accordion li::marker { color: var(--blue); }
+
+/* Siete enlaces en el menú: se compactan en escritorios medianos. */
+@media (max-width: 1440px) and (min-width: 981px) {
+  .hdr-nav-in { gap: 20px; }
+  .cat-toggle { width: auto; gap: 10px; }
+  .nav-links { gap: 16px; }
+  .nav-links a, .nav-product-toggle { font-size: 13px; letter-spacing: .02em; }
+  .cart-pill { min-width: 0; }
+}
+@media (max-width: 1180px) and (min-width: 981px) {
+  .nav-links { gap: 12px; }
+  .nav-links a, .nav-product-toggle { font-size: 12px; letter-spacing: 0; }
+}
+@media (max-width: 860px) {
+  .ce-section { padding: 48px 0; }
+  .ce-row { grid-template-columns: 1fr; }
+  .ce-row-reverse .ce-copy, .ce-copy { order: 2; }
+  .ce-visual { position: static; order: 1; }
+}
+@media (max-width: 600px) {
+  .ce-hero-in { padding-top: 40px; padding-bottom: 38px; }
+  .ce-wa { width: 100%; padding: 0 16px; font-size: 14px; }
+  .ce-accordion summary { padding: 14px; font-size: 14px; }
+  .ce-accordion ul { padding-left: 34px; }
+}

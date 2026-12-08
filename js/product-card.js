@@ -43,6 +43,7 @@
           </p>
           <div class="pc-price-row">
             <div>
+              ${GR.rolePriceTag(product) ? `<span class="role-price-tag">${GR.esc(GR.rolePriceTag(product))}</span>` : ''}
               <span class="pc-price"><small>S/</small> ${GR.priceNumber(final)}</span>
               ${offer ? `<span class="pc-old">${GR.money(product.precio)}</span>` : ''}
             </div>

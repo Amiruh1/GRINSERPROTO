@@ -163,7 +163,7 @@
       </div>`;
 
   function directDetail(m, subtotal) {
-    const holder = `<div class="pay-holder"><small>Titular de ${m.tipo === 'banco' ? 'las cuentas' : 'la cuenta'}</small><b>${GR.esc(m.titular || '')}</b></div>`;
+    const holder = `<div class="pay-holder"><small>Titular de ${(m.cuentas || []).length > 1 ? 'las cuentas' : 'la cuenta'}</small><b>${GR.esc(m.titular || '')}</b></div>`;
     const body = m.tipo === 'billetera' ? `
         <div class="pay-qr-box">
           <span class="pay-qr">${sampleQr()}</span>

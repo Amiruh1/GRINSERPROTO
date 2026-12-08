@@ -82,11 +82,12 @@
         </p>
 
         <div class="pd-price">
+          ${GR.rolePriceTag(product) ? `<span class="role-price-tag">${GR.esc(GR.rolePriceTag(product))}</span>` : ''}
           <div class="pd-price-main">
             <span class="pd-now"><small>S/</small> ${GR.priceNumber(final)}</span>
             ${offer ? `<span class="pd-off">-${descuento}%</span><span class="pd-offer-tag">Con descuento</span>` : ''}
           </div>
-          ${offer ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
+          ${offer || GR.rolePriceTag(product) ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
         </div>
 
         <p class="pd-stock ${stockTone}"><span class="dot" aria-hidden="true"></span>${stockText}${inCart > 0 ? `<span class="muted"> · ${inCart} en tu carrito</span>` : ''}</p>

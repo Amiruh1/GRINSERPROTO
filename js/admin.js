@@ -88,7 +88,7 @@
   async function refreshCatalogFromSheets() {
     if (!GR.sheetsConfigured || catalogRefreshInProgress ||
         catalogSyncing || eventSyncing || document.visibilityState !== 'visible' ||
-        ['#p-dialog', '#c-dialog', '#stock-dialog', '#l-dialog'].some((selector) => $(selector).open)) return;
+        ['#p-dialog', '#c-dialog', '#stock-dialog', '#l-dialog', '#imp-dialog'].some((selector) => $(selector).open)) return;
     catalogRefreshInProgress = true;
     try {
       const changed = await GR.refreshCatalog();
@@ -150,6 +150,22 @@
   GR.forgetAdminKey = () => { sheetsWriteKey = ''; };
   GR.adminOrders = () => (GR.sheetsConfigured ? remoteOrders : GR.read('pedidos', []));
 
+  // Compartido con js/import-excel.js: leer el catálogo del panel y guardarlo (en Sheets si está conectado).
+  GR.adminCatalog = {
+    products: () => products.map((product) => ({ ...product })),
+    canEdit: () => !(GR.sheetsConfigured && !GR.sheetsConnected),
+    save: async (nextProducts, stockMovements = []) => {
+      await syncCatalog(nextProducts, GR.CATEGORIAS);
+      products = nextProducts;
+      GR.saveProducts(products);
+      if (stockMovements.length) {
+        const stored = GR.read('movimientos_stock', []);
+        GR.write('movimientos_stock', [...(Array.isArray(stored) ? stored : []), ...stockMovements]);
+      }
+      renderStats(); renderProducts();
+    },
+  };
+
   function renderStats() {
     const users = GR.sheetsConfigured && usersLoaded ? remoteUsers : GR.getUsers();
     const items = [
@@ -162,6 +178,15 @@
   }
 
   // ── Productos ──────────────────────────────────────────────────────────
+  // Los precios por rol solo llegan al panel si la sesión de administrador sigue vigente en Sheets.
+  GR.rolePricesEditable = () => !GR.sheetsConfigured || GR.catalogPriceRole === 'admin';
+  const roleCell = (p) => {
+    const parts = [['Téc.', p.precio_tecnico], ['Dist.', p.precio_distribuidor]]
+      .filter(([, value]) => value != null && value !== '')
+      .map(([label, value]) => `${label} ${GR.money(value)}`);
+    return parts.length ? `<br><small class="muted role-prices">${parts.join(' · ')}</small>` : '';
+  };
+
   function renderProducts() {
     const q = $('#p-q').value.trim().toLowerCase();
     const list = products.filter((p) => !q || `${p.nombre} ${p.marca} ${GR.cat(p.categoria).nombre}`.toLowerCase().includes(q));
@@ -171,7 +196,7 @@
         <tr>
           <td><div class="t-prod"><span class="t-thumb">${p.imagen ? `<img src="${GR.esc(GR.assetPath(p.imagen))}" alt="">` : GR.icon(GR.cat(p.categoria).icon, 20)}</span><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || 'sin SKU')} · ${GR.esc(p.marca || 'sin marca')}</small></span></div></td>
           <td>${GR.esc(GR.cat(p.categoria).nombre)}</td>
-          <td class="num">${GR.money(GR.precioFinal(p))}${GR.enOferta(p) ? `<br><s class="muted">${GR.money(p.precio)}</s>` : ''}</td>
+          <td class="num">${GR.money(GR.precioFinal(p))}${GR.enOferta(p) ? `<br><s class="muted">${GR.money(p.precio)}</s>` : ''}${roleCell(p)}</td>
           <td class="num"><span class="stock ${p.stock <= 0 ? 'out' : p.stock <= 5 ? 'low' : ''}">${p.stock}</span></td>
           <td><span class="pill ${p.activo !== false ? 'ok' : ''}">${p.activo !== false ? 'Visible' : 'Oculto'}</span></td>
           <td class="actions">${GR.sheetsConfigured && !GR.sheetsConnected ? '<span class="pill">Sheets sin conexión</span>' : `
@@ -291,6 +316,16 @@
     renderGalleryDraft();
     renderSpecsDraft();
     f.elements.precio_oferta.value = p.precio_oferta ?? '';
+    const roleEditable = GR.rolePricesEditable();
+    ['precio_tecnico', 'precio_distribuidor'].forEach((field) => {
+      f.elements[field].value = roleEditable ? (p[field] ?? '') : '';
+      f.elements[field].disabled = !roleEditable;
+      f.elements[field].placeholder = roleEditable ? '' : 'No disponible';
+    });
+    $('#pf-role-note').textContent = roleEditable
+      ? 'Si dejas vacío un precio de técnico o distribuidor, esa cuenta paga el precio final de la tienda. Si la oferta es menor, se cobra la oferta.'
+      : 'Para ver y editar los precios de técnico y distribuidor, cierra sesión y vuelve a ingresar al panel (la sesión dura 6 horas) y verifica que esté publicada la última versión de Code.gs. Al guardar, se conservan los precios que ya tiene la hoja.';
+    $('#pf-role-note').classList.toggle('is-warn', !roleEditable);
     f.elements.categoria.value = p.categoria;
     f.elements.activo.checked = p.activo !== false;
     // Al editar, el stock no se cambia aquí: se usa «Movimiento de stock» para dejar registro.
@@ -561,6 +596,14 @@
     if (!(precio > 0)) return err('El precio debe ser mayor que 0.', f.precio);
     if (oferta != null && !(oferta > 0 && oferta < precio)) return err('El precio de oferta debe ser menor que el precio normal.', f.precio_oferta);
     if (!Number.isInteger(stock) || stock < 0) return err('El stock debe ser un número entero de 0 o más.', f.stock);
+    const rolePrices = {};
+    if (GR.rolePricesEditable()) {
+      for (const [field, label] of [['precio_tecnico', 'técnico'], ['precio_distribuidor', 'distribuidor']]) {
+        const value = f.elements[field].value === '' ? null : Number(f.elements[field].value);
+        if (value != null && !(value > 0)) return err(`El precio de ${label} debe ser mayor que 0 (o déjalo vacío).`, f.elements[field]);
+        rolePrices[field] = value;
+      }
+    }
     const sku = f.sku.value.trim();
     if (sku && products.some((x) => x.id !== editing && String(x.sku || '').toLowerCase() === sku.toLowerCase())) return err('Ya hay otro producto con ese SKU.', f.sku);
     const especificaciones = specsDraft
@@ -575,6 +618,7 @@
       nombre, categoria: f.categoria.value, marca: f.marca.value.trim(), precio, precio_oferta: oferta, stock,
       descripcion: f.descripcion.value.trim(), imagen: f.imagen.value.trim(), activo: f.activo.checked,
       sku, imagenes: [...galleryDraft], especificaciones, garantia: f.garantia.value.trim(),
+      ...rolePrices,
     };
     const wasEditing = Boolean(editing);
     $('#p-err').hidden = true;
@@ -1060,7 +1104,8 @@
     const users = GR.sheetsConfigured ? remoteUsers : GR.getUsers();
     const cur = users.find((u) => u.id === id);
     if (!cur) return;
-    const losesAdmin = cur.rol === 'admin' && cur.activo && (change === 'delete' || change.rol === 'cliente' || change.activo === false);
+    const losesAdmin = cur.rol === 'admin' && cur.activo
+      && (change === 'delete' || (change.rol != null && change.rol !== 'admin') || change.activo === false);
     if (losesAdmin && !adminsLeft(users, id)) { GR.toast('Debe quedar al menos un administrador activo.', 'error'); renderUsers(); return; }
     if (GR.sheetsConfigured) {
       try {
@@ -1211,6 +1256,13 @@
     catalogRefreshFailed = Boolean(GR.sheetError);
     updateCatalogSourceNote();
     guard();
+    // Al iniciar sesión, el catálogo se vuelve a pedir con el token y llegan los precios por rol.
+    GR.subscribeCatalogUpdates(() => {
+      if (catalogSyncing || !GR.currentUser()) return;
+      products = GR.getProducts();
+      renderProductCategoryOptions();
+      renderAll();
+    });
     window.setInterval(refreshCatalogFromSheets, 15000);
     window.addEventListener('focus', refreshCatalogFromSheets);
     document.addEventListener('visibilitychange', () => {

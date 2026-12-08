@@ -1,6 +1,5 @@
 // Grinser · métodos de pago directos (sin pasarela): billetera digital y transferencias bancarias.
-// ⚠️ Los números de cuenta y CCI de las transferencias y el QR todavía son DE EJEMPLO:
-//    reemplázalos por los reales antes de publicar la tienda.
+// Cuentas de transferencia: datos reales (BBVA e Interbank). ⚠️ El QR de la billetera todavía es de ejemplo.
 // Para quitar un método, bórralo de esta lista. Culqi (tarjeta) se agrega siempre al final desde checkout-page.js.
 // El cliente envía su voucher por WhatsApp (botón con el número de pedido en la página de confirmación).
 (function () {
@@ -25,14 +24,13 @@ window.GRINSER_PAGOS = {
       tipo: 'banco',
       moneda: 'S/',
       titulo: 'Transferencia bancaria en soles',
-      detalle: 'BCP · BBVA · Interbank · sin recargo',
+      detalle: 'BBVA · Interbank · sin recargo',
       cabecera: 'Pago mediante transferencia bancaria',
       nombre: 'Cuentas corrientes en soles',
       titular: TITULAR_CUENTAS,
       cuentas: [
-        { banco: 'BCP', logo: LOGOS.BCP, cuenta: '191-1234567-0-89', cci: '002-191-001234567089-54' },
-        { banco: 'BBVA', logo: LOGOS.BBVA, cuenta: '0011-0123-0100045678', cci: '011-123-000100045678-21' },
-        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-3001234567', cci: '003-200-003001234567-36' },
+        { banco: 'BBVA', logo: LOGOS.BBVA, cuenta: '0011-0234-0200537672', cci: '011-234-000200537672-24' },
+        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-300-5057050', cci: '003-200-0003005057050-33' },
       ],
     },
     {
@@ -40,15 +38,13 @@ window.GRINSER_PAGOS = {
       tipo: 'banco',
       moneda: 'USD',
       titulo: 'Transferencia bancaria en dólares',
-      detalle: 'BCP · BBVA · Interbank · sin recargo',
+      detalle: 'Interbank · sin recargo',
       cabecera: 'Pago mediante transferencia bancaria',
-      nombre: 'Cuentas corrientes en dólares',
+      nombre: 'Cuenta corriente en dólares',
       titular: TITULAR_CUENTAS,
       nota: 'Si pagas en dólares, escríbenos por WhatsApp antes de transferir para confirmarte el tipo de cambio del día.',
       cuentas: [
-        { banco: 'BCP', logo: LOGOS.BCP, cuenta: '191-7654321-1-02', cci: '002-191-007654321102-58' },
-        { banco: 'BBVA', logo: LOGOS.BBVA, cuenta: '0011-0123-0200087654', cci: '011-123-000200087654-27' },
-        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-3007654321', cci: '003-200-003007654321-41' },
+        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-3002034430', cci: '003-200-003002034430-32' },
       ],
     },
   ],

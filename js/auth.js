@@ -4,7 +4,9 @@
 // las credenciales se validan en Apps Script; sin conexión configurada se usa el modo local.
 (function () {
   const GR = window.GR;
-  GR.ROLES = { admin: 'Administrador', cliente: 'Cliente' };
+  // 'tecnico' y 'distribuidor' compran en la tienda con sus propios precios; solo el
+  // administrador los asigna (el registro público siempre crea cuentas de cliente).
+  GR.ROLES = { admin: 'Administrador', cliente: 'Cliente', tecnico: 'Técnico', distribuidor: 'Distribuidor' };
   const norm = (e) => String(e || '').trim().toLowerCase();
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const REMOTE_PASSWORD_ITERATIONS = 120000;
@@ -184,11 +186,30 @@
     GR.toast(`No se pudo cargar la cuenta local: ${error.message}`, 'error');
   });
 
-  GR.logout = () => {
+  GR.logout = (message = 'Sesión cerrada.') => {
     GR.write('sesion', null);
-    GR.toast('Sesión cerrada.');
+    GR.toast(message, message === 'Sesión cerrada.' ? undefined : 'error');
     emitSession();
   };
+
+  // Google Sheets informa el rol real de la sesión al entregar el catálogo. Si el administrador cambió
+  // el rol, se actualiza aquí; si la sesión de un técnico o distribuidor venció, se pide volver a ingresar
+  // para no mostrarle precios de cliente sin avisar.
+  window.addEventListener('gr:catalog-session', (event) => {
+    const user = GR.currentUser();
+    if (!user || !user.sessionToken) return;
+    const { role, expired } = event.detail || {};
+    if (expired) {
+      if (GR.ROLE_PRICE_FIELD && GR.ROLE_PRICE_FIELD[user.rol]) {
+        GR.logout(`Tu sesión expiró. Vuelve a iniciar sesión para ver tus precios de ${GR.ROLES[user.rol].toLowerCase()}.`);
+      }
+      return;
+    }
+    if (role && GR.ROLES[role] && role !== user.rol) {
+      GR.saveUsers(GR.getUsers().map((saved) => (saved.id === user.id ? { ...saved, rol: role } : saved)));
+      emitSession();
+    }
+  });
 
   // ── Persona de Grinser: polo azul (color del logo) con el logo en el pecho ──
   // mood: 'idle' (mira lo que escribes) | 'shy' (se tapa los ojos) | 'peek' (los abre) | 'error'

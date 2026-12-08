@@ -31,6 +31,29 @@ El panel sincroniza productos al crear, editar, eliminar o registrar movimientos
 - Si ya había una pestaña **Usuarios** creada manualmente, verifica que sus columnas correspondan a `id`, `nombre`, `email`, `telefono`, `password_salt`, `password_hash`, `rol`, `activo`, `creado` y `dni`. Ejecuta `setupGrinserSheets` después de actualizar el script para añadir la columna nueva. No compartas la hoja ni concedas acceso a esta pestaña.
 - La autenticación es un prototipo basado en Apps Script y una clave administrativa compartida; usa HTTPS, protege la hoja y la clave, y no reutilices contraseñas sensibles.
 
+## Roles técnico y distribuidor (precios por rol)
+
+Además de **Cliente** y **Administrador** hay dos roles que compran en la tienda con precios propios: **Técnico** y **Distribuidor**. El registro público siempre crea clientes; el administrador asigna el rol en **Usuarios y roles** (o al crear la cuenta).
+
+1. Copia el `Code.gs` actualizado, ejecuta `setupGrinserSheets` (agrega las columnas `precio_tecnico` y `precio_distribuidor` al final de **Productos**) y publica una **nueva versión** de la implementación web.
+2. En el editor de productos del panel completa **Precio técnico** y **Precio distribuidor**. Si una celda queda vacía, esa cuenta paga el precio normal de la tienda. Si hay una oferta pública menor, se cobra la oferta.
+3. Un técnico o distribuidor ve su precio (con la etiqueta «Precio técnico» / «Precio distribuidor») después de iniciar sesión. Apps Script vuelve a calcular el total con el rol guardado en **Usuarios**, así que no se puede cambiar el precio desde el navegador.
+
+Los precios por rol no aparecen en el catálogo público: Apps Script solo los envía cuando la consulta lleva una sesión válida de técnico, distribuidor o administrador. La sesión dura 6 horas; cuando vence, a un técnico o distribuidor se le pide volver a ingresar. Si la sesión del administrador vence, los campos de precio por rol se bloquean en el panel (al guardar se conservan los valores de la hoja); vuelve a iniciar sesión para editarlos.
+
+## Importar precios y stock desde Excel
+
+En **Productos**, el botón **Descargar Excel** genera el catálogo actual con las columnas `id`, `sku`, `nombre`, `marca`, `categoria`, `precio`, `precio_oferta`, `precio_tecnico`, `precio_distribuidor` y `stock`. Edita precios y cantidades en ese archivo y súbelo con **Importar Excel**: es la forma más segura, porque cada fila se identifica por su `id`.
+
+También puedes importar tus listas habituales (`.xlsx`, `.xls` o `.csv`). El panel busca la fila de títulos y reconoce columnas como PRECIO, PRECIO/CLIENTE, DISTRIBUIDOR, TÉCNICO, STOCK o CNT; si el nombre del archivo incluye «técnico» o «distribuidor», su columna de precio se asigna a ese rol. Antes de guardar muestra cómo se interpretó cada columna (puedes corregirla), qué cambia en cada producto y las filas omitidas:
+
+- Los productos se buscan por `id`, SKU o nombre exacto (sin distinguir mayúsculas ni tildes). Las filas que no coinciden se listan y no crean productos nuevos.
+- Las celdas vacías no cambian nada. «SIN STOCK» o «AGOTADO» cuentan como 0; los montos en dólares o textos como «44 EL PAR» se omiten con un aviso.
+- Si un precio nuevo deja la oferta igual o mayor que el precio, la oferta se quita.
+- Cada cambio de stock queda en el historial de movimientos con el motivo «Importación de Excel».
+
+El lector de Excel (SheetJS) se descarga desde `cdn.sheetjs.com` la primera vez que se usa.
+
 En el editor de productos también puedes elegir imágenes desde el dispositivo. Antes de subirlas, el panel quita el fondo en el navegador y convierte la imagen a PNG transparente (la primera vez descarga el modelo de IA desde jsDelivr). Se suben a Google Drive con acceso de lectura mediante enlace y se guarda su URL en el catálogo. Se admiten JPG, PNG, WebP y GIF de hasta 5 MB cada uno; esta función requiere desplegar la versión actualizada de `Code.gs` y autorizar el acceso a Drive con la cuenta propietaria del script. Cualquier persona con el enlace podrá ver esas imágenes. En la tienda, cada imagen muestra una franja pequeña con la marca del campo **Marca** y el logo transparente de Grinser, tanto si se sube el archivo como si se pega un enlace. Es una superposición visual y no modifica la imagen original; no añade el modelo del producto.
 
 ## Cambiar la cuenta de Google Drive para las imagenes
@@ -85,7 +108,7 @@ La sección **Facturación** del panel de empresa emite comprobantes electrónic
 1. Tu RUC debe estar afiliado como **emisor electrónico** en SUNAT (Clave SOL → Empresas → Comprobantes de pago → SEE - Del contribuyente) y tener a Nubefact autorizado como PSE/OSE. Nubefact te guía en ese trámite.
 2. En Nubefact, entra a **API (Integración)** y copia la **RUTA** y el **TOKEN**. Para practicar, usa primero una cuenta o ruta **DEMO**: así no se envía nada a SUNAT.
 3. Para las guías de remisión, activa en Nubefact la **GRE (guía de remisión electrónica remitente)**. SUNAT ya no acepta guías en papel para la mayoría de traslados.
-4. Para buscar RUC/DNI, crea un token en [apis.net.pe](https://apis.net.pe) u otro servicio parecido.
+4. Para buscar RUC/DNI, crea un token en [decolecta](https://decolecta.com) (antes apis.net.pe) u otro servicio parecido.
 
 ### Propiedades del script
 
@@ -96,8 +119,8 @@ En **Configuración del proyecto → Propiedades del script**, agrega:
 | `NUBEFACT_URL` | La RUTA de Nubefact, por ejemplo `https://api.nubefact.com/api/v1/xxxxxxxx-...` |
 | `NUBEFACT_TOKEN` | El TOKEN de esa ruta |
 | `CONSULTA_TOKEN` | El token del servicio de consulta de RUC/DNI |
-| `CONSULTA_RUC_URL` *(opcional)* | Otra URL de consulta de RUC; el número se agrega al final. Por defecto `https://api.apis.net.pe/v2/sunat/ruc?numero=` |
-| `CONSULTA_DNI_URL` *(opcional)* | Igual, para DNI. Por defecto `https://api.apis.net.pe/v2/reniec/dni?numero=` |
+| `CONSULTA_RUC_URL` *(opcional)* | Otra URL de consulta de RUC; el número se agrega al final. Por defecto `https://api.decolecta.com/v1/sunat/ruc?numero=` |
+| `CONSULTA_DNI_URL` *(opcional)* | Igual, para DNI. Por defecto `https://api.decolecta.com/v1/reniec/dni?numero=` |
 | `NUMERO_INICIAL_B001` *(opcional)* | Si la serie ya se usó fuera de este panel, el siguiente número que toca (uno por serie: `NUMERO_INICIAL_F001`, `NUMERO_INICIAL_T001`, etc.) |
 
 Después copia el `Code.gs` actualizado, ejecuta `setupGrinserSheets` (crea la pestaña **Comprobantes**) y publica una **nueva versión** de la implementación web.

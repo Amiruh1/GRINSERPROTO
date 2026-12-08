@@ -412,6 +412,57 @@
     'Empresa | Grinser': 'Company | Grinser',
     'Servicio Técnico | Grinser': 'Technical Service | Grinser',
     'Repuestos e Insumos | Grinser': 'Parts and Supplies | Grinser',
+    'Copia Express': 'Copy Express',
+    'Copia Express | Grinser': 'Copy Express | Grinser',
+    'Impresiones, copias y escaneos para tu día a día.': 'Printing, copying, and scanning for your everyday needs.',
+    'Calidad profesional para tus documentos, en pequeñas o grandes cantidades. Delivery a todo Lima y Callao.': 'Professional quality for your documents, in small or large quantities. Delivery throughout Lima and Callao.',
+    'Servicios de Copia Express': 'Copy Express services',
+    'Impresiones': 'Printing',
+    'Copias': 'Copies',
+    'Escaneos': 'Scanning',
+    'Servicio de impresión digital': 'Digital printing service',
+    'Servicios de impresiones': 'Printing services',
+    'ofrece el servicio de impresión digital de archivos en papel a color o en blanco y negro, en tamaños desde A5 hasta Súper A3.': 'offers digital printing of files on paper in color or black and white, in sizes from A5 up to Super A3.',
+    'Tenemos sustratos de papel bond, papel couché, papel adhesivo, opalina y cartulinas finas.': 'We offer bond paper, coated paper, adhesive paper, opaline, and fine cardstock.',
+    'Impresiones de alta calidad ideales para tesis, libros, obras literarias, cuadernos y publicaciones, libros contables, currículum vitae y sílabus, diplomas y certificados, manuales y separatas, tarjetas personales e invitaciones de fechas especiales, afiches, volantes, carteles, folletos, trípticos, dípticos, brochures y catálogos, así como papel para tus fotografías de alta calidad.': 'High-quality prints ideal for theses, books, literary works, notebooks and publications, accounting books, résumés and syllabi, diplomas and certificates, manuals and handouts, business cards and special-occasion invitations, posters, flyers, signs, leaflets, trifolds, bifolds, brochures, and catalogs, as well as paper for your high-quality photos.',
+    'Cotizar impresiones por WhatsApp': 'Get a printing quote on WhatsApp',
+    'Copiado de documentos': 'Document copying',
+    'Servicios de copias': 'Copy services',
+    'Obtén un servicio eficiente en el copiado de documentos, libros y planos de alta calidad.': 'Get efficient, high-quality copying of documents, books, and blueprints.',
+    'Delivery a todo Lima y Callao': 'Delivery throughout Lima and Callao',
+    'Escaneamos o digitalizamos todo tipo de documentos en pequeñas o grandes cantidades. La entrega de los documentos digitalizados se realizará mediante la nube de tu preferencia.': 'We scan or digitize all kinds of documents in small or large quantities. Digitized documents are delivered through the cloud service of your choice.',
+    'Cotizar copias por WhatsApp': 'Get a copying quote on WhatsApp',
+    'Digitalización de documentos': 'Document digitization',
+    'Servicios de escaneos': 'Scanning services',
+    'Oferta en escaneos de documentos, expedientes y servicio de escaneo de libros. Descuentos por volumen.': 'Deals on scanning documents, case files, and books. Volume discounts available.',
+    '¿Qué nos caracteriza o cómo es nuestro servicio?': 'What sets us apart and how our service works',
+    'Escaneo láser masivo.': 'High-volume laser scanning.',
+    'Escáner profesional, contamos con un proceso definido.': 'Professional scanners and a well-defined process.',
+    'Escaneos a PDF, JPG y TIF.': 'Scans to PDF, JPG, and TIF.',
+    'Escaneos en PDF masivos, combinación de PDF y publicación.': 'Bulk PDF scanning, PDF merging, and publishing.',
+    'Escaneos a color y blanco y negro.': 'Color and black-and-white scans.',
+    'Escáner láser documento por documento para archivos antiguos.': 'Page-by-page laser scanning for old archives.',
+    'Escaneo rápido, escaneos las 24 horas.': 'Fast scanning, around the clock.',
+    'Escaneo en línea PDF, revisa tus archivos conforme vamos escaneando.': 'Online PDF scanning: review your files as we scan them.',
+    '¿Qué escaneamos o digitalizamos?': 'What do we scan or digitize?',
+    'Con nuestros escáneres de gran formato, planos y documentos grandes.': 'Blueprints and large documents, with our wide-format scanners.',
+    'Escaneo masivo de documentos.': 'Bulk document scanning.',
+    'Servicio de escaneo de libros.': 'Book scanning service.',
+    'Escaneos de manuales.': 'Manual scanning.',
+    'Escaneo de expedientes.': 'Case file scanning.',
+    'Escaneo de fotos.': 'Photo scanning.',
+    'Escaneo y digitalización de documentos.': 'Document scanning and digitization.',
+    'Escaneo y': 'Scanning and',
+    'modificación': 'editing',
+    'de documentos.': 'of documents.',
+    'Escáneres modernos y de velocidad de 30,000 escaneos por día.': 'Modern, high-speed scanners handling 30,000 scans per day.',
+    'Escaneamos archivos de todo tipo.': 'We scan files of all kinds.',
+    'Escaneo HP, en nuestros modernos plotters HP T3500 y HP T2500.': 'HP scanning on our modern HP T3500 and HP T2500 plotters.',
+    'Escaneo horizontal y vertical, lo editamos a tu preferencia.': 'Landscape and portrait scanning, edited to your preference.',
+    'Escaneos de documentos antiguos, con el cuidado respectivo.': 'Scanning of old documents, handled with due care.',
+    'Escaneos a PDF para fácil consulta digital.': 'Scans to PDF for easy digital reference.',
+    'Escaneos de documentos escolares y estudiantiles.': 'Scanning of school and student documents.',
+    'Cotizar escaneos por WhatsApp': 'Get a scanning quote on WhatsApp',
     'Grinser · Panel de empresa': 'Grinser · Business Dashboard',
     'Productos': 'Products',
     '¡Aprovecha nuestras ofertas!': 'Take advantage of our offers!',
@@ -873,6 +924,14 @@
     if (typeof value !== 'string' || !value.trim()) return [];
     try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
   };
+  // Precios especiales por rol: número mayor que 0 o null (sin precio especial).
+  const ROLE_PRICE_FIELDS = ['precio_tecnico', 'precio_distribuidor'];
+  const toRolePrice = (value) => {
+    if (value === '' || value == null) return null;
+    const price = Number(value);
+    return Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : null;
+  };
+  GR.toRolePrice = toRolePrice;
   GR.imagesOf = (product) => toList(product && product.imagenes)
     .map((url) => String(url || '').trim()).filter(Boolean).slice(0, 8);
   GR.specsOf = (product) => toList(product && product.especificaciones)
@@ -906,7 +965,14 @@
         imagenes: GR.imagesOf(product),
         especificaciones: GR.specsOf(product),
         garantia: String(product.garantia || ''),
-      }));
+      }))
+      .map((product) => {
+        // Los precios por rol solo llegan si la sesión es de técnico, distribuidor o administrador.
+        ROLE_PRICE_FIELDS.forEach((field) => {
+          if (field in product) product[field] = toRolePrice(product[field]);
+        });
+        return product;
+      });
     if (!categories.length) throw new Error('Google Sheets no contiene categorías válidas.');
     return {
       categories,
@@ -925,6 +991,7 @@
         product.id, product.nombre, product.categoria, product.marca, product.precio,
         product.precio_oferta, product.stock, product.descripcion, product.imagen, product.activo,
         product.sku || '', GR.imagesOf(product), GR.specsOf(product), product.garantia || '',
+        product.precio_tecnico ?? null, product.precio_distribuidor ?? null,
       ]),
     );
     if (includeEvents) signature.push(
@@ -937,6 +1004,15 @@
 
   function applyCatalogSnapshot(payload) {
     const catalog = normalizeCatalog(payload);
+    // Rol con el que Sheets entregó el catálogo (solo en respuestas de doGet, no en copias de otras pestañas).
+    if (payload && 'sessionRole' in payload) {
+      GR.catalogPriceRole = String(payload.sessionRole || '');
+      if (payload.sessionRole || payload.sessionExpired) {
+        window.dispatchEvent(new CustomEvent('gr:catalog-session', {
+          detail: { role: GR.catalogPriceRole, expired: Boolean(payload.sessionExpired) },
+        }));
+      }
+    }
     const previousEventConfig = JSON.stringify([GR.EVENTS, GR.EVENT_MODE, GR.MANUAL_EVENT_ID]);
     const previous = sheetProducts ? catalogSignature({
       categories: GR.CATEGORIAS,
@@ -976,10 +1052,20 @@
       window[callbackName] = (payload) => finish(null, payload);
       script.onerror = () => finish(new Error('No se pudo conectar con Google Sheets.'));
       const separator = sheetsUrl.includes('?') ? '&' : '?';
-      script.src = `${sheetsUrl}${separator}action=catalog&callback=${callbackName}`;
+      const token = GR.sessionToken();
+      script.src = `${sheetsUrl}${separator}action=catalog&callback=${callbackName}`
+        + (token ? `&session=${encodeURIComponent(token)}` : '');
       document.head.appendChild(script);
     });
   }
+
+  // Token de la sesión guardada (se lee del almacenamiento porque auth.js carga después de este archivo).
+  GR.sessionToken = () => {
+    const id = GR.read('sesion', null);
+    const users = GR.read('usuarios', []);
+    const user = id && Array.isArray(users) ? users.find((item) => item && item.id === id && item.activo) : null;
+    return user && /^[a-f0-9]{64}$/i.test(String(user.sessionToken || '')) ? user.sessionToken : '';
+  };
 
   if (sheetsUrl) {
     GR.dataReady = fetchSheetCatalog().catch((error) => {
@@ -993,8 +1079,21 @@
   const catalogChannel = sheetsUrl && 'BroadcastChannel' in window
     ? new BroadcastChannel('grinser-catalog')
     : null;
+  // Al iniciar o cerrar sesión cambian los precios visibles: se vuelve a pedir el catálogo con el nuevo token.
+  const localCatalogHandlers = new Set();
+  window.addEventListener('gr:session', () => {
+    if (!sheetsUrl) {
+      localCatalogHandlers.forEach((handler) => handler());
+      return;
+    }
+    fetchSheetCatalog()
+      .then((changed) => { if (changed) localCatalogHandlers.forEach((handler) => handler()); })
+      .catch(() => {});
+  });
+
   GR.subscribeCatalogUpdates = (handler) => {
-    if (!catalogChannel) return () => {};
+    localCatalogHandlers.add(handler);
+    if (!catalogChannel) return () => localCatalogHandlers.delete(handler);
     const listener = (event) => {
       if (!event.data || event.data.type !== 'catalog-updated') return;
       try {
@@ -1004,7 +1103,10 @@
       }
     };
     catalogChannel.addEventListener('message', listener);
-    return () => catalogChannel.removeEventListener('message', listener);
+    return () => {
+      localCatalogHandlers.delete(handler);
+      catalogChannel.removeEventListener('message', listener);
+    };
   };
   GR.publishCatalogUpdate = (catalog) => {
     if (catalogChannel) catalogChannel.postMessage({ type: 'catalog-updated', catalog });
@@ -1118,6 +1220,7 @@
   GR.chargeWithCulqi = async ({ token = '', culqiOrder = '', pedidoId = '', email, total, pedido }) => {
     const result = await postToSheets({
       action: 'culqi-charge', token, culqiOrder, pedidoId, email, total: Number(total).toFixed(2), pedido: JSON.stringify(pedido),
+      sessionToken: GR.sessionToken(),
     }, null, 45000);
     return result.data || {};
   };
@@ -1126,6 +1229,7 @@
   GR.createCulqiOrder = async ({ email, total, pedido }) => {
     const result = await postToSheets({
       action: 'culqi-order', email, total: Number(total).toFixed(2), pedido: JSON.stringify(pedido),
+      sessionToken: GR.sessionToken(),
     }, null, 30000);
     return result.data || {};
   };
@@ -1156,6 +1260,10 @@
     action: 'save-order',
     email: pedido.email,
     pedido: JSON.stringify(pedido),
+    // Total de productos que vio el comprador: el servidor lo compara con sus propios precios.
+    total: (Array.isArray(pedido.items) ? pedido.items : [])
+      .reduce((sum, item) => sum + Number(item.precio || 0) * Number(item.cantidad || 0), 0).toFixed(2),
+    sessionToken: GR.sessionToken(),
   });
 
   GR.listOrdersFromSheets = (adminKey) => postToSheets({ action: 'list-orders', adminKey });
@@ -1242,8 +1350,21 @@
 
   GR.cat = (id) => GR.CATEGORIAS.find((c) => c.id === id)
     || (id === 'impresoras' ? { id, nombre: 'Equipos de impresión', icon: 'printer' } : { id, nombre: id || 'Sin categoría', icon: 'box' });
-  GR.precioFinal = (p) => (p.precio_oferta && p.precio_oferta < p.precio ? p.precio_oferta : p.precio);
-  GR.enOferta = (p) => GR.precioFinal(p) < p.precio;
+  // Precio público (con oferta) y precio según el rol de la cuenta: técnicos y distribuidores pagan
+  // su precio especial, salvo que la oferta pública sea menor. Debe coincidir con priceLines_ de Code.gs.
+  GR.ROLE_PRICE_FIELD = { tecnico: 'precio_tecnico', distribuidor: 'precio_distribuidor' };
+  GR.ROLE_PRICE_LABEL = { tecnico: 'Precio técnico', distribuidor: 'Precio distribuidor' };
+  GR.precioPublico = (p) => (p.precio_oferta && p.precio_oferta < p.precio ? p.precio_oferta : p.precio);
+  const viewerRole = () => (typeof GR.currentUser === 'function' ? GR.currentUser()?.rol : '') || '';
+  GR.precioRol = (p) => {
+    const field = GR.ROLE_PRICE_FIELD[viewerRole()];
+    const special = field ? toRolePrice(p[field]) : null;
+    return special != null && special < GR.precioPublico(p) ? special : null;
+  };
+  GR.precioFinal = (p) => GR.precioRol(p) ?? GR.precioPublico(p);
+  GR.enOferta = (p) => GR.precioPublico(p) < p.precio;
+  /** Etiqueta «Precio técnico» / «Precio distribuidor» cuando al producto se le aplica el precio del rol. */
+  GR.rolePriceTag = (p) => (GR.precioRol(p) != null ? GR.ROLE_PRICE_LABEL[viewerRole()] : '');
 
   // Con Sheets conectado el catálogo remoto prevalece; en modo local se usa el catálogo del navegador.
   GR.getProducts = () => sheetProducts ? sheetProducts.map((p) => ({ ...p }))
@@ -1279,6 +1400,7 @@
     grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
     store: '<path d="M3 9l2-5h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+    upload: '<path d="M12 15V3M7 8l5-5 5 5M4 21h16"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -1316,14 +1438,14 @@
     whatsapp: '51986385044',
     telefono: '(51) 986 385 044',
     correo: 'ventas@grinser.com.pe',
-    direccion: 'Jirón Lampa Nro. 960 Interior 104, Lima - Perú',
+    direccion: 'Jirón Lampa Nro. 960 Interior 105, Lima - Perú',
   };
   // Tiendas. Para agregar la foto de una tienda, súbela a img/ y escribe la ruta en «foto».
   GR.TIENDAS = [
     {
       nombre: 'Tienda Jr. Lampa',
       etiqueta: 'Tienda principal',
-      direccion: 'Jr. Lampa 960, Interior 104',
+      direccion: 'Jr. Lampa 960, Interior 105',
       referencia: 'Cercado de Lima',
       foto: 'img/tienda-jr-lampa.png',
       mapa: 'Jr. Lampa 960, Lima 15001',

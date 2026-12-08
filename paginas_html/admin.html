@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261207-facturacion-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261208-copia-express-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -56,6 +56,9 @@
             <div class="toolbar-actions">
               <button type="button" class="btn" id="p-export" title="Descarga js/productos.js con el catálogo actual"><i data-icon="download" data-size="16"></i> Exportar productos.js</button>
               <button type="button" class="btn" id="p-reset"><i data-icon="refresh" data-size="16"></i> Restablecer</button>
+              <button type="button" class="btn" id="p-template" title="Descarga el catálogo actual en Excel para editar precios y stock"><i data-icon="download" data-size="16"></i> Descargar Excel</button>
+              <button type="button" class="btn" id="p-import" title="Actualiza precios y stock desde un archivo Excel"><i data-icon="upload" data-size="16"></i> Importar Excel</button>
+              <input id="p-import-file" class="sr-only" type="file" accept=".xlsx,.xls,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" aria-label="Elegir archivo Excel para importar">
               <button type="button" class="btn btn-primary" id="p-new"><i data-icon="plus" data-size="16"></i> Nuevo producto</button>
             </div>
           </div>
@@ -288,6 +291,11 @@
           <div class="pm-field"><label for="pf-oferta">Precio de oferta (opcional)</label><input id="pf-oferta" class="pm-input" name="precio_oferta" type="number" min="0" step="0.01"><span class="pm-hint">Menor al de venta.</span></div>
           <div class="pm-field"><label for="pf-final">Precio final en la tienda</label><input id="pf-final" class="pm-input" type="text" readonly tabindex="-1"><span class="pm-hint" id="pf-final-hint">Se calcula solo.</span></div>
         </div>
+        <div class="pm-grid">
+          <div class="pm-field"><label for="pf-tecnico">Precio técnico (opcional)</label><input id="pf-tecnico" class="pm-input" name="precio_tecnico" type="number" min="0.01" step="0.01"><span class="pm-hint">Lo que paga una cuenta con rol Técnico.</span></div>
+          <div class="pm-field"><label for="pf-distribuidor">Precio distribuidor (opcional)</label><input id="pf-distribuidor" class="pm-input" name="precio_distribuidor" type="number" min="0.01" step="0.01"><span class="pm-hint">Lo que paga una cuenta con rol Distribuidor.</span></div>
+        </div>
+        <p class="pm-note" id="pf-role-note"></p>
 
         <h3 class="pm-section">Inventario</h3>
         <div class="pm-grid">
@@ -426,6 +434,33 @@
     </form>
   </dialog>
 
+  <!-- Importar precios y stock desde Excel -->
+  <dialog id="imp-dialog" class="dlg imp-dialog" aria-labelledby="imp-title">
+    <form method="dialog" id="imp-form" novalidate>
+      <header class="dlg-head"><h2 id="imp-title">Importar precios y stock</h2><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar"><i data-icon="x" data-size="18"></i></button></header>
+      <div class="dlg-body imp-body">
+        <p class="imp-file" id="imp-file"></p>
+        <div class="imp-row">
+          <label>Hoja del archivo<select id="imp-sheet"></select></label>
+        </div>
+        <fieldset class="imp-map">
+          <legend>¿Qué contiene cada columna?</legend>
+          <p class="muted imp-hint">Se reconocieron automáticamente; corrígelas si hace falta. Para encontrar cada producto se usa el <b>id</b> (si descargaste el Excel desde aquí), el <b>SKU</b> o el <b>nombre exacto</b>. Las celdas vacías no cambian nada.</p>
+          <div class="imp-map-grid" id="imp-map"></div>
+        </fieldset>
+        <p class="pm-note" id="imp-role-note" hidden></p>
+        <div class="imp-summary" id="imp-summary" aria-live="polite"></div>
+        <div class="table-wrap imp-table-wrap"><table class="table" id="imp-table"></table></div>
+        <details class="imp-skipped" id="imp-skipped-wrap" hidden>
+          <summary id="imp-skipped-title"></summary>
+          <ul id="imp-skipped"></ul>
+        </details>
+        <p class="err" id="imp-err" role="alert" hidden></p>
+      </div>
+      <footer class="dlg-foot"><button type="button" class="btn" data-dlg-close>Cancelar</button><button type="submit" class="btn btn-primary" id="imp-apply">Aplicar cambios</button></footer>
+    </form>
+  </dialog>
+
   <!-- Formulario de usuario -->
   <dialog id="u-dialog" class="dlg" aria-labelledby="u-dlg-title">
     <form method="dialog" id="u-form" novalidate>
@@ -434,7 +469,7 @@
         <label class="span-2">Nombre completo<input name="nombre" required maxlength="80"></label>
         <label class="span-2">Correo<input name="email" type="email" required maxlength="120"></label>
         <label>Contraseña<input name="password" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label>
-        <label>Rol<select name="rol"><option value="cliente">Cliente</option><option value="admin">Administrador</option></select></label>
+        <label>Rol<select name="rol"><option value="cliente">Cliente</option><option value="tecnico">Técnico</option><option value="distribuidor">Distribuidor</option><option value="admin">Administrador</option></select></label>
         <p class="err span-2" id="u-err" role="alert" hidden></p>
       </div>
       <footer class="dlg-foot"><button type="button" class="btn" data-dlg-close>Cancelar</button><button class="btn btn-primary" value="ok">Crear usuario</button></footer>
@@ -444,9 +479,10 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261207-facturacion-1"></script>
-  <script src="../js/auth.js?v=20261201-shirt-logo-2"></script>
-  <script src="../js/admin.js?v=facturacion-1"></script>
+  <script src="../js/data.js?v=20261208-copia-express-1"></script>
+  <script src="../js/auth.js?v=20261208-roles-1"></script>
+  <script src="../js/admin.js?v=20261208-roles-1"></script>
   <script src="../js/facturacion.js?v=facturacion-1"></script>
+  <script src="../js/import-excel.js?v=20261208-roles-1"></script>
 </body>
 </html>

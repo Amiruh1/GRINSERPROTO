@@ -35,6 +35,7 @@
           <li><a href="${GR.pagePath('empresa.html')}">Empresa</a></li>
           <li><a href="${GR.pagePath('servicio-tecnico.html')}">Servicio Técnico</a></li>
           <li><a href="${GR.pagePath('repuestos-insumos.html')}">Repuestos e Insumos</a></li>
+          <li><a href="${GR.pagePath('copia-express.html')}">Copia Express</a></li>
           <li class="nav-product">
             <button type="button" class="nav-product-toggle" aria-expanded="false" aria-controls="nav-product-drop">
               Productos ${GR.icon('chevron-down', 15)}
@@ -67,6 +68,7 @@
           <a href="${GR.pagePath('empresa.html')}">Empresa</a>
           <a href="${GR.pagePath('servicio-tecnico.html')}">Servicio Técnico</a>
           <a href="${GR.pagePath('repuestos-insumos.html')}">Repuestos e Insumos</a>
+          <a href="${GR.pagePath('copia-express.html')}">Copia Express</a>
           <a href="${GR.pagePath('empresa.html')}#tiendas">Nuestras tiendas</a>
           <a class="wa-text-link" target="_blank" rel="noopener">Contáctenos</a>
         </nav>
@@ -210,6 +212,7 @@
       }
     });
     window.addEventListener('gr:session', renderUser);
+    GR.subscribeCatalogUpdates(renderCartSummary); // los precios cambian al iniciar sesión como técnico o distribuidor
     window.addEventListener('storage', (event) => {
       if (event.key === 'grinser_carrito' || event.key === 'grinser_productos') renderCartSummary();
     });

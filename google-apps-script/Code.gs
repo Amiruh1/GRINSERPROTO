@@ -23,14 +23,14 @@ const ADMIN_KEY_PROPERTY = 'GRINSER_ADMIN_KEY';
 // Propiedades del script (Configuración del proyecto → Propiedades del script):
 //   NUBEFACT_URL   → la RUTA de tu cuenta Nubefact (https://api.nubefact.com/api/v1/...)
 //   NUBEFACT_TOKEN → el TOKEN de esa ruta
-//   CONSULTA_TOKEN → token del servicio de consulta de RUC/DNI (por defecto apis.net.pe v2)
+//   CONSULTA_TOKEN → token del servicio de consulta de RUC/DNI (por defecto decolecta, antes apis.net.pe)
 //   CONSULTA_RUC_URL / CONSULTA_DNI_URL (opcionales) → URL de consulta; el número se agrega al final.
 //   NUMERO_INICIAL_<SERIE> (opcional) → primer correlativo si la serie ya se usó antes (ej. NUMERO_INICIAL_B001).
 const NUBEFACT_URL_PROPERTY = 'NUBEFACT_URL';
 const NUBEFACT_TOKEN_PROPERTY = 'NUBEFACT_TOKEN';
 const CONSULTA_TOKEN_PROPERTY = 'CONSULTA_TOKEN';
-const DEFAULT_CONSULTA_RUC_URL = 'https://api.apis.net.pe/v2/sunat/ruc?numero=';
-const DEFAULT_CONSULTA_DNI_URL = 'https://api.apis.net.pe/v2/reniec/dni?numero=';
+const DEFAULT_CONSULTA_RUC_URL = 'https://api.decolecta.com/v1/sunat/ruc?numero=';
+const DEFAULT_CONSULTA_DNI_URL = 'https://api.decolecta.com/v1/reniec/dni?numero=';
 const IGV_RATE = 0.18;
 const INVOICE_HEADERS = [
   'id', 'fecha', 'tipo', 'serie', 'numero', 'cliente_doc_tipo', 'cliente_doc', 'cliente_nombre',
@@ -43,7 +43,14 @@ const PRODUCT_HEADERS = [
   'stock', 'descripcion', 'imagen', 'activo',
   // Columnas añadidas para la ficha del producto (las listas se guardan como JSON).
   'sku', 'imagenes', 'especificaciones', 'garantia',
+  // Precios especiales por rol (opcionales). Solo se envían al navegador de un técnico, un
+  // distribuidor o un administrador con sesión válida; el catálogo público no los incluye.
+  'precio_tecnico', 'precio_distribuidor',
 ];
+// Roles de cuenta. 'tecnico' y 'distribuidor' compran en la tienda con sus propios precios.
+const USER_ROLES = ['admin', 'cliente', 'tecnico', 'distribuidor'];
+const ROLE_PRICE_FIELD = { tecnico: 'precio_tecnico', distribuidor: 'precio_distribuidor' };
+const MAX_PRODUCTS = 2000;
 const MAX_EXTRA_IMAGES = 8;
 const MAX_SPECS = 40;
 
@@ -108,7 +115,7 @@ const DEFAULT_PRODUCTS = [
 function setupGrinserSheets() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error('Vincula este proyecto a una hoja de cálculo antes de ejecutar la configuración.');
-  ensureSheet_(spreadsheet, SHEETS.products, PRODUCT_HEADERS, DEFAULT_PRODUCTS.map((row) => row.concat(['', '[]', '[]', ''])));
+  ensureSheet_(spreadsheet, SHEETS.products, PRODUCT_HEADERS, DEFAULT_PRODUCTS.map((row) => row.concat(['', '[]', '[]', '', '', ''])));
   ensureSheet_(spreadsheet, SHEETS.categories, CATEGORY_HEADERS, DEFAULT_CATEGORIES);
   ensureSheet_(spreadsheet, SHEETS.clients, CLIENT_HEADERS, []);
   ensureSheet_(spreadsheet, SHEETS.users, USER_HEADERS, []);
@@ -141,9 +148,18 @@ function ensureSheet_(spreadsheet, name, headers, seedRows) {
 
 function doGet(event) {
   const callback = event && event.parameter && event.parameter.callback;
-  const catalog = readCatalog_();
+  // Con ?session=<token> de un técnico, distribuidor o administrador se agregan sus precios por rol.
+  let session = { role: '', expired: false };
+  try {
+    session = sessionRole_(event && event.parameter && event.parameter.session);
+  } catch (error) {
+    console.error(error);
+  }
+  const catalog = readCatalog_(session.role);
   const json = JSON.stringify({
     ok: true,
+    sessionRole: session.role,
+    sessionExpired: session.expired,
     products: catalog.products,
     categories: catalog.categories,
     events: catalog.eventConfig.events,
@@ -160,11 +176,21 @@ function doGet(event) {
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
 }
 
-function readCatalog_() {
+/** Precio por rol guardado en la hoja: un número mayor que 0, o null si la celda está vacía. */
+function rolePrice_(value) {
+  if (value === '' || value == null) return null;
+  const price = Number(value);
+  return Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : null;
+}
+
+/** viewerRole: rol de la sesión que pide el catálogo ('' para visitantes). */
+function readCatalog_(viewerRole) {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error('No hay una hoja vinculada a este proyecto.');
+  const showTechnician = viewerRole === 'tecnico' || viewerRole === 'admin';
+  const showDistributor = viewerRole === 'distribuidor' || viewerRole === 'admin';
   return {
-    products: readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS).map((row) => ({
+    products: readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS).map((row) => Object.assign({
       id: String(row.id || ''),
       nombre: String(row.nombre || ''),
       categoria: String(row.categoria || ''),
@@ -179,7 +205,10 @@ function readCatalog_() {
       imagenes: cleanImages_(row.imagenes),
       especificaciones: cleanSpecs_(row.especificaciones),
       garantia: String(row.garantia || ''),
-    })).filter((product) => product.id && product.nombre),
+    },
+    showTechnician ? { precio_tecnico: rolePrice_(row.precio_tecnico) } : {},
+    showDistributor ? { precio_distribuidor: rolePrice_(row.precio_distribuidor) } : {}))
+      .filter((product) => product.id && product.nombre),
     categories: readRows_(spreadsheet, SHEETS.categories, CATEGORY_HEADERS).map((row) => ({
       id: String(row.id || ''),
       nombre: String(row.nombre || ''),
@@ -214,7 +243,9 @@ function readEvents_(spreadsheet) {
 function readRows_(spreadsheet, sheetName, headers) {
   const sheet = spreadsheet.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() < 2) return [];
-  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  // Una hoja antigua puede tener menos columnas que los encabezados actuales: las que faltan quedan vacías.
+  const width = Math.min(headers.length, sheet.getMaxColumns());
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues();
   return values.map((valuesRow) => headers.reduce((row, header, index) => {
     row[header] = valuesRow[index];
     return row;
@@ -407,7 +438,7 @@ function createUserRecord_(parameters, role) {
   if (!/^[a-f0-9]{32}$/i.test(passwordSalt) || !/^[a-f0-9]{64}$/i.test(passwordHash)) {
     throw new Error('No se pudieron validar las credenciales de la cuenta.');
   }
-  if (role !== 'admin' && role !== 'cliente') throw new Error('El rol del usuario no es válido.');
+  if (USER_ROLES.indexOf(role) < 0) throw new Error('El rol del usuario no es válido.');
 
   const sheet = userSheet_();
   const lock = LockService.getScriptLock();
@@ -499,6 +530,26 @@ function sessionEmail_(token) {
   return email;
 }
 
+/**
+ * Rol de la cuenta dueña de un token de sesión, leído de la hoja (nunca del navegador).
+ * expired: true si el token venció, la cuenta ya no existe o está desactivada.
+ */
+function sessionRole_(token) {
+  const value = String(token || '');
+  if (!value) return { role: '', expired: false, email: '' };
+  if (!/^[a-f0-9]{64}$/i.test(value)) return { role: '', expired: true, email: '' };
+  const email = CacheService.getScriptCache().get('user-session:' + value);
+  if (!email) return { role: '', expired: true, email: '' };
+  const sheet = userSheet_();
+  const lastRow = sheet.getLastRow();
+  const rows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
+  const row = rows.find((item) => String(item[2] || '').trim().toLowerCase() === email);
+  const active = row && (row[7] === true || String(row[7]).toLowerCase() === 'true');
+  if (!active) return { role: '', expired: true, email: '' };
+  const role = String(row[6] || 'cliente');
+  return { role: USER_ROLES.indexOf(role) >= 0 ? role : 'cliente', expired: false, email: email };
+}
+
 function userSalt_(email) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
   const sheet = userSheet_();
@@ -564,7 +615,7 @@ function updateUserRecordLocked_(parameters) {
     sheet.deleteRow(index + 2);
     return { deleted: true };
   }
-  if (change.rol != null && change.rol !== 'admin' && change.rol !== 'cliente') {
+  if (change.rol != null && USER_ROLES.indexOf(change.rol) < 0) {
     throw new Error('El rol del usuario no es válido.');
   }
   if (change.activo != null && typeof change.activo !== 'boolean') {
@@ -639,7 +690,7 @@ function validateCatalog_(catalog) {
   if (!catalog || !Array.isArray(catalog.categories) || !Array.isArray(catalog.products)) {
     throw new Error('El catálogo recibido no tiene el formato esperado.');
   }
-  if (!catalog.categories.length || catalog.categories.length > 100 || catalog.products.length > 500) {
+  if (!catalog.categories.length || catalog.categories.length > 100 || catalog.products.length > MAX_PRODUCTS) {
     throw new Error('El catálogo debe tener categorías y no superar los límites permitidos.');
   }
   const categoryIds = new Set();
@@ -681,11 +732,23 @@ function validateCatalog_(catalog) {
     const sku = String(product.sku || '').trim();
     const warranty = String(product.garantia || '').trim();
     if (sku.length > 40 || warranty.length > 300) throw new Error('Hay un producto con SKU o garantía demasiado largos.');
-    return {
+    const clean = {
       id: id, nombre: name, categoria: category, marca: brand, precio: price,
       precio_oferta: offer, stock: stock, descripcion: description, imagen: image, activo: product.activo,
       sku: sku, imagenes: cleanImages_(product.imagenes), especificaciones: cleanSpecs_(product.especificaciones), garantia: warranty,
     };
+    // Un precio por rol ausente (el panel no lo cargó) conserva el valor de la hoja; null o '' lo borra.
+    ['precio_tecnico', 'precio_distribuidor'].forEach((field) => {
+      if (!Object.prototype.hasOwnProperty.call(product, field)) return;
+      const value = product[field];
+      if (value == null || value === '') { clean[field] = null; return; }
+      const number = Number(value);
+      if (!(number > 0) || !Number.isFinite(number) || number > 1000000) {
+        throw new Error('El producto «' + name + '» tiene un precio de técnico o distribuidor inválido.');
+      }
+      clean[field] = Math.round(number * 100) / 100;
+    });
+    return clean;
   });
   return { categories: categories, products: products };
 }
@@ -741,6 +804,15 @@ function writeEvents_(configuration) {
 function writeCatalog_(catalog) {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error('No hay una hoja vinculada a este proyecto.');
+  ensureSheet_(spreadsheet, SHEETS.products, PRODUCT_HEADERS, []);
+  const savedRows = new Map(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS)
+    .map((row) => [String(row.id || ''), row]));
+  const rolePriceCell = (product, field) => {
+    if (Object.prototype.hasOwnProperty.call(product, field)) return product[field] == null ? '' : product[field];
+    const saved = savedRows.get(product.id);
+    const price = saved ? rolePrice_(saved[field]) : null;
+    return price == null ? '' : price;
+  };
   replaceSheet_(spreadsheet, SHEETS.categories, CATEGORY_HEADERS, catalog.categories.map((category) => [
     category.id, category.nombre, category.icon,
   ]), [1, 2, 3]);
@@ -750,6 +822,7 @@ function writeCatalog_(catalog) {
     product.descripcion, product.imagen, product.activo,
     product.sku || '', JSON.stringify(product.imagenes || []),
     JSON.stringify(product.especificaciones || []), product.garantia || '',
+    rolePriceCell(product, 'precio_tecnico'), rolePriceCell(product, 'precio_distribuidor'),
   ]), [1, 2, 3, 4, 8, 9, 11, 12, 13, 14]);
 }
 
@@ -866,7 +939,9 @@ function saveOrderRemote_(parameters) {
         return { pedido: orderId };
       }
     }
-    const priced = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
+    const buyer = checkoutRole_(parameters, data.email);
+    const priced = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested, buyer.role);
+    checkExpectedTotal_(parameters, priced.total, buyer);
     const receipt = data.receipt || {};
     const payment = order.pago || {};
     sheet.appendRow([
@@ -954,8 +1029,19 @@ function updateOrderStatusRemote_(parameters) {
   SpreadsheetApp.flush();
 }
 
-/** Precio final y stock de cada producto pedido, según la hoja. */
-function priceLines_(rows, requested) {
+/**
+ * Rol con el que se cobra un pedido: el de la sesión, solo si pertenece al mismo correo del pedido.
+ * expired indica que el navegador envió una sesión vencida.
+ */
+function checkoutRole_(parameters, email) {
+  const session = sessionRole_(parameters.sessionToken);
+  if (session.expired) return { role: 'cliente', expired: true };
+  return { role: session.role && session.email === email ? session.role : 'cliente', expired: false };
+}
+
+/** Precio final y stock de cada producto pedido, según la hoja. role: rol del comprador. */
+function priceLines_(rows, requested, role) {
+  const roleField = ROLE_PRICE_FIELD[role];
   const lines = requested.map((item) => {
     const id = String(item && item.id || '');
     const quantity = Number(item && item.cantidad);
@@ -968,7 +1054,10 @@ function priceLines_(rows, requested) {
     if (stock < quantity) throw new Error(`${row.nombre} ya no tiene stock suficiente (quedan ${stock}).`);
     const price = Number(row.precio) || 0;
     const offer = row.precio_oferta === '' || row.precio_oferta == null ? null : Number(row.precio_oferta);
-    const finalPrice = offer && offer > 0 && offer < price ? offer : price;
+    const publicPrice = offer && offer > 0 && offer < price ? offer : price;
+    // Técnicos y distribuidores pagan su precio especial, salvo que la oferta pública sea menor.
+    const special = roleField ? rolePrice_(row[roleField]) : null;
+    const finalPrice = special != null && special < publicPrice ? special : publicPrice;
     return { id, nombre: String(row.nombre), cantidad: quantity, precio: finalPrice, rowNumber: index + 2, stock };
   });
   const total = Math.round(lines.reduce((sum, line) => sum + line.precio * line.cantidad, 0) * 100) / 100;
@@ -977,9 +1066,12 @@ function priceLines_(rows, requested) {
   return { lines: lines, total: total, amount: amount };
 }
 
-function checkExpectedTotal_(parameters, total) {
+function checkExpectedTotal_(parameters, total, buyer) {
   const expected = Number(parameters.total);
   if (Number.isFinite(expected) && Math.abs(expected - total) > 0.009) {
+    if (buyer && buyer.expired) {
+      throw new Error('Tu sesión expiró y no podemos aplicar tus precios de cuenta. Cierra sesión, vuelve a ingresar e inténtalo de nuevo.');
+    }
     throw new Error(`Los precios cambiaron: el total actual es S/ ${total.toFixed(2)}. Revisa tu carrito y vuelve a intentarlo.`);
   }
 }
@@ -993,8 +1085,9 @@ function createCulqiOrder_(parameters, nonce) {
   const data = readCheckout_(parameters);
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error('No hay una hoja vinculada a este proyecto.');
-  const products = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
-  checkExpectedTotal_(parameters, products.total); // el navegador envía el total de productos (sin recargo)
+  const buyer = checkoutRole_(parameters, data.email);
+  const products = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested, buyer.role);
+  checkExpectedTotal_(parameters, products.total, buyer); // el navegador envía el total de productos (sin recargo)
   const priced = withCardFee_(products);
   const orderId = newOrderId_();
   const result = culqiRequest_('post', CULQI_ORDERS_URL, secretKey, {
@@ -1037,8 +1130,9 @@ function chargeWithCulqi_(parameters, nonce) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const products = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested);
-    checkExpectedTotal_(parameters, products.total); // el navegador envía el total de productos (sin recargo)
+    const buyer = checkoutRole_(parameters, data.email);
+    const products = priceLines_(readRows_(spreadsheet, SHEETS.products, PRODUCT_HEADERS), data.requested, buyer.role);
+    checkExpectedTotal_(parameters, products.total, buyer); // el navegador envía el total de productos (sin recargo)
     const priced = withCardFee_(products);
     const orderId = validOrderId_(parameters.pedidoId) ? String(parameters.pedidoId) : newOrderId_();
     const payment = token
