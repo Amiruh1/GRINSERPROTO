@@ -39,14 +39,9 @@ Culqi es el método «Tarjeta de débito o crédito» (va al final de la lista d
 
 Las llaves de prueba y producción no se mezclan: con `sk_test_` solo se cobran tokens de prueba. Para cobrar de verdad, cambia ambas llaves a `pk_live_` y `sk_live_`.
 
-## Cuentas de prueba
+## Cuentas
 
-| Rol | Correo | Contraseña | Cómo ingresar |
-|---|---|---|---|
-| Administrador | admin@grinser.com | Admin12345 | Pestaña **Empresa** en «Iniciar sesión» |
-| Cliente | cliente@grinser.com | Cliente12345 | Pestaña **Cliente** |
-
-Cambia estas contraseñas desde el panel (crea tu propio administrador y elimina el de prueba).
+La página ya no crea cuentas de prueba. Las cuentas viven en la pestaña **Usuarios** de Google Sheets: el administrador por defecto se crea con `crearAdminPorDefecto` (ver `google-apps-script/README.md`) y los demás desde el panel de empresa. Los clientes se registran solos desde «Iniciar sesión».
 
 ## Roles
 

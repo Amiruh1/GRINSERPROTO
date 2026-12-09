@@ -62,13 +62,17 @@
     return user;
   };
 
-  // Cuentas de prueba la primera vez que se abre la página en un navegador.
+  // Ya no se crean cuentas de prueba. Se borran las que quedaron guardadas en navegadores que
+  // abrieron versiones anteriores de la página (y su sesión, si estaba abierta).
+  const REMOVED_DEMO_EMAILS = ['admin@grinser.com', 'cliente@grinser.com'];
   GR.authReady = (async () => {
-    if (GR.read('usuarios', null)) return;
-    GR.saveUsers([]);
-    if (GR.sheetsConfigured) return;
-    await GR.createUser({ nombre: 'Administrador Grinser', email: 'admin@grinser.com', password: 'Admin12345', rol: 'admin' });
-    await GR.createUser({ nombre: 'Cliente Demo', email: 'cliente@grinser.com', password: 'Cliente12345', rol: 'cliente' });
+    const users = GR.read('usuarios', null);
+    if (!Array.isArray(users)) { GR.saveUsers([]); return; }
+    const demoIds = users.filter((u) => REMOVED_DEMO_EMAILS.includes(norm(u && u.email))).map((u) => u.id);
+    if (!demoIds.length) return;
+    GR.saveUsers(users.filter((u) => !demoIds.includes(u.id)));
+    if (demoIds.includes(GR.read('sesion', null))) GR.write('sesion', null);
+    demoIds.forEach((id) => { GR.write(`direcciones_${id}`, null); GR.write(`checkout_${id}`, null); });
   })();
 
   GR.currentUser = () => {
@@ -149,13 +153,6 @@
       : null;
     if (!user) {
       user = await migrateLegacyClient(normalizedEmail, password || '');
-      if (!user && modo === 'empresa') {
-        const legacyAdmin = GR.getUsers().find((item) => item.email === normalizedEmail && item.rol === 'admin');
-        if (legacyAdmin && (await hash(legacyAdmin.salt, password || '')) === legacyAdmin.pass) {
-          if (!legacyAdmin.activo) throw new Error('Tu cuenta está desactivada. Comunícate con Grinser.');
-          return startSession(legacyAdmin);
-        }
-      }
     }
     if (!user) throw new Error('Correo o contraseña incorrectos.');
     if (modo === 'empresa' && user.rol !== 'admin') throw new Error('Esta cuenta no tiene acceso al panel de empresa.');
