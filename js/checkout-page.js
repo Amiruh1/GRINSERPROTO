@@ -65,6 +65,7 @@
   }
 
   function summary(items, subtotal) {
+    const totals = GR.cartTotals(items);
     const igv = subtotal - subtotal / 1.18; // los precios incluyen IGV (18 %)
     const fee = feeFor(subtotal);
     return `
@@ -76,6 +77,7 @@
             <span class="co-item-name">${GR.esc(i.nombre)}${i.cantidad > 1 ? `<small>${GR.money(i.precio)} c/u</small>` : ''}</span>
             <strong>${GR.money(i.precio * i.cantidad)}</strong>
           </li>`).join('')}</ul>
+        ${totals.descuento > 0 ? `<div class="co-row co-discount"><span>Descuento 4 colores de tóner</span><span>−${GR.money(totals.descuento)}</span></div>` : ''}
         <div class="co-row"><span>Subtotal (sin IGV)</span><span>${GR.money(subtotal - igv)}</span></div>
         <div class="co-row"><span>IGV (18 %)</span><span>${GR.money(igv)}</span></div>
         <div class="co-row"><span>Envío</span><span><small class="muted">Por coordinar</small></span></div>

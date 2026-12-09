@@ -7,6 +7,14 @@ Este Apps Script publica productos y categorías, recibe perfiles de clientes y 
 1. Crea una hoja de cálculo nueva en Google Sheets.
 2. Abre **Extensiones → Apps Script**, reemplaza el contenido de `Code.gs` por el archivo de este directorio y guarda. Si el proyecto ya está desplegado, usa la versión nueva de este archivo.
 3. En el editor, ejecuta `setupGrinserSheets` y acepta los permisos. Se crearán las pestañas **Productos**, **Categorias**, **Clientes**, **Usuarios**, **Eventos** y **Pedidos** con sus encabezados y datos iniciales. La pestaña **Usuarios** debe permanecer privada.
+   `setupGrinserSheets` también crea el administrador por defecto **nico@grinsersac.com** si existe la propiedad del script `ADMIN_INICIAL` (`salt:hash`); la propiedad se borra sola al crear la cuenta. Si la hoja ya estaba preparada, ejecuta solo `crearAdminPorDefecto`.
+
+### Protección de contraseñas
+
+La pestaña **Usuarios** no guarda la contraseña ni el verificador que envía el navegador, sino un sello HMAC-SHA-256 (`v2:…`) hecho con una clave secreta que se crea sola en **Configuración del proyecto → Propiedades del script** como `GRINSER_PASSWORD_PEPPER`. Sin esa clave, lo que hay en la hoja no sirve para iniciar sesión ni para adivinar contraseñas.
+
+- **No borres ni cambies** `GRINSER_PASSWORD_PEPPER`: todas las cuentas dejarían de poder entrar.
+- Tras actualizar `Code.gs`, ejecuta `protegerContrasenas` una vez para sellar las cuentas antiguas (también se sellan solas en su siguiente inicio de sesión).
 4. Revisa los datos iniciales. Para imágenes usa URL HTTPS; para `activo` usa `TRUE` o `FALSE`. Mantén los nombres y el orden de las columnas.
 5. Ve a **Implementar → Nueva implementación → Aplicación web**. Elige ejecutar como tu cuenta y permitir acceso a **Cualquier persona**. Copia la URL terminada en `/exec`.
 6. Pega esa URL en `window.GRINSER_SHEETS_URL` dentro de `js/sheets-config.js`.

@@ -942,6 +942,37 @@
     }))
     .filter((spec) => spec.nombre && spec.valor).slice(0, 40);
 
+  // ── Promoción: 4 colores de recarga de tóner = S/ 15 de descuento ──
+  // Debe coincidir con tonerKitDiscount_ de google-apps-script/Code.gs (el servidor cobra con esa regla).
+  GR.TONER_KIT = { descuento: 15, colores: ['negro', 'cian', 'magenta', 'amarillo'] };
+  const plain = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const TONER_COLOR_WORDS = [
+    ['negro', /\b(negro|black|bk)\b/], ['cian', /\b(cian|cyan)\b/],
+    ['magenta', /\bmagenta\b/], ['amarillo', /\b(amarillo|yellow)\b/],
+  ];
+  /** Color de una recarga de tóner ('negro', 'cian', 'magenta', 'amarillo') o null si no es recarga. */
+  GR.tonerRefillColor = (product) => {
+    if (!product || product.categoria !== 'toner') return null;
+    const specs = GR.specsOf(product);
+    const spec = (name) => (specs.find((s) => plain(s.nombre) === name) || {}).valor || '';
+    if (!/recarga/.test(plain(`${product.nombre} ${spec('tipo de producto')}`))) return null;
+    const source = plain(spec('color') || product.nombre);
+    const hit = TONER_COLOR_WORDS.find(([, re]) => re.test(source));
+    return hit ? hit[0] : null;
+  };
+  /** Kits completos de 4 colores en el carrito, el descuento y los colores que faltan para el siguiente. */
+  GR.tonerKit = (items) => {
+    const count = Object.fromEntries(GR.TONER_KIT.colores.map((c) => [c, 0]));
+    items.forEach((item) => { const c = GR.tonerRefillColor(item); if (c) count[c] += item.cantidad; });
+    const kits = Math.min(...Object.values(count));
+    const anyRefill = Object.values(count).some((n) => n > 0);
+    return {
+      kits, anyRefill,
+      descuento: kits * GR.TONER_KIT.descuento,
+      faltan: GR.TONER_KIT.colores.filter((c) => count[c] <= kits),
+    };
+  };
+
   function normalizeCatalog(payload) {
     if (!payload || payload.ok === false || !Array.isArray(payload.products) || !Array.isArray(payload.categories)) {
       throw new Error('Google Sheets devolvió un catálogo con formato inválido.');

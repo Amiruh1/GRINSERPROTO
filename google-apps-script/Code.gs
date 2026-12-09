@@ -134,7 +134,107 @@ function setupGrinserSheets() {
   ensureSheet_(spreadsheet, SHEETS.orders, ORDER_HEADERS, []);
   ensureSheet_(spreadsheet, SHEETS.invoices, INVOICE_HEADERS, []);
   spreadsheet.setSpreadsheetTimeZone('America/Lima');
+  ensureDefaultAdmin_(spreadsheet);
+  sealLegacyPasswords_(spreadsheet);
   console.log('Pestañas Productos, Categorias, Clientes, Usuarios, Eventos, Pedidos y Comprobantes preparadas.');
+}
+
+// ── Contraseñas ────────────────────────────────────────────────────────
+// El navegador envía un verificador PBKDF2 (nunca la contraseña). En la hoja NO se guarda ese verificador
+// sino un sello HMAC-SHA-256 hecho con una clave secreta (pepper) que vive en las Propiedades del script.
+// Así, quien vea la pestaña Usuarios no puede iniciar sesión con lo copiado ni adivinar contraseñas
+// sin esa clave. No borres ni cambies la propiedad GRINSER_PASSWORD_PEPPER: todas las cuentas dejarían de entrar.
+const PASSWORD_PEPPER_PROPERTY = 'GRINSER_PASSWORD_PEPPER';
+const SEALED_PREFIX = 'v2:';
+
+function passwordPepper_() {
+  const props = PropertiesService.getScriptProperties();
+  let pepper = props.getProperty(PASSWORD_PEPPER_PROPERTY);
+  if (pepper) return pepper;
+  const lock = LockService.getDocumentLock() || LockService.getUserLock();
+  lock.waitLock(10000);
+  try {
+    pepper = props.getProperty(PASSWORD_PEPPER_PROPERTY);
+    if (!pepper) {
+      pepper = [1, 2, 3].map(() => Utilities.getUuid().replace(/-/g, '')).join('');
+      props.setProperty(PASSWORD_PEPPER_PROPERTY, pepper);
+    }
+    return pepper;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function sealVerifier_(passwordHash) {
+  const bytes = Utilities.computeHmacSha256Signature(String(passwordHash).toLowerCase(), passwordPepper_());
+  return SEALED_PREFIX + bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
+}
+
+/** Sella las contraseñas antiguas (verificador sin sellar) de la pestaña Usuarios. */
+function protegerContrasenas() {
+  sealLegacyPasswords_(SpreadsheetApp.getActiveSpreadsheet());
+}
+
+function sealLegacyPasswords_(spreadsheet) {
+  const sheet = spreadsheet.getSheetByName(SHEETS.users);
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const column = USER_HEADERS.indexOf('password_hash') + 1;
+  const range = sheet.getRange(2, column, sheet.getLastRow() - 1, 1);
+  let sealed = 0;
+  const values = range.getValues().map((row) => {
+    const value = String(row[0] || '');
+    if (/^[a-f0-9]{64}$/i.test(value)) { sealed += 1; return [sealVerifier_(value)]; }
+    return [value];
+  });
+  range.setValues(values);
+  console.log(sealed ? sealed + ' contraseña(s) sellada(s).' : 'Todas las contraseñas ya estaban selladas.');
+}
+
+// Cuenta de administrador por defecto. El verificador NO está en este archivo (el código puede quedar
+// en GitHub): se lee una sola vez de la propiedad del script ADMIN_INICIAL ("salt:hash"), se sella,
+// se guarda en Usuarios y la propiedad se borra sola.
+const DEFAULT_ADMIN = { nombre: 'Nico · Grinser SAC', email: 'nico@grinsersac.com' };
+const DEFAULT_ADMIN_PROPERTY = 'ADMIN_INICIAL';
+
+/** Ejecútala una vez desde el editor de Apps Script (también la llama setupGrinserSheets). */
+function crearAdminPorDefecto() {
+  ensureDefaultAdmin_(SpreadsheetApp.getActiveSpreadsheet());
+}
+
+function ensureDefaultAdmin_(spreadsheet) {
+  ensureSheet_(spreadsheet, SHEETS.users, USER_HEADERS, []);
+  const sheet = spreadsheet.getSheetByName(SHEETS.users);
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const lastRow = sheet.getLastRow();
+    const rows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
+    const emailCol = USER_HEADERS.indexOf('email');
+    const index = rows.findIndex((row) => String(row[emailCol] || '').trim().toLowerCase() === DEFAULT_ADMIN.email);
+    if (index >= 0) {
+      // Ya existe: se asegura que sea administrador y esté activa (no se toca su contraseña).
+      sheet.getRange(index + 2, USER_HEADERS.indexOf('rol') + 1).setValue('admin');
+      sheet.getRange(index + 2, USER_HEADERS.indexOf('activo') + 1).setValue(true);
+      props.deleteProperty(DEFAULT_ADMIN_PROPERTY);
+      console.log(DEFAULT_ADMIN.email + ' ya existía: se dejó con rol admin y activa (contraseña sin cambios).');
+      return;
+    }
+    const initial = String(props.getProperty(DEFAULT_ADMIN_PROPERTY) || '').trim().split(':');
+    if (initial.length !== 2 || !/^[a-f0-9]{32}$/i.test(initial[0]) || !/^[a-f0-9]{64}$/i.test(initial[1])) {
+      console.log('Para crear ' + DEFAULT_ADMIN.email + ', agrega la propiedad del script ' + DEFAULT_ADMIN_PROPERTY + ' con el valor "salt:hash" y vuelve a ejecutar crearAdminPorDefecto.');
+      return;
+    }
+    const user = Object.assign({
+      id: Utilities.getUuid(), telefono: '', rol: 'admin', activo: true, creado: new Date().toISOString(), dni: '',
+      password_salt: initial[0].toLowerCase(), password_hash: sealVerifier_(initial[1]),
+    }, DEFAULT_ADMIN);
+    sheet.appendRow(USER_HEADERS.map((header) => user[header]));
+    props.deleteProperty(DEFAULT_ADMIN_PROPERTY);
+    console.log('Administrador ' + DEFAULT_ADMIN.email + ' creado.');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function ensureSheet_(spreadsheet, name, headers, seedRows) {
@@ -476,7 +576,7 @@ function createUserRecord_(parameters, role) {
     }
     const user = {
       id: Utilities.getUuid(), nombre: name, email, telefono: phone,
-      password_salt: passwordSalt, password_hash: passwordHash, rol: role, activo: true,
+      password_salt: passwordSalt.toLowerCase(), password_hash: sealVerifier_(passwordHash), rol: role, activo: true,
       creado: new Date().toISOString(), dni: '',
     };
     sheet.appendRow(USER_HEADERS.map((header) => user[header]));
@@ -502,12 +602,19 @@ function loginUser_(parameters, nonce) {
   const sheet = userSheet_();
   const lastRow = sheet.getLastRow();
   const users = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
-  const row = users.find((user) => String(user[2] || '').trim().toLowerCase() === email);
+  const rowIndex = users.findIndex((user) => String(user[2] || '').trim().toLowerCase() === email);
+  const row = users[rowIndex];
   if (!row) return registrationResult_(nonce, true, 'Cuenta no encontrada.', { found: false });
-  if (!constantTimeEqual_(String(row[4] || ''), passwordSalt)
-      || !constantTimeEqual_(String(row[5] || ''), passwordHash)) {
+  if (!/^[a-f0-9]{64}$/i.test(passwordHash)) throw new Error('Correo o contraseña incorrectos.');
+  const stored = String(row[5] || '');
+  const legacy = stored.indexOf(SEALED_PREFIX) !== 0; // cuenta anterior al sellado
+  const sealed = sealVerifier_(passwordHash);
+  if (!constantTimeEqual_(String(row[4] || '').toLowerCase(), passwordSalt.toLowerCase())
+      || !constantTimeEqual_(legacy ? stored.toLowerCase() : stored, legacy ? passwordHash.toLowerCase() : sealed)) {
     throw new Error('Correo o contraseña incorrectos.');
   }
+  // Contraseña antigua correcta: se reemplaza por su versión sellada.
+  if (legacy) sheet.getRange(rowIndex + 2, USER_HEADERS.indexOf('password_hash') + 1).setValue(sealed);
   const user = userFromRow_(row);
   if (!user.activo) throw new Error('Tu cuenta está desactivada. Comunícate con Grinser.');
   return registrationResult_(nonce, true, 'Inicio de sesión correcto.', {
@@ -976,7 +1083,7 @@ function saveOrderRemote_(parameters) {
       data.receiptType === 'factura' ? String(receipt.razon_social || '').trim().slice(0, 150) : '',
       priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
       priced.total, String(payment.metodo || 'Por coordinar').slice(0, 100),
-      String(payment.cargo || '').slice(0, 100), String(order.notas || '').trim().slice(0, 500),
+      String(payment.cargo || '').slice(0, 100), orderNotes_(order.notas, priced),
       ...orderAddressColumns_(data),
     ]);
     SpreadsheetApp.flush();
@@ -1083,12 +1190,50 @@ function priceLines_(rows, requested, role) {
     // Técnicos y distribuidores pagan su precio especial, salvo que la oferta pública sea menor.
     const special = roleField ? rolePrice_(row[roleField]) : null;
     const finalPrice = special != null && special < publicPrice ? special : publicPrice;
-    return { id, nombre: String(row.nombre), cantidad: quantity, precio: finalPrice, rowNumber: index + 2, stock };
+    return { id, nombre: String(row.nombre), cantidad: quantity, precio: finalPrice, rowNumber: index + 2, stock, color: tonerRefillColor_(row) };
   });
-  const total = Math.round(lines.reduce((sum, line) => sum + line.precio * line.cantidad, 0) * 100) / 100;
+  const gross = lines.reduce((sum, line) => sum + line.precio * line.cantidad, 0);
+  const discount = Math.min(tonerKitDiscount_(lines), gross);
+  const total = Math.round((gross - discount) * 100) / 100;
   const amount = Math.round(total * 100); // Culqi recibe el monto en céntimos
   if (amount < 300) throw new Error('El monto mínimo para pagar con Culqi es S/ 3.00.');
-  return { lines: lines, total: total, amount: amount };
+  return { lines: lines, total: total, amount: amount, discount: discount };
+}
+
+// ── Promoción: 4 colores de recarga de tóner = S/ 15 de descuento por cada juego completo ──
+// Debe coincidir con GR.tonerRefillColor / GR.tonerKit de js/data.js.
+const TONER_KIT_DISCOUNT = 15;
+const TONER_KIT_COLORS = ['negro', 'cian', 'magenta', 'amarillo'];
+const TONER_COLOR_WORDS_ = [
+  ['negro', /\b(negro|black|bk)\b/], ['cian', /\b(cian|cyan)\b/],
+  ['magenta', /\bmagenta\b/], ['amarillo', /\b(amarillo|yellow)\b/],
+];
+const plainText_ = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function tonerRefillColor_(row) {
+  if (!row || String(row.categoria) !== 'toner') return null;
+  const specs = parseList_(row.especificaciones);
+  const spec = (name) => {
+    const found = specs.find((s) => s && plainText_(String(s.nombre || '').replace(/\s*:+\s*$/, '').trim()) === name);
+    return found ? String(found.valor || '').trim() : '';
+  };
+  if (!/recarga/.test(plainText_(row.nombre + ' ' + spec('tipo de producto')))) return null;
+  const source = plainText_(spec('color') || row.nombre);
+  const hit = TONER_COLOR_WORDS_.find((entry) => entry[1].test(source));
+  return hit ? hit[0] : null;
+}
+
+function tonerKitDiscount_(lines) {
+  const count = {};
+  TONER_KIT_COLORS.forEach((color) => { count[color] = 0; });
+  lines.forEach((line) => { if (line.color) count[line.color] += line.cantidad; });
+  return Math.min.apply(null, TONER_KIT_COLORS.map((color) => count[color])) * TONER_KIT_DISCOUNT;
+}
+
+/** Notas del pedido + constancia del descuento de tóner, si se aplicó. */
+function orderNotes_(notes, priced) {
+  const text = String(notes || '').trim().slice(0, 500);
+  return priced.discount > 0 ? [text, 'Descuento 4 colores de tóner: -S/ ' + priced.discount.toFixed(2)].filter(Boolean).join(' · ') : text;
 }
 
 function checkExpectedTotal_(parameters, total, buyer) {
@@ -1180,7 +1325,7 @@ function chargeWithCulqi_(parameters, nonce) {
       data.receiptType === 'factura' ? String(data.receipt.razon_social).trim().slice(0, 150) : '',
       priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
       priced.total, `${payment.method} (recargo ${Math.round(CARD_FEE_RATE * 100)} %: S/ ${priced.fee.toFixed(2)})`,
-      payment.id, String(data.order.notas || '').trim().slice(0, 500),
+      payment.id, orderNotes_(data.order.notas, priced),
       ...orderAddressColumns_(data),
     ]);
     SpreadsheetApp.flush();

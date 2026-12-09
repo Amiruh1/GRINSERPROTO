@@ -89,8 +89,10 @@
           <aside class="cart-aside">
             <section class="ck-card cart-summary" aria-labelledby="cart-sum-title">
               <h2 id="cart-sum-title">Resumen del pedido</h2>
-              <div class="cart-row"><span>Subtotal (${t.count} ${t.count === 1 ? 'producto' : 'productos'})</span><span>${GR.money(t.subtotal)}</span></div>
+              <div class="cart-row"><span>Subtotal (${t.count} ${t.count === 1 ? 'producto' : 'productos'})</span><span>${GR.money(t.bruto)}</span></div>
               ${t.ahorro > 0 ? `<div class="cart-row save"><span>Ya ahorras en ofertas</span><span>${GR.money(t.ahorro)}</span></div>` : ''}
+              ${t.descuento > 0 ? `<div class="cart-row save"><span>Descuento 4 colores de tóner</span><span>−${GR.money(t.descuento)}</span></div>` : ''}
+              ${GR.tonerKitNotice(t)}
               <div class="cart-row"><span>IGV (18 %) incluido</span><span>${GR.money(igv)}</span></div>
               <div class="cart-row"><span>Envío</span><span><small>Según tu zona</small></span></div>
               <p class="cart-note">${GR.icon('truck', 16)}<span>Enviamos a Lima y provincias. Te confirmamos el costo de envío al coordinar la entrega.</span></p>

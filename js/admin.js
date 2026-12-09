@@ -599,8 +599,8 @@
     const rolePrices = {};
     if (GR.rolePricesEditable()) {
       for (const [field, label] of [['precio_tecnico', 'técnico'], ['precio_distribuidor', 'distribuidor']]) {
-        const value = f.elements[field].value === '' ? null : Number(f.elements[field].value);
-        if (value != null && !(value > 0)) return err(`El precio de ${label} debe ser mayor que 0 (o déjalo vacío).`, f.elements[field]);
+        const value = f[field].value === '' ? null : Number(f[field].value);
+        if (value != null && !(value > 0)) return err(`El precio de ${label} debe ser mayor que 0 (o déjalo vacío).`, f[field]);
         rolePrices[field] = value;
       }
     }

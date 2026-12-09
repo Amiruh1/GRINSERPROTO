@@ -1427,6 +1427,10 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .cart-free { color: var(--ok); }
 .cart-note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 4px; padding: 11px 13px; border-radius: 10px; background: var(--soft); color: var(--navy-2); font-size: 13px; line-height: 1.4; }
 .cart-note .ic { margin-top: 1px; }
+/* Promo 4 colores de recarga de tóner */
+.toner-promo { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; padding: 11px 13px; border: 1px solid #f1d38a; border-radius: 10px; background: #fff8e6; color: #6b4e00; font-size: 13.5px; line-height: 1.45; }
+.toner-promo .ic { flex: 0 0 auto; margin-top: 1px; }
+.toner-promo.is-on { border-color: #a8dcb8; background: #ecf9f0; color: #17643a; }
 .cart-total { display: flex; align-items: baseline; justify-content: space-between; margin-top: 14px; padding-top: 16px; border-top: 2px solid #e8ebf2; }
 .cart-total span { color: var(--navy); font-size: 19px; font-weight: 800; }
 .cart-total strong { color: var(--blue); font-size: 28px; letter-spacing: -.01em; }
@@ -1529,6 +1533,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .co-items strong { font-size: 13.5px; white-space: nowrap; }
 .co-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; color: #2b3345; font-size: 14px; }
 .co-fee { color: #7a5a00; }
+.co-discount { color: #17643a; font-weight: 600; }
 .co-total { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; padding-top: 12px; border-top: 2px solid #e8ebf2; }
 .co-total span { font-size: 17px; font-weight: 800; }
 .co-total strong { color: var(--blue); font-size: 24px; }

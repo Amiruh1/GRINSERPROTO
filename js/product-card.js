@@ -67,7 +67,7 @@
       if (!p || p.stock <= 0) return null;
       const cantidad = Math.max(1, Math.min(Number(item.cantidad) || 1, p.stock, MAX_QTY));
       return { id: p.id, nombre: p.nombre, marca: p.marca, imagen: p.imagen, sku: p.sku, stock: p.stock,
-        cantidad, precio: GR.precioFinal(p), precio_lista: p.precio };
+        categoria: p.categoria, especificaciones: p.especificaciones, cantidad, precio: GR.precioFinal(p), precio_lista: p.precio };
     }).filter(Boolean);
   };
   const saveCart = (items) => {
@@ -78,12 +78,31 @@
     ? { ...i, cantidad: Math.max(1, Math.min(Number(cantidad) || 1, i.stock, MAX_QTY)) } : i)));
   GR.removeFromCart = (id) => saveCart(GR.cartItems().filter((i) => i.id !== id));
   GR.clearCart = () => saveCart([]);
-  GR.cartTotals = (items = GR.cartItems()) => items.reduce((t, i) => {
-    t.count += i.cantidad;
-    t.subtotal += i.precio * i.cantidad;
-    t.ahorro += Math.max(0, i.precio_lista - i.precio) * i.cantidad;
+  /** subtotal ya trae restado el descuento por kit de 4 colores de tóner (bruto = antes del descuento). */
+  GR.cartTotals = (items = GR.cartItems()) => {
+    const t = items.reduce((acc, i) => {
+      acc.count += i.cantidad;
+      acc.bruto += i.precio * i.cantidad;
+      acc.ahorro += Math.max(0, i.precio_lista - i.precio) * i.cantidad;
+      return acc;
+    }, { count: 0, bruto: 0, ahorro: 0 });
+    t.kit = GR.tonerKit(items);
+    t.descuento = Math.min(t.kit.descuento, t.bruto);
+    t.subtotal = Math.round((t.bruto - t.descuento) * 100) / 100;
     return t;
-  }, { count: 0, subtotal: 0, ahorro: 0 });
+  };
+  const COLOR_LABEL = { negro: 'negro', cian: 'cian', magenta: 'magenta', amarillo: 'amarillo' };
+  const listJoin = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}` : list[0] || '');
+  /** Aviso de la promoción de tóner para el carrito (vacío si no hay recargas). */
+  GR.tonerKitNotice = (totals) => {
+    const { kit, descuento } = totals;
+    if (!kit.anyRefill) return '';
+    const promo = `Llevando las 4 recargas de tóner (negro, cian, magenta y amarillo) te descontamos ${GR.money(GR.TONER_KIT.descuento)}.`;
+    if (kit.kits > 0) {
+      return `<p class="toner-promo is-on">${GR.icon('check', 18)}<span><b>¡Descuento aplicado: −${GR.money(descuento)}!</b> ${promo}</span></p>`;
+    }
+    return `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Ahorra ${GR.money(GR.TONER_KIT.descuento)}:</b> ${promo} Te falta: ${listJoin(kit.faltan.map((c) => COLOR_LABEL[c]))}.</span></p>`;
+  };
 
   GR.cartQty = (id) => (GR.read('carrito', []).find((item) => item.id === id) || {}).cantidad || 0;
 

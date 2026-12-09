@@ -90,6 +90,8 @@
           ${offer || GR.rolePriceTag(product) ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
         </div>
 
+        ${GR.tonerRefillColor(product) ? `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Promo:</b> lleva las 4 recargas de tóner (negro, cian, magenta y amarillo) y te descontamos ${GR.money(GR.TONER_KIT.descuento)} en tu carrito.</span></p>` : ''}
+
         <p class="pd-stock ${stockTone}"><span class="dot" aria-hidden="true"></span>${stockText}${inCart > 0 ? `<span class="muted"> · ${inCart} en tu carrito</span>` : ''}</p>
 
         ${product.stock > 0 ? `
