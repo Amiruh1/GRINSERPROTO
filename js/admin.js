@@ -7,6 +7,12 @@
   let remoteUsers = [];
   let remoteOrders = [];
   let usersLoaded = false;
+  // Filtro de «Usuarios y roles»: '' = todas las cuentas.
+  let userRoleFilter = '';
+  const USER_ROLE_FILTERS = [
+    ['', 'Todos los usuarios', 'users'], ['cliente', 'Clientes', 'user'],
+    ['tecnico', 'Técnicos', 'wrench'], ['distribuidor', 'Distribuidores', 'truck'],
+  ];
   let ordersLoaded = false;
   let editing = null; // id del producto que se edita (null = nuevo)
   let stockEditing = null;
@@ -167,14 +173,18 @@
   };
 
   function renderStats() {
-    const users = GR.sheetsConfigured && usersLoaded ? remoteUsers : GR.getUsers();
+    // Con Google Sheets solo se cuentan las cuentas de la hoja (no las que quedaron en la memoria de este
+    // navegador); hasta cargarlas desde «Usuarios» se muestra «—».
+    const known = !GR.sheetsConfigured || usersLoaded;
+    const users = GR.sheetsConfigured ? remoteUsers : GR.getUsers();
+    const count = (rol) => (known ? users.filter((u) => u.rol === rol).length : '—');
+    // Clientes, técnicos y distribuidores se ven por rol en «Usuarios y roles».
     const items = [
-      ['box', 'Productos', products.length],
-      ['x', 'Agotados', products.filter((p) => p.stock <= 0).length],
-      ['user', GR.sheetsConnected ? 'Cuentas locales' : 'Clientes', users.filter((u) => u.rol === 'cliente').length],
-      ['briefcase', 'Administradores', users.filter((u) => u.rol === 'admin').length],
+      ['box', 'Productos', products.length, ''],
+      ['x', 'Agotados', products.filter((p) => p.stock <= 0).length, ''],
+      ['briefcase', 'Administradores', count('admin'), 'stat-admin'],
     ];
-    $('#stats').innerHTML = items.map(([ic, l, v]) => `<div class="stat">${GR.icon(ic, 20)}<span><b>${v}</b><small>${l}</small></span></div>`).join('');
+    $('#stats').innerHTML = items.map(([ic, l, v, cls]) => `<div class="stat ${cls}">${GR.icon(ic, 20)}<span><b>${v}</b><small>${l}</small></span></div>`).join('');
   }
 
   // ── Productos ──────────────────────────────────────────────────────────
@@ -1038,7 +1048,16 @@
     const me = GR.currentUser();
     const q = $('#u-q').value.trim().toLowerCase();
     const users = GR.sheetsConfigured ? remoteUsers : GR.getUsers();
-    const list = users.filter((u) => !q || `${u.nombre} ${u.email}`.toLowerCase().includes(q));
+    const known = !GR.sheetsConfigured || usersLoaded;
+    $('#u-roles').innerHTML = USER_ROLE_FILTERS.map(([rol, label, icon]) => {
+      const n = known ? users.filter((u) => !rol || u.rol === rol).length : '—';
+      const on = userRoleFilter === rol;
+      return `<button type="button" class="stat role-card role-${rol || 'todos'} ${on ? 'on' : ''}" data-urole="${rol}" aria-pressed="${on}">
+        ${GR.icon(icon, 20)}<span><b>${n}</b><small>${label}</small></span></button>`;
+    }).join('');
+    const list = users.filter((u) => (!userRoleFilter || u.rol === userRoleFilter)
+      && (!q || `${u.nombre} ${u.email}`.toLowerCase().includes(q)));
+    const roleName = GR.ROLES[userRoleFilter] || '';
     $('#u-source-note').textContent = GR.sheetsConfigured
       ? (usersLoaded ? 'Cuentas compartidas desde Google Sheets. La contraseña y sus hashes no se muestran aquí.' : 'Actualiza la lista para cargar las cuentas de la tienda.')
       : 'Estas cuentas solo están guardadas en este navegador. Configura Google Sheets para compartirlas entre dispositivos.';
@@ -1056,7 +1075,7 @@
           <td>${new Date(u.creado).toLocaleDateString('es-PE')}</td>
           <td class="actions"><button type="button" class="icon-btn danger" data-udel="${u.id}" ${self ? 'disabled' : ''} aria-label="Eliminar a ${GR.esc(u.nombre)}">${GR.icon('trash', 16)}</button></td>
         </tr>`;
-      }).join('') : `<tr><td colspan="5" class="muted">${GR.sheetsConfigured && !usersLoaded ? 'Las cuentas aún no se han cargado.' : 'No hay usuarios para mostrar.'}</td></tr>`}</tbody>`;
+      }).join('') : `<tr><td colspan="5" class="muted">${GR.sheetsConfigured && !usersLoaded ? 'Las cuentas aún no se han cargado.' : userRoleFilter && !q ? `No hay cuentas con el rol ${roleName.toLowerCase()}.` : 'No hay usuarios para mostrar.'}</td></tr>`}</tbody>`;
   }
 
   async function loadUsers() {
@@ -1277,6 +1296,12 @@
       saveEventConfiguration(GR.EVENTS, 'manual', $('#event-manual').value);
     });
     $('#u-q').addEventListener('input', renderUsers);
+    $('#u-roles').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-urole]');
+      if (!card) return;
+      userRoleFilter = card.dataset.urole === userRoleFilter ? '' : card.dataset.urole;
+      renderUsers();
+    });
     $('#u-refresh').addEventListener('click', loadUsers);
     $('#s-client').addEventListener('input', renderSales);
     $('#s-product').addEventListener('input', renderSales);
