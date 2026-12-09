@@ -1824,6 +1824,14 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .bill-badge.ok, .bill-badge.aceptada { background: #e6f6ed; color: var(--ok); }
 .bill-badge.warn, .bill-badge.pendiente { background: #fff8e9; color: #986300; }
 .bill-badge.observada { background: #fff1f2; color: var(--danger); }
+/* Enviar comprobante por WhatsApp (tras emitir) */
+.bill-wa { display: grid; grid-template-columns: minmax(0, 320px) auto; align-items: end; gap: 6px 10px; margin: 14px 0 4px; padding: 14px; border: 1px solid #bfe8d6; border-radius: 12px; background: #f1fbf6; }
+.bill-wa label { display: flex; flex-direction: column; gap: 5px; color: var(--navy-2); font-size: 13px; font-weight: 600; }
+.bill-wa input { min-height: 40px; padding: 7px 11px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 400; }
+.bill-wa input:focus { outline: none; border-color: var(--wa-dark); box-shadow: 0 0 0 3px rgba(18, 140, 126, .15); }
+.bill-wa .btn { min-height: 40px; gap: 6px; }
+.bill-wa small { grid-column: 1 / -1; }
+@media (max-width: 560px) { .bill-wa { grid-template-columns: 1fr; } }
 .bill-history { margin-top: 4px; }
 .bill-history-filters { grid-template-columns: 2fr 1fr; }
 .bill-history .table-wrap { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
