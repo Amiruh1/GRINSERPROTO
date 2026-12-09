@@ -6,6 +6,7 @@ const SHEETS = {
   events: 'Eventos',
   orders: 'Pedidos',
   invoices: 'Comprobantes',
+  simpleSales: 'BoletasSimples',
 };
 // Pagos con Culqi: la LLAVE SECRETA (sk_test_… / sk_live_…) se guarda en
 // Configuración del proyecto → Propiedades del script → CULQI_SECRET_KEY. Nunca en la página web.
@@ -16,6 +17,11 @@ const ORDER_HEADERS = [
   'ruc', 'razon_social', 'items', 'total', 'metodo', 'culqi_cargo', 'notas',
   'direccion_linea1', 'distrito', 'provincia', 'departamento', 'referencia',
   'destinatario', 'codigo_postal', 'telefono_contacto',
+];
+// Boleta simple: documento interno de Grinser (no es un comprobante electrónico y no se envía a SUNAT).
+const SIMPLE_SALE_HEADERS = [
+  'id', 'serie', 'numero', 'fecha', 'cliente_doc_tipo', 'cliente_doc', 'cliente_nombre', 'cliente_direccion',
+  'guias', 'orden_compra', 'pago', 'items', 'total', 'estado', 'creado',
 ];
 const ADMIN_KEY_PROPERTY = 'GRINSER_ADMIN_KEY';
 
@@ -133,6 +139,7 @@ function setupGrinserSheets() {
   ensureSheet_(spreadsheet, SHEETS.events, EVENT_HEADERS, DEFAULT_EVENT_ROWS);
   ensureSheet_(spreadsheet, SHEETS.orders, ORDER_HEADERS, []);
   ensureSheet_(spreadsheet, SHEETS.invoices, INVOICE_HEADERS, []);
+  ensureSheet_(spreadsheet, SHEETS.simpleSales, SIMPLE_SALE_HEADERS, []);
   spreadsheet.setSpreadsheetTimeZone('America/Lima');
   ensureDefaultAdmin_(spreadsheet);
   sealLegacyPasswords_(spreadsheet);
@@ -417,6 +424,19 @@ function doPost(event) {
       verifyAdminKey_(parameters.adminKey);
       const invoice = emitirComprobante_(JSON.parse(parameters.comprobante || '{}'));
       return registrationResult_(nonce, true, 'Comprobante ' + invoice.id + ' emitido.', invoice);
+    }
+    if (parameters.action === 'emitir-boleta-simple') {
+      verifyAdminKey_(parameters.adminKey);
+      const sale = emitirBoletaSimple_(JSON.parse(parameters.boleta || '{}'));
+      return registrationResult_(nonce, true, 'Boleta simple ' + sale.id + ' registrada.', sale);
+    }
+    if (parameters.action === 'listar-boletas-simples') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Boletas simples cargadas.', { boletas: listarBoletasSimples_() });
+    }
+    if (parameters.action === 'anular-boleta-simple') {
+      verifyAdminKey_(parameters.adminKey);
+      return registrationResult_(nonce, true, 'Boleta simple anulada.', anularBoletaSimple_(parameters.id));
     }
     if (parameters.action === 'listar-comprobantes') {
       verifyAdminKey_(parameters.adminKey);
@@ -1290,7 +1310,7 @@ function tonerKitDiscount_(lines) {
 /** Notas del pedido + constancia del descuento de tóner, si se aplicó. */
 function orderNotes_(notes, priced) {
   const text = String(notes || '').trim().slice(0, 500);
-  return priced.discount > 0 ? [text, 'Descuento 4 colores de tóner: -S/ ' + priced.discount.toFixed(2)].filter(Boolean).join(' · ') : text;
+  return priced.discount > 0 ? [text, 'Descuento 4 colores de tóner: -S/ ' + priced.discount.toFixed(2) + ' · Envío gratuito'].filter(Boolean).join(' · ') : text;
 }
 
 function checkExpectedTotal_(parameters, total, buyer) {
@@ -1934,6 +1954,107 @@ function readInvoiceRecords_(sheet) {
     INVOICE_HEADERS.forEach(function (header, index) { record[header] = row[index]; });
     return record;
   });
+}
+
+// ── Boleta simple (documento interno) ──
+function simpleSalesSheet_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!spreadsheet) throw new Error('No hay una hoja vinculada a este proyecto.');
+  ensureSheet_(spreadsheet, SHEETS.simpleSales, SIMPLE_SALE_HEADERS, []);
+  return spreadsheet.getSheetByName(SHEETS.simpleSales);
+}
+
+/** Texto que conserva los saltos de línea (para la descripción de los productos). */
+function cleanMultiline_(value, max) {
+  return String(value == null ? '' : value).replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+
+function publicSimpleSale_(row) {
+  const record = {};
+  SIMPLE_SALE_HEADERS.forEach(function (header, index) { record[header] = row[index]; });
+  const dateValue = record.fecha instanceof Date ? Utilities.formatDate(record.fecha, 'America/Lima', 'yyyy-MM-dd') : String(record.fecha || '');
+  return {
+    id: String(record.id), tipo: 'boleta_simple', serie: String(record.serie), numero: Number(record.numero) || 0, fecha: dateValue,
+    cliente: { tipo: String(record.cliente_doc_tipo || 'VARIOS'), numero: String(record.cliente_doc || ''), nombre: String(record.cliente_nombre || ''), direccion: String(record.cliente_direccion || '') },
+    guias: String(record.guias || ''), orden_compra: String(record.orden_compra || ''), pago: String(record.pago || ''),
+    items: parseList_(record.items), total: Number(record.total) || 0,
+    estado: String(record.estado || 'activo'), creado: String(record.creado || ''),
+  };
+}
+
+function listarBoletasSimples_() {
+  const sheet = simpleSalesSheet_();
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, SIMPLE_SALE_HEADERS.length).getValues()
+    .filter(function (row) { return row[0]; }).map(publicSimpleSale_).reverse();
+}
+
+function emitirBoletaSimple_(data) {
+  const serie = String(data.serie || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{2,4}$/.test(serie)) throw new Error('La serie debe tener de 2 a 4 letras o números (por ejemplo BS).');
+  const fecha = String(data.fecha || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new Error('Elige la fecha de la boleta.');
+  const client = data.cliente || {};
+  const docType = ['DNI', 'CE', 'RUC', 'VARIOS'].indexOf(String(client.tipo)) >= 0 ? String(client.tipo) : 'VARIOS';
+  const docNumber = docType === 'VARIOS' ? '' : cleanText_(client.numero, 15);
+  if (docType === 'DNI' && !/^\d{8}$/.test(docNumber)) throw new Error('El DNI debe tener 8 dígitos.');
+  if (docType === 'RUC' && !/^\d{11}$/.test(docNumber)) throw new Error('El RUC debe tener 11 dígitos.');
+  const name = cleanText_(client.nombre, 200) || 'CLIENTES VARIOS';
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  if (!rawItems.length || rawItems.length > 40) throw new Error('Agrega de 1 a 40 productos.');
+  const items = rawItems.map(function (item, index) {
+    const description = cleanMultiline_(item.descripcion, 1500);
+    const quantity = Number(item.cantidad);
+    const price = Number(item.precio);
+    if (!description) throw new Error('Escribe la descripción del producto ' + (index + 1) + '.');
+    if (!(quantity > 0) || quantity > 100000) throw new Error('La cantidad del producto ' + (index + 1) + ' no es válida.');
+    if (!(price >= 0) || price > 100000000) throw new Error('El precio del producto ' + (index + 1) + ' no es válido.');
+    return { descripcion: description, unidad: cleanText_(item.unidad, 6) || 'NIU', cantidad: quantity, precio: round2_(price), total: round2_(quantity * price) };
+  });
+  const total = round2_(items.reduce(function (sum, item) { return sum + item.total; }, 0));
+  const sheet = simpleSalesSheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    // Numeración correlativa por serie: el siguiente número después del mayor ya usado.
+    let last = 0;
+    if (sheet.getLastRow() > 1) {
+      sheet.getRange(2, 2, sheet.getLastRow() - 1, 2).getValues().forEach(function (row) {
+        if (String(row[0]) === serie) last = Math.max(last, Number(row[1]) || 0);
+      });
+    }
+    const number = last + 1;
+    const id = serie + '-' + number;
+    const row = [
+      id, serie, number, fecha, docType, docNumber, name, cleanText_(client.direccion, 250),
+      cleanText_(data.guias, 80), cleanText_(data.orden_compra, 80), cleanText_(data.pago, 100),
+      JSON.stringify(items), total, 'activo', new Date().toISOString(),
+    ];
+    sheet.appendRow(row);
+    sheet.getRange(sheet.getLastRow(), 6).setNumberFormat('@').setValue(docNumber);
+    SpreadsheetApp.flush();
+    return publicSimpleSale_(row);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function anularBoletaSimple_(id) {
+  const sheet = simpleSalesSheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (sheet.getLastRow() < 2) throw new Error('No se encontró la boleta simple.');
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, SIMPLE_SALE_HEADERS.length).getValues();
+    const index = rows.findIndex(function (row) { return String(row[0]) === String(id); });
+    if (index < 0) throw new Error('No se encontró la boleta simple ' + id + '.');
+    sheet.getRange(index + 2, SIMPLE_SALE_HEADERS.indexOf('estado') + 1).setValue('anulado');
+    SpreadsheetApp.flush();
+    rows[index][SIMPLE_SALE_HEADERS.indexOf('estado')] = 'anulado';
+    return publicSimpleSale_(rows[index]);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function listarComprobantes_() {

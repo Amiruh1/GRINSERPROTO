@@ -97,9 +97,9 @@
   GR.tonerKitNotice = (totals) => {
     const { kit, descuento } = totals;
     if (!kit.anyRefill) return '';
-    const promo = `Llevando las 4 recargas de tóner (negro, cian, magenta y amarillo) te descontamos ${GR.money(GR.TONER_KIT.descuento)}.`;
+    const promo = `Llevando las 4 recargas de tóner (negro, cian, magenta y amarillo) te descontamos ${GR.money(GR.TONER_KIT.descuento)} y el envío es gratuito.`;
     if (kit.kits > 0) {
-      return `<p class="toner-promo is-on">${GR.icon('check', 18)}<span><b>¡Descuento aplicado: −${GR.money(descuento)}!</b> ${promo}</span></p>`;
+      return `<p class="toner-promo is-on">${GR.icon('check', 18)}<span><b>¡Descuento aplicado: −${GR.money(descuento)} y envío gratuito!</b> ${promo}</span></p>`;
     }
     return `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Ahorra ${GR.money(GR.TONER_KIT.descuento)}:</b> ${promo} Te falta: ${listJoin(kit.faltan.map((c) => COLOR_LABEL[c]))}.</span></p>`;
   };

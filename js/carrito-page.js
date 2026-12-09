@@ -94,8 +94,8 @@
               ${t.descuento > 0 ? `<div class="cart-row save"><span>Descuento 4 colores de tóner</span><span>−${GR.money(t.descuento)}</span></div>` : ''}
               ${GR.tonerKitNotice(t)}
               <div class="cart-row"><span>IGV (18 %) incluido</span><span>${GR.money(igv)}</span></div>
-              <div class="cart-row"><span>Envío</span><span><small>Según tu zona</small></span></div>
-              <p class="cart-note">${GR.icon('truck', 16)}<span>Enviamos a Lima y provincias. Te confirmamos el costo de envío al coordinar la entrega.</span></p>
+              <div class="cart-row${t.kit.kits > 0 ? ' save' : ''}"><span>Envío</span><span>${t.kit.kits > 0 ? 'Envío gratuito' : '<small>Según tu zona</small>'}</span></div>
+              <p class="cart-note">${GR.icon('truck', 16)}<span>${t.kit.kits > 0 ? 'Envío gratuito por llevar las 4 recargas de tóner. Coordinamos la entrega contigo.' : 'Enviamos a Lima y provincias. Te confirmamos el costo de envío al coordinar la entrega.'}</span></p>
               <div class="cart-total"><span>Total sin envío</span><strong>${GR.money(t.subtotal)}</strong></div>
               <small class="cart-fine">IGV incluido. El pago se realiza de forma segura con Culqi.</small>
               ${user

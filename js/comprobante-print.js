@@ -102,8 +102,117 @@
   }
 
 
+  // ── Boleta simple: documento interno (no es comprobante electrónico, no va a SUNAT) ──
+  function buildSimple(doc, opts = {}) {
+    const cliente = doc.cliente || {};
+    const docName = cliente.tipo === 'VARIOS' || !cliente.tipo ? 'DOC.' : cliente.tipo;
+    const numero = `${doc.serie}-${doc.numero}`;
+    const items = doc.items || [];
+    const total = Number(doc.total || 0);
+    const rows = items.map((item, index) => `<tr>
+        <td class="c">${String(index + 1).padStart(2, '0')}</td>
+        <td class="desc">${esc(item.descripcion)}</td>
+        <td class="c">${esc(UNITS[item.unidad] || item.unidad || 'UN')}</td>
+        <td class="r">${num(item.cantidad)}</td>
+        <td class="r">${num(item.precio)}</td>
+        <td class="r">${num(item.total != null ? item.total : Number(item.cantidad) * Number(item.precio))}</td>
+      </tr>`).join('');
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8">
+<title>${esc(EMISOR.ruc)}-BS-${esc(numero)}</title>
+<style>
+  @page { size: A4; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9edf3; font: 11px/1.35 Arial, Helvetica, sans-serif; color: #1d2433; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #13355f; }
+  .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #13355f; }
+  .page { position: relative; width: 194mm; min-height: 281mm; margin: 12px auto; padding: 0; background: #fff; display: flex; flex-direction: column; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; min-height: 276mm; } }
+  .items tr, .bottom, .legal { break-inside: avoid; }
+  .top { display: grid; grid-template-columns: 1.15fr 1.25fr 1fr; gap: 10px; align-items: center; padding: 4px 0 6px; }
+  .brand img { width: 100%; max-width: 230px; display: block; }
+  .tag { border: 1.5px solid #2a62a0; border-radius: 12px; padding: 7px 10px; text-align: center; font-style: italic; color: #24364f; }
+  .tag p { margin: 0 0 6px; font-size: 10.5px; }
+  .tag .brands { display: flex; gap: 12px; justify-content: center; align-items: center; } .tag .brands img { height: 20px; max-width: 70px; object-fit: contain; }
+  .rucbox { border: 1.5px solid #8a94a6; padding: 10px 6px; text-align: center; }
+  .rucbox div { font-size: 15px; }
+  .rucbox b { display: block; margin: 7px 0; font-size: 15px; letter-spacing: .3px; }
+  .rucbox .n { font-size: 16px; font-weight: 700; color: #13355f; }
+  .line { display: grid; grid-template-columns: 1fr auto auto; border: 1px solid #b9c1ce; border-bottom: 0; }
+  .line > div { padding: 5px 8px; }
+  .line .who { font-style: italic; color: #24364f; }
+  .line .k { border-left: 1px solid #b9c1ce; font-weight: 700; background: #f4f6fa; }
+  .line .v { border-left: 1px solid #b9c1ce; min-width: 80px; text-align: center; }
+  table { width: 100%; border-collapse: collapse; }
+  .client th, .client td { border: 1px solid #b9c1ce; padding: 5px 8px; text-align: left; vertical-align: top; }
+  .client th { width: 105px; background: #f4f6fa; white-space: nowrap; }
+  .band { margin-top: 8px; }
+  .band th { background: #2a62a0; color: #fff; padding: 6px; font-size: 10.5px; border: 1px solid #fff; }
+  .band td { border: 1px solid #b9c1ce; padding: 6px; text-align: center; }
+  .items { flex: 1; display: flex; flex-direction: column; margin-top: 8px; border: 1px solid #b9c1ce; }
+  .items table { flex: 0 0 auto; }
+  .items th { background: #2a62a0; color: #fff; padding: 6px 5px; font-size: 10px; text-align: center; }
+  .items th:nth-child(2) { text-align: left; }
+  .items td { padding: 5px 5px; border-bottom: 1px solid #c9d0db; vertical-align: top; }
+  .items .desc { white-space: pre-line; }
+  .items .c { text-align: center; } .items .r { text-align: right; white-space: nowrap; }
+  .items .fill { flex: 1; }
+  .son th, .son td { border: 1px solid #b9c1ce; border-top: 0; padding: 5px 8px; text-align: left; }
+  .son th { width: 60px; background: #f4f6fa; }
+  .bottom { display: grid; grid-template-columns: 1fr 200px; gap: 8px; margin-top: 8px; align-items: start; }
+  .banks { display: grid; gap: 3px; }
+  .bank { display: flex; align-items: center; gap: 12px; border: 2px solid #2a62a0; padding: 4px 10px; color: #13355f; font-size: 12px; }
+  .bank-logo { flex: 0 0 96px; text-align: center; }
+  .bank-logo img { height: 22px; max-width: 96px; object-fit: contain; }
+  .bank-logo span { display: inline-block; font: italic 700 12px/1.1 Georgia, serif; color: #b91c1c; }
+  .bank-lines { display: grid; gap: 2px; flex: 1; }
+  .bank-lines div { display: grid; grid-template-columns: 58px 1fr 1.25fr; gap: 8px; }
+  .bank-lines em { font-style: normal; font-weight: 700; }
+  .totalbox { border: 1.5px solid #8a94a6; padding: 8px 10px; }
+  .totalbox h4 { margin: 0 0 8px; text-align: center; font-size: 13px; color: #13355f; letter-spacing: .3px; }
+  .totalbox div { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; color: #13355f; }
+  .claim { margin: 10px 0 0; text-align: center; color: #a21c1c; font-weight: 700; font-size: 12px; letter-spacing: .2px; }
+  .internal { margin: 4px 0 0; text-align: center; color: #5b6576; font-size: 9px; }
+  .void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
+</style></head><body>
+${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; min-height: 278mm; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
+<div class="page">
+  ${doc.estado === 'anulado' ? '<div class="void">ANULADO</div>' : ''}
+  <div class="top">
+    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}"></div>
+    <div class="tag"><p>${esc(EMISOR.lema)}</p><div class="brands">${EMISOR.marcas.map((m) => `<img src="${esc(abs(m))}" alt="">`).join('')}</div></div>
+    <div class="rucbox"><div>RUC: ${esc(EMISOR.ruc)}</div><b>BOLETA SIMPLE</b><div class="n">${esc(numero)}</div></div>
+  </div>
+  <div class="line">
+    <div class="who">${esc(EMISOR.razonSocial)} · ${esc(EMISOR.direccion)} · ${esc(GR.EMPRESA.telefono)} · ${esc(GR.EMPRESA.correo)} · ${esc(EMISOR.web)}</div>
+    <div class="k">Fecha</div><div class="v">${esc(dmy(doc.fecha))}</div>
+  </div>
+  <table class="client">
+    <tr><th>Señor(es)</th><td>${esc(cliente.nombre || 'CLIENTES VARIOS')}</td><th>${esc(docName)}</th><td>${esc(cliente.tipo === 'VARIOS' ? '—' : cliente.numero || '—')}</td></tr>
+    <tr><th>Dirección</th><td colspan="3">${esc(cliente.direccion || '—')}</td></tr>
+  </table>
+  <table class="band"><tr><th>Moneda</th><th>F. pago</th><th>Guía(s)</th><th>O/C</th></tr>
+    <tr><td>Soles</td><td>${esc(doc.pago || '—')}</td><td>${esc(doc.guias || '—')}</td><td>${esc(doc.orden_compra || '—')}</td></tr></table>
+  <div class="items">
+    <table>
+      <thead><tr><th style="width:34px">ITEM</th><th>DESCRIPCIÓN</th><th style="width:40px">UM</th><th style="width:56px">CANT.</th><th style="width:70px">P/U</th><th style="width:80px">IMPORTE</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="fill"></div>
+  </div>
+  <table class="son"><tr><th>Son</th><td>${esc(GR.importeEnLetras(total))}</td></tr></table>
+  <div class="bottom">${bankRows() || '<div></div>'}<div class="totalbox"><h4>TOTAL A PAGAR:</h4><div><span>S/</span><span>${num(total)}</span></div></div></div>
+  <p class="claim">UNA VEZ SALIDA LA MERCADERIA NO HAY LUGAR A RECLAMOS NI DEVOLUCION</p>
+  <p class="internal">Documento interno de ${esc(EMISOR.nombreComercial)}. No es un comprobante de pago electrónico.</p>
+</div>
+${opts.pdf ? '' : `<script>
+  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
+</script>`}
+</body></html>`;
+  }
+
   // opts.pdf: versión para generar el PDF (sin barra de botones ni diálogo de impresión).
   function build(doc, opts = {}) {
+    if (doc.tipo === 'boleta_simple') return buildSimple(doc, opts);
     const p = doc.impresion || {};
     const tipo = doc.tipo;
     const isGuide = tipo === 'guia';
@@ -306,7 +415,7 @@ ${opts.pdf ? '' : `<script>
    */
   const GENERIC_PDF_NAMES = {
     boleta: 'BoletadeVenta_GRINSER', factura: 'FACTURA_GRINSER', guia: 'GUIA_GRINSER',
-    nota_credito: 'NotadeCredito_GRINSER', nota_debito: 'NotadeDebito_GRINSER',
+    nota_credito: 'NotadeCredito_GRINSER', nota_debito: 'NotadeDebito_GRINSER', boleta_simple: 'BoletaSimple_GRINSER',
   };
   GR.nombreArchivoComprobante = (doc) => {
     const id = String(doc.id || `${doc.serie}-${doc.numero}`).replace(/[^A-Za-z0-9]/g, '');

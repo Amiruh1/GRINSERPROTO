@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261209-whatsapp-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261209-bs-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -29,11 +29,17 @@
       <nav class="as-nav">
         <button type="button" class="as-link" data-tab="ventas"><i data-icon="cart" data-size="19"></i> Ventas</button>
         <button type="button" class="as-link" data-tab="facturacion"><i data-icon="file" data-size="19"></i> Facturación</button>
+        <button type="button" class="as-link" data-tab="boleta-simple"><i data-icon="tag" data-size="19"></i> Boleta simple</button>
         <button type="button" class="as-link on" data-tab="productos"><i data-icon="box" data-size="19"></i> Catálogo admin</button>
         <button type="button" class="as-link" data-tab="categorias"><i data-icon="grid" data-size="19"></i> Categorías</button>
         <button type="button" class="as-link" data-tab="eventos"><i data-icon="calendar" data-size="19"></i> Eventos</button>
         <button type="button" class="as-link" data-tab="usuarios"><i data-icon="users" data-size="19"></i> Usuarios y roles</button>
         <a class="as-link" href="../index.html"><i data-icon="store" data-size="19"></i> Ver tienda</a>
+      </nav>
+      <span class="as-section-title">Notas Débito/Crédito</span>
+      <nav class="as-nav">
+        <button type="button" class="as-link" data-tab="notas-credito"><i data-icon="file" data-size="19"></i> Notas de Crédito</button>
+        <button type="button" class="as-link" data-tab="notas-debito"><i data-icon="file" data-size="19"></i> Notas de Débito</button>
       </nav>
       <span class="as-section-title">SUNAT</span>
       <nav class="as-nav">
@@ -221,6 +227,83 @@
             </div>
             <div class="table-wrap"><table class="table" id="b-history"></table></div>
           </div>
+        </section>
+
+        <!-- Boleta simple (documento interno) -->
+        <section id="tab-boleta-simple" class="tab" hidden>
+          <div class="toolbar">
+            <div><h2 class="tab-heading">Boleta simple</h2><p class="muted">Documento interno de venta con numeración propia. No es un comprobante electrónico y no se envía a SUNAT.</p></div>
+            <div class="toolbar-actions"><button type="button" class="btn" id="bs-refresh"><i data-icon="refresh" data-size="16"></i> Actualizar historial</button></div>
+          </div>
+          <form class="bill-card" id="bs-form" novalidate>
+            <h3 class="bill-section first">Documento</h3>
+            <div class="bill-grid">
+              <label>Serie<input name="serie" maxlength="4" value="BS" autocomplete="off"></label>
+              <label>Fecha<input name="fecha" type="date"></label>
+              <label>Condición de pago<select name="condicion"><option>CONTADO</option><option>CRÉDITO</option></select></label>
+              <label>Medio de pago<select name="medio"><option>Efectivo</option><option>Transferencia</option><option>Depósito</option><option>Yape</option><option>Plin</option><option>Tarjeta</option><option>Cheque</option></select></label>
+            </div>
+            <h3 class="bill-section">Cliente</h3>
+            <div class="bill-grid">
+              <label>Documento<select name="docTipo"><option value="DNI">DNI</option><option value="RUC">RUC</option><option value="CE">Carnet de extranjería</option><option value="VARIOS">Sin documento (clientes varios)</option></select></label>
+              <label class="bill-doc">Número
+                <span class="bill-inline"><input name="docNumero" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="bs-doc-search" title="Buscar en SUNAT / RENIEC"><i data-icon="search" data-size="15"></i> Buscar</button></span>
+              </label>
+              <label class="span-2">Nombre o razón social<input name="nombre" maxlength="200" autocomplete="off"></label>
+              <label class="span-2">Dirección<input name="direccion" maxlength="250" autocomplete="off"></label>
+              <label>Guía(s)<input name="guias" maxlength="80" autocomplete="off"></label>
+              <label>O/C<input name="oc" maxlength="80" autocomplete="off"></label>
+            </div>
+            <h3 class="bill-section">Productos</h3>
+            <div class="table-wrap"><table class="table bill-lines" id="bs-lines"></table></div>
+            <p><button type="button" class="btn btn-sm" id="bs-line-add"><i data-icon="plus" data-size="15"></i> Agregar producto</button></p>
+            <div class="bill-foot">
+              <dl class="bill-totals" id="bs-total"></dl>
+              <p class="err" id="bs-err" role="alert" hidden></p>
+              <div class="bill-actions">
+                <button type="button" class="btn" id="bs-clear">Limpiar</button>
+                <button type="submit" class="btn btn-primary" id="bs-submit"><i data-icon="check" data-size="17"></i> <span>Emitir boleta simple</span></button>
+              </div>
+            </div>
+          </form>
+          <div class="bill-card bill-issued" id="bs-issued" hidden></div>
+          <div class="sales-panel bill-history">
+            <div class="sales-panel-head"><div><h3>Boletas simples emitidas</h3><p>Imprime o descarga el PDF de cada boleta.</p></div></div>
+            <div class="sales-filters bs-filters"><label>Buscar<input id="bs-q" type="search" placeholder="Número, cliente o documento" autocomplete="off"></label></div>
+            <div class="table-wrap"><table class="table" id="bs-history"></table></div>
+          </div>
+        </section>
+
+        <!-- Módulo de notas de crédito -->
+        <section id="tab-notas-credito" class="tab" data-notes="nota_credito" hidden>
+          <div class="toolbar note-module-head">
+            <div><h2 class="tab-heading">Módulo de notas de crédito</h2><p class="muted">Anulan o corrigen una factura o boleta ya emitida: anulación de la operación, devolución, descuento o corrección de datos.</p></div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn" data-note-refresh><i data-icon="refresh" data-size="16"></i> Actualizar</button>
+              <button type="button" class="btn btn-primary" data-note-new="nota_credito"><i data-icon="plus" data-size="16"></i> Nueva nota</button>
+            </div>
+          </div>
+          <div class="sales-filters note-filters">
+            <label>Buscar (RUC, razón social o documento)<input type="search" data-note-q placeholder="Número, cliente o documento" autocomplete="off"></label>
+            <label>Estado<select data-note-estado><option value="">Todos</option><option value="activo">Activo</option><option value="anulado">Anulado</option><option value="aceptada">Procesado en SUNAT</option><option value="pendiente">En proceso en SUNAT</option><option value="por_enviar">Por enviar a SUNAT</option></select></label>
+          </div>
+          <div class="table-wrap"><table class="table note-table" data-note-table></table></div>
+        </section>
+
+        <!-- Módulo de notas de débito -->
+        <section id="tab-notas-debito" class="tab" data-notes="nota_debito" hidden>
+          <div class="toolbar note-module-head">
+            <div><h2 class="tab-heading">Módulo de notas de débito</h2><p class="muted">Aumentan el valor de una factura o boleta ya emitida: intereses por mora, aumento de valor o penalidades.</p></div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn" data-note-refresh><i data-icon="refresh" data-size="16"></i> Actualizar</button>
+              <button type="button" class="btn btn-primary" data-note-new="nota_debito"><i data-icon="plus" data-size="16"></i> Nueva nota</button>
+            </div>
+          </div>
+          <div class="sales-filters note-filters">
+            <label>Buscar (RUC, razón social o documento)<input type="search" data-note-q placeholder="Número, cliente o documento" autocomplete="off"></label>
+            <label>Estado<select data-note-estado><option value="">Todos</option><option value="activo">Activo</option><option value="anulado">Anulado</option><option value="aceptada">Procesado en SUNAT</option><option value="pendiente">En proceso en SUNAT</option><option value="por_enviar">Por enviar a SUNAT</option></select></label>
+          </div>
+          <div class="table-wrap"><table class="table note-table" data-note-table></table></div>
         </section>
 
         <!-- SUNAT: enviar comprobantes -->
@@ -515,6 +598,19 @@
     </form>
   </dialog>
 
+  <!-- Elegir la factura o boleta a la que se le hará la nota -->
+  <dialog id="np-dialog" class="dlg note-dialog" aria-labelledby="np-title">
+    <div>
+      <header class="dlg-head"><h2 id="np-title">Nueva nota</h2><button type="button" class="icon-btn" data-dlg-close aria-label="Cerrar"><i data-icon="x" data-size="18"></i></button></header>
+      <div class="dlg-body">
+        <div class="sales-filters np-filters"><label>Busca la factura o boleta que vas a modificar<input id="np-q" type="search" placeholder="Número, cliente, RUC o DNI" autocomplete="off"></label></div>
+        <div class="table-wrap"><table class="table" id="np-list"></table></div>
+        <p class="note note-hint" id="np-hint"></p>
+      </div>
+      <footer class="dlg-foot"><button type="button" class="btn" data-dlg-close>Cancelar</button></footer>
+    </div>
+  </dialog>
+
   <!-- Nota de crédito / nota de débito / baja -->
   <dialog id="n-dialog" class="dlg note-dialog" aria-labelledby="n-title">
     <form method="dialog" id="n-form" novalidate>
@@ -560,12 +656,13 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261209-roles-filtro-1"></script>
+  <script src="../js/data.js?v=20261209-envio-1"></script>
   <script src="../js/auth.js?v=20261209-sin-demo-1"></script>
-  <script src="../js/admin.js?v=20261209-buscar-comprobantes-1"></script>
+  <script src="../js/admin.js?v=20261209-bs-1"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="../js/comprobante-print.js?v=20261209-pdf-3"></script>
-  <script src="../js/facturacion.js?v=20261209-pdf-1"></script>
+  <script src="../js/comprobante-print.js?v=20261209-bs-1"></script>
+  <script src="../js/boleta-simple.js?v=20261209-bs-1"></script>
+  <script src="../js/facturacion.js?v=20261209-notas-2"></script>
   <script src="../js/import-excel.js?v=20261208-roles-1"></script>
 </body>
 </html>

@@ -112,7 +112,7 @@
         ${totals.descuento > 0 ? `<div class="co-row co-discount"><span>Descuento 4 colores de tóner</span><span>−${GR.money(totals.descuento)}</span></div>` : ''}
         <div class="co-row"><span>Subtotal (sin IGV)</span><span>${GR.money(subtotal - igv)}</span></div>
         <div class="co-row"><span>IGV (18 %)</span><span>${GR.money(igv)}</span></div>
-        <div class="co-row"><span>Envío</span><span><small class="muted">Por coordinar</small></span></div>
+        <div class="co-row${totals.kit.kits > 0 ? ' co-discount' : ''}"><span>Envío</span><span>${totals.kit.kits > 0 ? 'Envío gratuito' : '<small class="muted">Por coordinar</small>'}</span></div>
         ${fee ? `<div class="co-row co-fee"><span>Recargo pago con tarjeta (${pct})</span><span>${GR.money(fee)}</span></div>` : ''}
         <div class="co-total"><span>Total</span><strong>${GR.money(subtotal + fee)}</strong></div>
         <ul class="co-trust">
@@ -512,7 +512,7 @@
       items: charged?.items || items.map((i) => ({ id: i.id, nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
       cliente: { nombre: f.nombre.trim(), dni: f.dni, telefono: f.telefono },
       direccion: addr ? { ...addr } : null,
-      envio: 'por coordinar',
+      envio: GR.cartTotals(items).kit.kits > 0 ? 'gratuito' : 'por coordinar',
       comprobante: { tipo: f.tipo_comprobante, ruc: f.tipo_comprobante === 'factura' ? f.ruc : '', razon_social: f.tipo_comprobante === 'factura' ? f.razon_social.trim() : '' },
       notas: f.notas.trim(),
       pago,

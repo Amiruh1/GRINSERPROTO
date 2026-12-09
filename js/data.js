@@ -70,6 +70,7 @@
     'Ya ahorras en ofertas': 'You save with these offers',
     'Envío': 'Shipping',
     'Según tu zona': 'Depending on your location',
+    'Envío gratuito': 'Free shipping',
     'Enviamos a Lima y provincias. Te confirmamos el costo de envío al coordinar la entrega.': 'We ship to Lima and other provinces. We will confirm the shipping cost when arranging delivery.',
     'Total sin envío': 'Total before shipping',
     'IGV incluido. El pago se realiza de forma segura con Culqi.': 'VAT included. Payment is securely processed with Culqi.',
@@ -1348,6 +1349,14 @@
   }, null, 60000);
 
   GR.listarComprobantes = (adminKey) => postToSheets({ action: 'listar-comprobantes', adminKey }, null, 30000);
+
+  GR.emitirBoletaSimple = (adminKey, boleta) => postToSheets({
+    action: 'emitir-boleta-simple', adminKey, boleta: JSON.stringify(boleta),
+  }, null, 45000);
+
+  GR.listarBoletasSimples = (adminKey) => postToSheets({ action: 'listar-boletas-simples', adminKey }, null, 30000);
+
+  GR.anularBoletaSimple = (adminKey, id) => postToSheets({ action: 'anular-boleta-simple', adminKey, id }, null, 30000);
 
   GR.emitirNota = (adminKey, nota) => postToSheets({
     action: 'emitir-nota', adminKey, nota: JSON.stringify(nota),

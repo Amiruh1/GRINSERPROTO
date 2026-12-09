@@ -691,6 +691,7 @@
           </td></tr>`;
       }).join('') : `<tr><td colspan="6" class="muted center">${!GR.sheetsConfigured ? 'Conecta Google Sheets para ver los comprobantes.' : historyLoaded ? 'No hay comprobantes para estos filtros.' : 'Cargando comprobantes…'}</td></tr>`}</tbody>`;
     renderSunat();
+    renderAllNotes();
   }
 
   // Envía (si quedó «por enviar») o consulta en SUNAT un comprobante. Devuelve el comprobante actualizado.
@@ -862,6 +863,108 @@
     }
   }
 
+  // ── Módulos «Notas de Crédito» y «Notas de Débito» (listado + Nueva nota) ──
+  // Crédito: anula o corrige una factura/boleta ya emitida. Débito: aumenta su valor.
+  const NOTE_TABS = { 'notas-credito': 'nota_credito', 'notas-debito': 'nota_debito' };
+  const REF_DOC_NAMES = { 1: 'Factura', 2: 'Boleta' };
+  const SUNAT_COLUMN = { aceptada: 'Procesado', anulada: 'Procesado', pendiente: 'En proceso', observada: 'Observada', por_enviar: 'Por enviar' };
+  const plain = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const padNumber = (n) => String(n || '').padStart(6, '0');
+  const noteDocNumber = (item) => (item.serie && item.numero ? `${item.serie}-${padNumber(item.numero)}` : item.id);
+  const noteReason = (item) => item.impresion?.modifica?.motivo || '—';
+  function noteRef(item) {
+    const m = item.impresion?.modifica;
+    if (m && m.serie) return { tipo: REF_DOC_NAMES[m.tipo] || 'Comprobante', numero: `${m.serie}-${padNumber(m.numero)}` };
+    return { tipo: item.afecta === 'boleta' ? 'Boleta' : 'Factura', numero: item.ref || '—' };
+  }
+
+  function renderNotes(kind) {
+    const box = $(`[data-notes="${kind}"]`);
+    if (!box) return;
+    const q = plain(box.querySelector('[data-note-q]').value).trim();
+    const estado = box.querySelector('[data-note-estado]').value;
+    const list = history.filter((item) => item.tipo === kind)
+      .filter((item) => !estado
+        || (estado === 'activo' ? item.estado !== 'anulada' : estado === 'anulado' ? item.estado === 'anulada' : item.estado === estado))
+      .filter((item) => !q || plain(`${item.id} ${noteDocNumber(item)} ${item.cliente?.nombre} ${item.cliente?.numero} ${noteRef(item).numero}`).includes(q));
+    const emptyText = !GR.sheetsConfigured ? 'Conecta Google Sheets para ver las notas.'
+      : !historyLoaded ? 'Cargando notas…'
+      : `No hay notas de ${kind === 'nota_credito' ? 'crédito' : 'débito'} para estos filtros.`;
+    box.querySelector('[data-note-table]').innerHTML = `
+      <thead><tr><th>Detalle</th><th>Impr.</th><th># Documento</th><th>Motivo</th><th>Cliente</th><th class="num">Total</th><th>Doc. referencia</th><th>Fecha</th><th>Est. Doc</th><th>Est. SUNAT</th><th class="actions">Acciones</th></tr></thead>
+      <tbody>${list.length ? list.map((item) => {
+        const ref = noteRef(item);
+        const id = GR.esc(item.id);
+        const void_ = item.estado === 'anulada';
+        const date = item.fecha ? new Date(item.fecha) : null;
+        const pdf = safeUrl(item.pdf);
+        const xml = safeUrl(item.xml);
+        const detail = (item.items || []).length
+          ? `<ul>${item.items.map((line) => `<li><span>${GR.esc(line.descripcion)} <small>× ${Number(line.cantidad) || 0}</small></span><b>${GR.money(Number(line.precio || 0) * Number(line.cantidad || 0))}</b></li>`).join('')}</ul>`
+          : '<p class="muted">Sin detalle de líneas.</p>';
+        return `<tr>
+          <td><button type="button" class="icon-btn order-expand" data-note-toggle="${id}" aria-expanded="false" aria-label="Ver detalle de ${id}">${GR.icon('chevron-down', 16)}</button></td>
+          <td><button type="button" class="icon-btn" data-print="${id}" aria-label="Imprimir ${id}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button></td>
+          <td><b class="${void_ ? 'doc-void' : ''}">${GR.esc(noteDocNumber(item))}</b></td>
+          <td>${GR.esc(noteReason(item))}</td>
+          <td><b>${GR.esc(item.cliente?.nombre || '—')}</b><br><small class="muted">${GR.esc(item.cliente?.tipo === 'VARIOS' ? 'Sin documento' : `${item.cliente?.tipo || ''} ${item.cliente?.numero || ''}`)}</small></td>
+          <td class="num"><b>${GR.money(item.total)}</b></td>
+          <td>${GR.esc(ref.tipo)}<br><b>${GR.esc(ref.numero)}</b></td>
+          <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
+          <td><span class="bill-badge ${void_ ? 'anulada' : 'aceptada'}">${void_ ? 'Anulado' : 'Activo'}</span></td>
+          <td><span class="bill-badge ${GR.esc(item.estado)}" title="${GR.esc(item.descripcion || '')}">${GR.esc(SUNAT_COLUMN[item.estado] || item.estado)}</span></td>
+          <td class="actions">
+            <button type="button" class="icon-btn" data-pdf-download="${id}" aria-label="Descargar ${id} en PDF" title="Descargar PDF (diseño Grinser)">${GR.icon('download', 16)}</button>
+            ${item.estado !== 'aceptada' && !void_ ? `<button type="button" class="icon-btn" data-bill-status="${id}" aria-label="Consultar estado de ${id} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
+            ${historyActions(item)}
+          </td></tr>
+          <tr class="order-detail-row" id="note-detail-${id}" hidden><td colspan="11"><div class="order-detail">
+            <b>Detalle de la nota</b>${detail}
+            ${item.motivo ? `<p class="muted"><b>Sustento:</b> ${GR.esc(item.motivo)}</p>` : ''}
+            <div class="label-actions">
+              ${pdf ? `<a class="btn btn-sm" href="${GR.esc(pdf)}" target="_blank" rel="noopener">${GR.icon('download', 15)} PDF Nubefact</a>` : ''}
+              ${xml ? `<a class="btn btn-sm" href="${GR.esc(xml)}" target="_blank" rel="noopener">${GR.icon('download', 15)} XML</a>` : ''}
+            </div>
+          </div></td></tr>`;
+      }).join('') : `<tr><td colspan="11" class="muted center">${emptyText}</td></tr>`}</tbody>`;
+  }
+  const renderAllNotes = () => { renderNotes('nota_credito'); renderNotes('nota_debito'); };
+
+  // «Nueva nota»: se elige primero la factura o boleta y luego se abre el formulario de la nota.
+  let pickerKind = null;
+  function renderNotePicker() {
+    if (!pickerKind) return;
+    const q = plain($('#np-q').value).trim();
+    const eligible = history.filter((item) => (item.tipo === 'factura' || item.tipo === 'boleta') && SENT.includes(item.estado))
+      .filter((item) => pickerKind !== 'nota_credito' || round2(credited(item)) < round2(item.total))
+      .filter((item) => !q || plain(`${item.id} ${item.cliente?.nombre} ${item.cliente?.numero} ${item.pedido}`).includes(q));
+    const shown = eligible.slice(0, 30);
+    $('#np-list').innerHTML = `
+      <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th class="actions"></th></tr></thead>
+      <tbody>${shown.length ? shown.map((item) => {
+        const date = item.fecha ? new Date(item.fecha) : null;
+        return `<tr>
+          <td><b>${GR.esc(item.id)}</b><br><small class="muted">${GR.esc(docLabel(item.tipo))}</small></td>
+          <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
+          <td><b>${GR.esc(item.cliente?.nombre || '—')}</b><br><small class="muted">${GR.esc(item.cliente?.tipo === 'VARIOS' ? 'Sin documento' : `${item.cliente?.tipo || ''} ${item.cliente?.numero || ''}`)}</small></td>
+          <td class="num">${GR.money(item.total)}</td>
+          <td class="actions"><button type="button" class="btn btn-sm btn-primary" data-np-pick="${GR.esc(item.id)}">Elegir</button></td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="5" class="muted center">${!historyLoaded && GR.sheetsConfigured ? 'Cargando comprobantes…' : 'No hay facturas o boletas disponibles para estos filtros.'}</td></tr>`}</tbody>`;
+    $('#np-hint').textContent = eligible.length > shown.length
+      ? `Se muestran 30 de ${eligible.length}. Escribe el número o el cliente para acotar la búsqueda.`
+      : 'Solo aparecen facturas y boletas enviadas a SUNAT (no anuladas).';
+  }
+  function openNotePicker(kind) {
+    pickerKind = kind;
+    $('#np-title').textContent = kind === 'nota_credito' ? 'Nueva nota de crédito' : 'Nueva nota de débito';
+    $('#np-q').value = '';
+    renderNotePicker();
+    $('#np-dialog').showModal();
+    $('#np-q').focus();
+    if (!historyLoaded && GR.sheetsConfigured) loadHistory();
+  }
+
   // ── SUNAT → Enviar comprobantes ──
   const SUNAT_EMPTY = {
     facturas: 'No hay facturas pendientes a enviar.',
@@ -964,7 +1067,14 @@
     document.addEventListener('grinser:tab', (event) => {
       if (event.detail.tab === 'facturacion') openTab();
       if (event.detail.tab === 'sunat') { renderSunat(); loadHistory(historyLoaded); }
+      if (NOTE_TABS[event.detail.tab]) { renderAllNotes(); loadHistory(historyLoaded); }
     });
+    document.querySelectorAll('[data-notes]').forEach((box) => {
+      const kind = box.dataset.notes;
+      box.querySelector('[data-note-q]').addEventListener('input', () => renderNotes(kind));
+      box.querySelector('[data-note-estado]').addEventListener('change', () => renderNotes(kind));
+    });
+    $('#np-q').addEventListener('input', renderNotePicker);
     $('#sunat-refresh').addEventListener('click', () => loadHistory(true));
     $('#sunat-send-all').addEventListener('click', sendAll);
     $('#n-form').addEventListener('submit', (e) => { e.preventDefault(); submitNote(); });
@@ -1067,6 +1177,13 @@
       if (t.dataset.billStatus) refreshStatus(t.dataset.billStatus, t);
       if (t.dataset.sunatSend) refreshStatus(t.dataset.sunatSend, t);
       if (t.dataset.note) openNote(t.dataset.note, t.dataset.noteRef);
+      if (t.dataset.noteNew) openNotePicker(t.dataset.noteNew);
+      if (t.hasAttribute('data-note-refresh')) loadHistory(true);
+      if (t.dataset.npPick) { const kind = pickerKind; $('#np-dialog').close(); openNote(kind, t.dataset.npPick); }
+      if (t.dataset.noteToggle) {
+        const row = document.getElementById(`note-detail-${t.dataset.noteToggle}`);
+        if (row) { row.hidden = !row.hidden; t.setAttribute('aria-expanded', String(!row.hidden)); }
+      }
       if (t.dataset.waSend) {
         const doc = history.find((item) => item.id === t.dataset.waSend);
         const phone = doc && window.prompt(`Número de WhatsApp del cliente para enviarle ${doc.id}:`, '');
