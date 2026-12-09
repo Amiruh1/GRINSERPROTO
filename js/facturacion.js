@@ -27,6 +27,7 @@
   let lines = [];
   let history = [];
   let historyLoaded = false;
+  let docFilter = ''; // RUC o DNI buscado en «Buscar comprobantes» ('' = todos)
   let historyLoading = false;
   let busy = false;
   let prefs = GR.read('facturacion_prefs', {}) || {};
@@ -61,10 +62,16 @@
       button.setAttribute('aria-selected', on);
     });
     const isLookup = next === 'consulta';
+    // La tabla «Comprobantes emitidos» solo se muestra en «Buscar comprobantes».
     $('#b-lookup-panel').hidden = !isLookup;
+    $('#b-history-panel').hidden = !isLookup;
     form().hidden = isLookup;
     $('#b-issued').hidden = true;
-    if (isLookup) { $('#b-lookup-num').focus(); return; }
+    if (isLookup) {
+      if (!historyLoaded && GR.sheetsConfigured) loadHistory();
+      $('#b-lookup-num').focus();
+      return;
+    }
 
     const config = TYPES[next];
     field('serie').value = (prefs.series && prefs.series[next]) || config.serie;
@@ -241,7 +248,7 @@
     try {
       const data = await lookup(field('docNumero').value);
       field('nombre').value = data.nombre;
-      if (data.direccion) field('direccion').value = data.direccion;
+      if (data.direccion) { field('direccion').value = data.direccion; field('direccion').dataset.auto = '1'; }
       if (type === 'guia' && data.direccion && !field('llegada_direccion').value) {
         field('llegada_direccion').value = data.direccion;
         if (data.ubigeo && !field('llegada_ubigeo').value) field('llegada_ubigeo').value = data.ubigeo;
@@ -271,45 +278,43 @@
     }
   }
 
-  async function runLookupPanel() {
+  // ── Buscar comprobantes por RUC / DNI del cliente (filtra la tabla «Comprobantes emitidos») ──
+
+  function renderDocFilterSummary() {
     const box = $('#b-lookup-result');
-    box.innerHTML = '<p class="muted">Consultando…</p>';
-    try {
-      const data = await lookup($('#b-lookup-num').value);
-      const text = statusText(data);
-      box.innerHTML = `
-        <div class="bill-person">
-          <span class="bill-person-icon">${GR.icon(data.tipo === 'RUC' ? 'briefcase' : 'user', 22)}</span>
-          <div>
-            <small>${GR.esc(data.tipo)} ${GR.esc(data.numero)}</small>
-            <b>${GR.esc(data.nombre)}</b>
-            ${data.direccion ? `<span>${GR.esc(data.direccion)}</span>` : ''}
-            ${text ? `<em class="bill-badge ${isRucOk(data) ? 'ok' : 'warn'}">${GR.esc(text)}</em>` : ''}
-          </div>
+    if (!docFilter) { box.innerHTML = ''; return; }
+    const found = history.filter((item) => String(item.cliente?.numero || '') === docFilter);
+    const label = docFilter.length === 11 ? 'RUC' : 'DNI';
+    const name = found.find((item) => item.cliente?.nombre)?.cliente.nombre || '';
+    box.innerHTML = `
+      <div class="bill-person">
+        <span class="bill-person-icon">${GR.icon(docFilter.length === 11 ? 'briefcase' : 'user', 22)}</span>
+        <div>
+          <small>${label} ${GR.esc(docFilter)}</small>
+          <b>${name ? GR.esc(name) : 'Sin comprobantes emitidos'}</b>
+          <span>${!historyLoaded ? 'Cargando comprobantes…' : found.length ? `${found.length} comprobante${found.length === 1 ? '' : 's'} emitido${found.length === 1 ? '' : 's'} a este cliente.` : `No hay comprobantes emitidos a este ${label}.`}</span>
         </div>
-        <div class="bill-person-actions">
-          ${data.tipo === 'RUC' ? '<button type="button" class="btn btn-primary btn-sm" data-use-person="factura">Emitir factura</button>' : '<button type="button" class="btn btn-primary btn-sm" data-use-person="boleta">Emitir boleta</button>'}
-          <button type="button" class="btn btn-sm" data-use-person="guia">Emitir guía de remisión</button>
-          <button type="button" class="btn btn-sm" data-copy-person>Copiar datos</button>
-        </div>`;
-      box.dataset.person = JSON.stringify(data);
-    } catch (error) {
-      box.innerHTML = `<p class="err">${GR.esc(error.message)}</p>`;
-      if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
-    }
+      </div>
+      <div class="bill-person-actions"><button type="button" class="btn btn-sm" data-clear-doc-filter>Ver todos los comprobantes</button></div>`;
   }
 
-  function usePerson(nextType) {
-    let data;
-    try { data = JSON.parse($('#b-lookup-result').dataset.person || 'null'); } catch (error) { data = null; }
-    if (!data) return;
-    setType(nextType);
-    setClient({ tipo: data.tipo, numero: data.numero, nombre: data.nombre, direccion: data.direccion || '' });
-    if (nextType === 'guia' && data.direccion && !field('llegada_direccion').value) {
-      field('llegada_direccion').value = data.direccion;
-      if (data.ubigeo) field('llegada_ubigeo').value = data.ubigeo;
+  function runLookupPanel() {
+    const clean = String($('#b-lookup-num').value || '').replace(/\D/g, '');
+    $('#b-lookup-num').value = clean;
+    if (clean && clean.length !== 8 && clean.length !== 11) {
+      $('#b-lookup-result').innerHTML = '<p class="err">Escribe un RUC de 11 dígitos o un DNI de 8 dígitos.</p>';
+      return;
     }
-    form().scrollIntoView({ behavior: 'smooth', block: 'start' });
+    docFilter = clean;
+    if (!historyLoaded && GR.sheetsConfigured) loadHistory();
+    renderHistory();
+  }
+
+  function clearDocFilter() {
+    docFilter = '';
+    $('#b-lookup-num').value = '';
+    renderHistory();
+    $('#b-lookup-num').focus();
   }
 
   function setClient({ tipo, numero = '', nombre = '', direccion = '', email = '' }) {
@@ -538,11 +543,19 @@
     if (lines.length < data.items.length) GR.toast('Se quitaron los servicios: la guía solo lleva bienes.');
   }
 
+  /** Vacía los datos del cliente (número, nombre, dirección y correo). */
+  function clearClient() {
+    ['docNumero', 'nombre', 'direccion', 'email'].forEach((name) => { field(name).value = ''; });
+    delete field('direccion').dataset.auto;
+    $('#b-doc-status').hidden = true;
+  }
+
   function clearForm(keepHeader = true) {
     const serie = field('serie').value;
     const fecha = field('fecha').value;
     const guide = ['partida_direccion', 'partida_ubigeo', 'transportista_ruc', 'transportista_nombre'].map((name) => [name, field(name).value]);
     form().reset();
+    delete field('direccion').dataset.auto;
     if (keepHeader) {
       field('serie').value = serie;
       field('fecha').value = fecha || today();
@@ -582,7 +595,9 @@
     const q = ($('#b-h-q').value || '').trim().toLowerCase();
     const tipo = $('#b-h-tipo').value;
     const list = history.filter((item) => (!tipo || item.tipo === tipo)
+      && (!docFilter || String(item.cliente?.numero || '') === docFilter)
       && (!q || `${item.id} ${item.cliente?.nombre} ${item.cliente?.numero} ${item.pedido}`.toLowerCase().includes(q)));
+    renderDocFilterSummary();
     $('#b-history').innerHTML = `
       <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th>SUNAT</th><th></th></tr></thead>
       <tbody>${list.length ? list.map((item) => {
@@ -900,9 +915,20 @@
     });
 
     document.querySelectorAll('[data-bill-type]').forEach((button) => button.addEventListener('click', () => {
-      if (button.dataset.billType !== 'consulta' && $('#b-issued').hidden === false) clearForm();
-      setType(button.dataset.billType);
+      const next = button.dataset.billType;
+      if (next !== 'consulta' && $('#b-issued').hidden === false) clearForm();
+      // Al pasar a otro tipo de documento (Boleta, Factura, Guía) se limpian los datos del cliente.
+      if (next !== 'consulta' && next !== type) clearClient();
+      setType(next);
     }));
+    // Si se borra el número de documento, se borra también el nombre (y la dirección que trajo la búsqueda).
+    field('docNumero').addEventListener('input', () => {
+      if (field('docNumero').value.trim()) return;
+      field('nombre').value = '';
+      if (field('direccion').dataset.auto) { field('direccion').value = ''; delete field('direccion').dataset.auto; }
+      $('#b-doc-status').hidden = true;
+    });
+    field('direccion').addEventListener('input', () => { delete field('direccion').dataset.auto; });
     field('docTipo').addEventListener('change', () => { syncDocInput(); $('#b-doc-status').hidden = true; });
     field('pago').addEventListener('change', syncPago);
     field('dias').addEventListener('input', () => { syncDueDate(); renderPending(); });
@@ -963,12 +989,7 @@
       if (t.dataset.print) { const doc = history.find((item) => item.id === t.dataset.print); if (doc) GR.imprimirComprobante(doc); }
       if (t.hasAttribute('data-print-issued') && lastIssued) GR.imprimirComprobante(lastIssued.invoice);
       if (t.dataset.nlineRemove) { noteLines = noteLines.filter((line) => line.key !== t.dataset.nlineRemove); renderNoteLines(); }
-      if (t.dataset.usePerson) usePerson(t.dataset.usePerson);
-      if (t.hasAttribute('data-copy-person')) {
-        const box = $('#b-lookup-result');
-        const text = box.querySelector('.bill-person div')?.innerText || '';
-        navigator.clipboard?.writeText(text).then(() => GR.toast('Datos copiados.'), () => GR.toast('No se pudo copiar.', 'error'));
-      }
+      if (t.hasAttribute('data-clear-doc-filter')) clearDocFilter();
       if (t.hasAttribute('data-issued-guide')) guideFromIssued();
       if (t.hasAttribute('data-issued-new')) clearForm();
       if (t.dataset.billOrder || t.dataset.guideOrder) {

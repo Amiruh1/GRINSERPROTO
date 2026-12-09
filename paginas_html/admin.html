@@ -115,14 +115,14 @@
             <button type="button" class="bill-type on" role="tab" aria-selected="true" data-bill-type="boleta"><i data-icon="file" data-size="18"></i><span><b>Boleta</b><small>Consumidor final</small></span></button>
             <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="factura"><i data-icon="bank" data-size="18"></i><span><b>Factura</b><small>Empresas con RUC</small></span></button>
             <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="guia"><i data-icon="truck" data-size="18"></i><span><b>Guía de remisión</b><small>Traslado de bienes</small></span></button>
-            <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="consulta"><i data-icon="search" data-size="18"></i><span><b>Buscar RUC / DNI</b><small>Datos de SUNAT y RENIEC</small></span></button>
+            <button type="button" class="bill-type" role="tab" aria-selected="false" data-bill-type="consulta"><i data-icon="search" data-size="18"></i><span><b>Buscar comprobantes</b><small>Por RUC o DNI del cliente</small></span></button>
           </div>
 
-          <!-- Consulta de RUC / DNI -->
+          <!-- Buscar comprobantes por RUC / DNI del cliente -->
           <div class="bill-card" id="b-lookup-panel" hidden>
             <form class="bill-lookup" id="b-lookup-form" novalidate>
-              <label>RUC o DNI<input id="b-lookup-num" inputmode="numeric" maxlength="11" placeholder="20601873223 o 12345678" autocomplete="off"></label>
-              <button type="submit" class="btn btn-primary"><i data-icon="search" data-size="16"></i> Buscar</button>
+              <label>RUC o DNI del cliente<input id="b-lookup-num" inputmode="numeric" maxlength="11" placeholder="20601873223 o 12345678" autocomplete="off"></label>
+              <button type="submit" class="btn btn-primary"><i data-icon="search" data-size="16"></i> Buscar comprobantes</button>
             </form>
             <div id="b-lookup-result" class="bill-lookup-result" aria-live="polite"></div>
           </div>
@@ -213,7 +213,7 @@
 
           <div class="bill-card bill-issued" id="b-issued" hidden></div>
 
-          <div class="sales-panel bill-history">
+          <div class="sales-panel bill-history" id="b-history-panel" hidden>
             <div class="sales-panel-head"><div><h3>Comprobantes emitidos</h3><p>Desde aquí descargas el PDF o el XML y revisas el estado en SUNAT.</p></div></div>
             <div class="sales-filters bill-history-filters">
               <label>Buscar<input id="b-h-q" type="search" placeholder="Número, cliente o documento"></label>
@@ -562,10 +562,10 @@
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
   <script src="../js/data.js?v=20261209-roles-filtro-1"></script>
   <script src="../js/auth.js?v=20261209-sin-demo-1"></script>
-  <script src="../js/admin.js?v=20261209-roles-filtro-1"></script>
+  <script src="../js/admin.js?v=20261209-buscar-comprobantes-1"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
   <script src="../js/comprobante-print.js?v=print-5"></script>
-  <script src="../js/facturacion.js?v=print-1"></script>
+  <script src="../js/facturacion.js?v=20261209-limpiar-cliente-1"></script>
   <script src="../js/import-excel.js?v=20261208-roles-1"></script>
 </body>
 </html>
