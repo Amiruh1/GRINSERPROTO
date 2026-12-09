@@ -27,6 +27,7 @@
   let lines = [];
   let history = [];
   let historyLoaded = false;
+  let clientPhone = ''; // teléfono del pedido de la tienda, para «Enviar por WhatsApp»
   let docFilter = ''; // RUC o DNI buscado en «Buscar comprobantes» ('' = todos)
   let historyLoading = false;
   let busy = false;
@@ -317,13 +318,14 @@
     $('#b-lookup-num').focus();
   }
 
-  function setClient({ tipo, numero = '', nombre = '', direccion = '', whatsapp = '' }) {
+  function setClient({ tipo, numero = '', nombre = '', direccion = '', email = '', whatsapp = '' }) {
     if ([...field('docTipo').options].some((option) => option.value === tipo)) field('docTipo').value = tipo;
     syncDocInput();
     if (!field('docNumero').disabled) field('docNumero').value = numero;
     field('nombre').value = nombre;
     field('direccion').value = direccion;
-    field('whatsapp').value = whatsapp;
+    field('email').value = email;
+    clientPhone = whatsapp; // se ofrece en «Enviar por WhatsApp» al emitir
     $('#b-doc-status').hidden = true;
   }
 
@@ -345,10 +347,10 @@
     field('pedido').value = order.id;
     const address = orderAddress(order);
     if (isInvoice) {
-      setClient({ tipo: 'RUC', numero: receipt.ruc || order.ruc, nombre: receipt.razon_social || order.razon_social || '', direccion: type === 'factura' ? '' : address, whatsapp: orderPhone(order) });
+      setClient({ tipo: 'RUC', numero: receipt.ruc || order.ruc, nombre: receipt.razon_social || order.razon_social || '', direccion: type === 'factura' ? '' : address, email: order.email || '', whatsapp: orderPhone(order) });
     } else {
       const dni = order.cliente?.dni || order.dni || '';
-      setClient({ tipo: dni ? 'DNI' : (type === 'guia' ? 'DNI' : 'VARIOS'), numero: dni, nombre: order.nombre || order.cliente?.nombre || '', direccion: address, whatsapp: orderPhone(order) });
+      setClient({ tipo: dni ? 'DNI' : (type === 'guia' ? 'DNI' : 'VARIOS'), numero: dni, nombre: order.nombre || order.cliente?.nombre || '', direccion: address, email: order.email || '', whatsapp: orderPhone(order) });
     }
     const catalog = GR.getProducts();
     lines = (order.items || []).filter((item) => item.nombre || item.id).map((item) => {
@@ -390,7 +392,7 @@
         numero: f.docNumero.value.trim(),
         nombre: f.nombre.value.trim(),
         direccion: f.direccion.value.trim(),
-        email: '', // el comprobante se envía por WhatsApp (botón tras emitir), no por correo
+        email: f.email.value.trim(), // si hay correo, Nubefact le envía el PDF y el XML al cliente
       },
       items: lines.map((line) => ({
         codigo: String(line.codigo || '').trim(),
@@ -520,7 +522,8 @@
     return [
       `Hola${invoice.cliente?.nombre ? ` ${invoice.cliente.nombre}` : ''}, te saludamos de Grinser.`,
       `Te enviamos tu ${label.toLowerCase()} ${invoice.id}${invoice.tipo === 'guia' ? '' : ` por ${GR.money(invoice.total)}`}.`,
-      pdf ? `Puedes verla y descargarla en PDF aquí:\n${pdf}` : 'En breve te compartimos el PDF.',
+      // Sin PDF de Nubefact (p. ej. pendiente de SUNAT) el mensaje va sin enlace y el PDF se adjunta a mano.
+      pdf ? `Puedes verla y descargarla en PDF aquí:\n${pdf}` : `Te adjunto tu ${label.toLowerCase()} en PDF.`,
       '¡Gracias por tu compra!',
     ].join('\n\n');
   }
@@ -528,13 +531,42 @@
   function sendWhatsApp(invoice, phone) {
     const number = phone == null ? '' : waNumber(phone);
     if (phone && !number) { GR.toast('Escribe un celular de 9 dígitos que empiece con 9.', 'error'); return false; }
-    window.open(`https://wa.me/${number}?text=${encodeURIComponent(waMessage(invoice))}`, '_blank', 'noopener');
+    const waUrl = `https://wa.me/${number}?text=${encodeURIComponent(waMessage(invoice))}`;
+    if (safeUrl(invoice.pdf)) {
+      window.open(waUrl, '_blank', 'noopener');
+      return true;
+    }
+    // Sin PDF de Nubefact: se descarga el PDF de Grinser para adjuntarlo. La pestaña de WhatsApp se abre
+    // ya (si se abriera después de generar el PDF, el navegador la bloquearía) y se dirige al chat al terminar.
+    const tab = window.open('', '_blank');
+    downloadPdf(invoice).finally(() => {
+      if (tab && !tab.closed) tab.location.href = waUrl;
+      else window.open(waUrl, '_blank', 'noopener');
+    });
     return true;
+  }
+
+  /** Descarga el comprobante en PDF con el diseño de Grinser (p. ej. F0012232_MARS.A.C.pdf). */
+  let pdfBusy = false;
+  async function downloadPdf(invoice) {
+    if (pdfBusy) return null;
+    pdfBusy = true;
+    GR.toast('Generando el PDF del comprobante…');
+    try {
+      const filename = await GR.descargarComprobantePdf(invoice);
+      GR.toast(`PDF descargado: ${filename}. Adjúntalo en el chat de WhatsApp.`);
+      return filename;
+    } catch (error) {
+      GR.toast(`No se pudo generar el PDF: ${error.message}`, 'error');
+      return null;
+    } finally {
+      pdfBusy = false;
+    }
   }
 
   let lastIssued = null;
   function showIssued(invoice, data) {
-    lastIssued = { invoice, data, whatsapp: field('whatsapp').value.trim() };
+    lastIssued = { invoice, data, whatsapp: clientPhone };
     const pdf = safeUrl(invoice.pdf);
     const xml = safeUrl(invoice.xml);
     const box = $('#b-issued');
@@ -549,10 +581,13 @@
       ${invoice.tipo !== 'baja' ? `<form class="bill-wa" id="b-wa-form" novalidate>
         <label>Número de WhatsApp del cliente<input id="b-wa-num" type="tel" inputmode="numeric" maxlength="15" placeholder="Ej. 987 654 321" value="${GR.esc(lastIssued.whatsapp)}" autocomplete="off"></label>
         <button type="submit" class="btn btn-wa btn-sm">${GR.waIcon(16)} Enviar por WhatsApp</button>
-        <small class="muted">Se abre WhatsApp con el mensaje y el enlace al PDF del comprobante.${pdf ? '' : ' Este comprobante aún no tiene PDF: se enviará cuando SUNAT lo acepte.'}</small>
+        <small class="muted">${pdf
+          ? 'Se abre WhatsApp con el mensaje y el enlace al PDF del comprobante.'
+          : `Este comprobante aún no tiene el PDF de Nubefact: el mensaje irá sin enlace y se descargará ${GR.esc(GR.nombreArchivoComprobante(invoice))} para que lo adjuntes en el chat.`}</small>
       </form>` : ''}
       <div class="bill-person-actions">
         <button type="button" class="btn btn-primary btn-sm" data-print-issued>${GR.icon('printer', 15)} Imprimir comprobante</button>
+        ${invoice.tipo !== 'baja' ? `<button type="button" class="btn btn-sm" data-pdf-issued>${GR.icon('download', 15)} Descargar PDF</button>` : ''}
         ${pdf ? `<a class="btn btn-sm" href="${GR.esc(pdf)}" target="_blank" rel="noopener">${GR.icon('download', 15)} PDF Nubefact</a>` : ''}
         ${xml ? `<a class="btn btn-sm" href="${GR.esc(xml)}" target="_blank" rel="noopener">${GR.icon('download', 15)} XML</a>` : ''}
         ${invoice.tipo !== 'guia' ? `<button type="button" class="btn btn-sm" data-issued-guide>${GR.icon('truck', 15)} Emitir guía para esta venta</button>` : ''}
@@ -578,7 +613,8 @@
 
   /** Vacía los datos del cliente (número, nombre, dirección y correo). */
   function clearClient() {
-    ['docNumero', 'nombre', 'direccion', 'whatsapp'].forEach((name) => { field(name).value = ''; });
+    ['docNumero', 'nombre', 'direccion', 'email'].forEach((name) => { field(name).value = ''; });
+    clientPhone = '';
     delete field('direccion').dataset.auto;
     $('#b-doc-status').hidden = true;
   }
@@ -588,6 +624,7 @@
     const fecha = field('fecha').value;
     const guide = ['partida_direccion', 'partida_ubigeo', 'transportista_ruc', 'transportista_nombre'].map((name) => [name, field(name).value]);
     form().reset();
+    clientPhone = '';
     delete field('direccion').dataset.auto;
     if (keepHeader) {
       field('serie').value = serie;
@@ -645,7 +682,8 @@
           <td><span class="bill-badge ${GR.esc(item.estado)}" title="${GR.esc(item.descripcion || '')}">${GR.esc(STATUS[item.estado] || item.estado)}</span></td>
           <td class="actions">
             ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-print="${GR.esc(item.id)}" aria-label="Imprimir ${GR.esc(item.id)}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button>` : ''}
-            ${item.tipo !== 'baja' && safeUrl(item.pdf) ? `<button type="button" class="icon-btn" data-wa-send="${GR.esc(item.id)}" aria-label="Enviar ${GR.esc(item.id)} por WhatsApp" title="Enviar por WhatsApp">${GR.waIcon(16)}</button>` : ''}
+            ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-pdf-download="${GR.esc(item.id)}" aria-label="Descargar ${GR.esc(item.id)} en PDF" title="Descargar PDF (diseño Grinser)">${GR.icon('file', 16)}</button>` : ''}
+            ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-wa-send="${GR.esc(item.id)}" aria-label="Enviar ${GR.esc(item.id)} por WhatsApp" title="${safeUrl(item.pdf) ? 'Enviar por WhatsApp' : 'Enviar por WhatsApp (sin PDF de Nubefact: adjúntalo a mano)'}">${GR.waIcon(16)}</button>` : ''}
             ${pdf ? `<a class="icon-btn" href="${GR.esc(pdf)}" target="_blank" rel="noopener" aria-label="PDF de Nubefact de ${GR.esc(item.id)}" title="PDF de Nubefact">${GR.icon('download', 16)}</a>` : ''}
             ${xml ? `<a class="icon-btn" href="${GR.esc(xml)}" target="_blank" rel="noopener" aria-label="XML de ${GR.esc(item.id)}" title="XML">${GR.icon('download', 16)}</a>` : ''}
             ${item.estado !== 'aceptada' && item.estado !== 'anulada' ? `<button type="button" class="icon-btn" data-bill-status="${GR.esc(item.id)}" aria-label="Consultar estado de ${GR.esc(item.id)} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
@@ -1034,6 +1072,8 @@
         const phone = doc && window.prompt(`Número de WhatsApp del cliente para enviarle ${doc.id}:`, '');
         if (doc && phone != null) sendWhatsApp(doc, phone.trim() || null);
       }
+      if (t.dataset.pdfDownload) { const doc = history.find((item) => item.id === t.dataset.pdfDownload); if (doc) downloadPdf(doc); }
+      if (t.hasAttribute('data-pdf-issued') && lastIssued) downloadPdf(lastIssued.invoice);
       if (t.dataset.print) { const doc = history.find((item) => item.id === t.dataset.print); if (doc) GR.imprimirComprobante(doc); }
       if (t.hasAttribute('data-print-issued') && lastIssued) GR.imprimirComprobante(lastIssued.invoice);
       if (t.dataset.nlineRemove) { noteLines = noteLines.filter((line) => line.key !== t.dataset.nlineRemove); renderNoteLines(); }

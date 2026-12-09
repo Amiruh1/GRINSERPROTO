@@ -102,7 +102,8 @@
   }
 
 
-  function build(doc) {
+  // opts.pdf: versión para generar el PDF (sin barra de botones ni diálogo de impresión).
+  function build(doc, opts = {}) {
     const p = doc.impresion || {};
     const tipo = doc.tipo;
     const isGuide = tipo === 'guia';
@@ -241,7 +242,7 @@
   .warn { margin: 8px 0 0; padding: 6px 8px; border: 1px solid #f0b429; background: #fff8e6; color: #7a4b00; font-weight: 700; text-align: center; }
   .void { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
 </style></head><body>
-<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>
+${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; min-height: 278mm; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
 <div class="page">
   ${doc.estado === 'anulada' ? '<div class="void">ANULADO</div>' : ''}
   <div class="top">
@@ -284,14 +285,95 @@
     </div>
   </div>
 </div>
-<script>
+${opts.pdf ? '' : `<script>
   // Espera a que carguen las imágenes y abre el diálogo de impresión.
   window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
-</script>
+</script>`}
 </body></html>`;
   }
 
   GR.comprobanteHtml = build;
+
+  // ── Descargar el comprobante en PDF (mismo diseño, sin abrir la ventana de impresión) ──
+  // html2pdf.js (html2canvas + jsPDF) se carga dentro de un iframe oculto solo cuando se usa.
+  const HTML2PDF_URL = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js';
+
+  /**
+   * Nombre del archivo PDF:
+   *  · Cliente con DNI → «B00145_77231344.pdf» (número del comprobante sin guion + DNI).
+   *  · Cliente con RUC → «F0012232_MARS.A.C.pdf» (número + razón social sin espacios ni tildes).
+   *  · Clientes varios (sin documento) → «BoletadeVenta_GRINSER.pdf», «FACTURA_GRINSER.pdf», «GUIA_GRINSER.pdf»…
+   */
+  const GENERIC_PDF_NAMES = {
+    boleta: 'BoletadeVenta_GRINSER', factura: 'FACTURA_GRINSER', guia: 'GUIA_GRINSER',
+    nota_credito: 'NotadeCredito_GRINSER', nota_debito: 'NotadeDebito_GRINSER',
+  };
+  GR.nombreArchivoComprobante = (doc) => {
+    const id = String(doc.id || `${doc.serie}-${doc.numero}`).replace(/[^A-Za-z0-9]/g, '');
+    const cliente = doc.cliente || {};
+    const numero = String(cliente.numero || '').replace(/\D/g, '');
+    const generic = `${GENERIC_PDF_NAMES[doc.tipo] || 'COMPROBANTE_GRINSER'}.pdf`;
+    if (cliente.tipo === 'VARIOS' || !numero) return generic;
+    if (cliente.tipo === 'RUC' || numero.length === 11) {
+      const razon = String(cliente.nombre || '')
+        .normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+        .replace(/[\\/:*?"<>|\s]+/g, '').replace(/^\.+|\.+$/g, '').slice(0, 80);
+      return `${id}_${razon || numero}.pdf`;
+    }
+    return `${id}_${numero}.pdf`;
+  };
+
+  function renderPdfFrame(doc) {
+    return new Promise((resolve, reject) => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.tabIndex = -1;
+      frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;visibility:hidden;';
+      document.body.appendChild(frame);
+      const fdoc = frame.contentDocument;
+      fdoc.open();
+      fdoc.write(build(doc, { pdf: true }).replace('</body>', `<script src="${HTML2PDF_URL}"><\/script></body>`));
+      fdoc.close();
+      const started = Date.now();
+      (function wait() {
+        const win = frame.contentWindow;
+        const images = [...fdoc.images];
+        if (win && win.html2pdf && fdoc.readyState === 'complete' && images.every((img) => img.complete)) return resolve(frame);
+        if (Date.now() - started > 25000) {
+          frame.remove();
+          return reject(new Error(win && win.html2pdf ? 'Las imágenes del comprobante tardaron demasiado.' : 'No se pudo cargar el generador de PDF. Revisa tu conexión.'));
+        }
+        setTimeout(wait, 150);
+      })();
+    });
+  }
+
+  /** Genera el PDF y lo descarga. Devuelve el nombre del archivo. */
+  GR.descargarComprobantePdf = async (doc) => {
+    const frame = await renderPdfFrame(doc);
+    try {
+      const win = frame.contentWindow;
+      const blob = await win.html2pdf().set({
+        margin: 8,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.items tr', '.notes', '.bottom', '.legal', '.pts'] },
+      }).from(win.document.querySelector('.page')).outputPdf('blob');
+      const filename = GR.nombreArchivoComprobante(doc);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return filename;
+    } finally {
+      frame.remove();
+    }
+  };
   GR.imprimirComprobante = (doc) => {
     const win = window.open('', '_blank');
     if (!win) { GR.toast('Permite las ventanas emergentes para imprimir el comprobante.', 'error'); return; }
