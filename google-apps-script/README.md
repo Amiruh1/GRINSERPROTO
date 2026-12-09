@@ -9,6 +9,10 @@ Este Apps Script publica productos y categorías, recibe perfiles de clientes y 
 3. En el editor, ejecuta `setupGrinserSheets` y acepta los permisos. Se crearán las pestañas **Productos**, **Categorias**, **Clientes**, **Usuarios**, **Eventos** y **Pedidos** con sus encabezados y datos iniciales. La pestaña **Usuarios** debe permanecer privada.
    `setupGrinserSheets` también crea el administrador por defecto **nico@grinsersac.com** si existe la propiedad del script `ADMIN_INICIAL` (`salt:hash`); la propiedad se borra sola al crear la cuenta. Si la hoja ya estaba preparada, ejecuta solo `crearAdminPorDefecto`.
 
+### Direcciones de envío
+
+Las direcciones que cada cliente guarda en el checkout se almacenan en la columna `direcciones` de **Usuarios** (lista JSON, máximo 10 por cuenta), así el cliente las ve en cualquier dispositivo donde inicie sesión. La columna se agrega sola la primera vez que alguien guarda una dirección (o al ejecutar `setupGrinserSheets`). Las direcciones que ya estaban solo en el navegador de un cliente se suben a su cuenta la próxima vez que abra el checkout.
+
 ### Protección de contraseñas
 
 La pestaña **Usuarios** no guarda la contraseña ni el verificador que envía el navegador, sino un sello HMAC-SHA-256 (`v2:…`) hecho con una clave secreta que se crea sola en **Configuración del proyecto → Propiedades del script** como `GRINSER_PASSWORD_PEPPER`. Sin esa clave, lo que hay en la hoja no sirve para iniciar sesión ni para adivinar contraseñas.

@@ -93,7 +93,7 @@ function cleanSpecs_(list) {
 }
 const CATEGORY_HEADERS = ['id', 'nombre', 'icon'];
 const CLIENT_HEADERS = ['id', 'nombre', 'email', 'telefono', 'creado'];
-const USER_HEADERS = ['id', 'nombre', 'email', 'telefono', 'password_salt', 'password_hash', 'rol', 'activo', 'creado', 'dni'];
+const USER_HEADERS = ['id', 'nombre', 'email', 'telefono', 'password_salt', 'password_hash', 'rol', 'activo', 'creado', 'dni', 'direcciones'];
 const EVENT_HEADERS = ['id', 'habilitado', 'modo', 'evento_manual'];
 const DEFAULT_EVENT_MODE = 'automatic';
 const DEFAULT_MANUAL_EVENT = 'navidad';
@@ -373,6 +373,12 @@ function doPost(event) {
     }
     if (parameters.action === 'register-user') return registerUser_(parameters, nonce);
     if (parameters.action === 'login-user') return loginUser_(parameters, nonce);
+    if (parameters.action === 'get-addresses') {
+      return registrationResult_(nonce, true, 'Direcciones.', { direcciones: userAddresses_(parameters, null) });
+    }
+    if (parameters.action === 'save-addresses') {
+      return registrationResult_(nonce, true, 'Direcciones guardadas.', { direcciones: userAddresses_(parameters, parameters.direcciones) });
+    }
     if (parameters.action === 'save-checkout-profile') {
       return registrationResult_(nonce, true, 'Perfil guardado.', { profile: saveCheckoutProfile_(parameters) });
     }
@@ -652,6 +658,57 @@ function saveCheckoutProfile_(parameters) {
   dniCell.setNumberFormat('@').setValue(dni);
   SpreadsheetApp.flush();
   return { dni: dni, telefono: phone };
+}
+
+// ── Libreta de direcciones de cada cuenta (columna «direcciones» de Usuarios, como JSON) ──
+const MAX_ADDRESSES = 10;
+const ADDRESS_FIELDS = {
+  alias: 60, destinatario: 120, direccion_linea1: 220, distrito: 100, provincia: 100,
+  departamento: 100, codigo_postal: 20, referencia: 220,
+};
+
+function cleanAddresses_(value) {
+  let hasDefault = false;
+  return parseList_(value)
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry) => {
+      const address = { id: /^[A-Za-z0-9_-]{1,60}$/.test(String(entry.id || '')) ? String(entry.id) : 'dir-' + Utilities.getUuid().slice(0, 8) };
+      Object.keys(ADDRESS_FIELDS).forEach((field) => {
+        address[field] = String(entry[field] == null ? '' : entry[field]).trim().slice(0, ADDRESS_FIELDS[field]);
+      });
+      address.predeterminada = entry.predeterminada === true && !hasDefault;
+      if (address.predeterminada) hasDefault = true;
+      return address;
+    })
+    .filter((address) => address.direccion_linea1)
+    .slice(0, MAX_ADDRESSES);
+}
+
+/** Lee (incoming = null) o reemplaza las direcciones de la cuenta con sesión activa. */
+function userAddresses_(parameters, incoming) {
+  const email = sessionEmail_(parameters.sessionToken);
+  if (incoming != null && String(incoming).length > 20000) throw new Error('Hay demasiadas direcciones guardadas.');
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  ensureSheet_(spreadsheet, SHEETS.users, USER_HEADERS, []); // agrega la columna «direcciones» si falta
+  const sheet = userSheet_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const lastRow = sheet.getLastRow();
+    const rows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
+    const rowIndex = rows.findIndex((values) => String(values[2] || '').trim().toLowerCase() === email);
+    if (rowIndex < 0 || !(rows[rowIndex][7] === true || String(rows[rowIndex][7]).toLowerCase() === 'true')) {
+      throw new Error('La sesión no es válida. Cierra sesión e inicia nuevamente.');
+    }
+    const column = USER_HEADERS.indexOf('direcciones');
+    if (incoming == null) return cleanAddresses_(rows[rowIndex][column]);
+    const list = cleanAddresses_(incoming);
+    sheet.getRange(rowIndex + 2, column + 1).setNumberFormat('@').setValue(JSON.stringify(list));
+    SpreadsheetApp.flush();
+    return list;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function sessionEmail_(token) {

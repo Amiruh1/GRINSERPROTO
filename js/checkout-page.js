@@ -46,10 +46,42 @@
   }
   const f = { metodo: PAY_METHODS[PAY_METHODS.length - 1].id, addr: '', nombre: '', dni: '', telefono: '', tipo_comprobante: 'boleta', ruc: '', razon_social: '', notas: '' };
 
-  // ── Direcciones guardadas (en este navegador, por usuario) ─────────────
+  // ── Direcciones guardadas ──────────────────────────────────────────────
+  // Se guardan en la cuenta (pestaña Usuarios de Google Sheets) y se copian en este navegador
+  // para mostrarlas al instante. Sin Google Sheets (modo local) quedan solo en el navegador.
   const addrKey = () => `direcciones_${user.id}`;
   const getAddrs = () => GR.read(addrKey(), []);
-  const saveAddrs = (list) => GR.write(addrKey(), list);
+  const syncsWithAccount = () => Boolean(GR.sheetsConfigured && user && user.sessionToken);
+  function pushAddrs(list) {
+    if (!syncsWithAccount()) return Promise.resolve();
+    return GR.saveAddressesToSheets(user.sessionToken, list).catch((error) => {
+      GR.toast(`La dirección quedó guardada en este navegador, pero no en tu cuenta: ${error.message}`, 'error');
+    });
+  }
+  const saveAddrs = (list) => { GR.write(addrKey(), list); return pushAddrs(list); };
+
+  // Trae las direcciones de la cuenta. Si la cuenta aún no tiene y este navegador sí, las sube.
+  let addrsLoadedFor = null;
+  async function loadAccountAddrs() {
+    if (!syncsWithAccount() || addrsLoadedFor === user.id) return;
+    addrsLoadedFor = user.id;
+    const owner = user.id;
+    try {
+      const result = await GR.getAddressesFromSheets(user.sessionToken);
+      const remote = (result.data && Array.isArray(result.data.direcciones)) ? result.data.direcciones : null;
+      if (!remote || !user || user.id !== owner) return;
+      const local = getAddrs();
+      if (remote.length) {
+        GR.write(addrKey(), remote);
+        if (!remote.some((a) => a.id === f.addr)) f.addr = (remote.find((a) => a.predeterminada) || remote[0]).id;
+        if (step < 3) render();
+      } else if (local.length) {
+        pushAddrs(local);
+      }
+    } catch (error) {
+      addrsLoadedFor = null; // se reintenta en el siguiente cambio de sesión; mientras, se usan las del navegador
+    }
+  }
 
   // ── Pasos y resumen ────────────────────────────────────────────────────
   function stepper() {
@@ -667,6 +699,7 @@
         if (!addrs.some((a) => a.id === f.addr)) f.addr = (addrs.find((a) => a.predeterminada) || addrs[0])?.id || '';
       }
       render();
+      if (user) loadAccountAddrs();
     };
     init();
     GR.dataReady.then(() => { if (step < 3) render(); });

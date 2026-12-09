@@ -1281,6 +1281,11 @@
     action: 'login-user', email, passwordSalt, passwordHash,
   });
 
+  GR.getAddressesFromSheets = (sessionToken) => postToSheets({ action: 'get-addresses', sessionToken });
+  GR.saveAddressesToSheets = (sessionToken, direcciones) => postToSheets({
+    action: 'save-addresses', sessionToken, direcciones: JSON.stringify(direcciones),
+  });
+
   GR.saveCheckoutProfileToSheets = (sessionToken, dni, telefono) => postToSheets({
     action: 'save-checkout-profile', sessionToken, dni, telefono,
   });
