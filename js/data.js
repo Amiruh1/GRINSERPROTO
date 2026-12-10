@@ -795,6 +795,7 @@
     ricoh: 'img/marcas/ricoh.png',
     'konica minolta': 'img/marcas/konica-minolta.png',
     canon: 'img/marcas/canon.png',
+    kyocera: 'img/marcas/kyocera.png',
     hp: 'img/marcas/hp.png',
     'hewlett packard': 'img/marcas/hp.png',
   };
