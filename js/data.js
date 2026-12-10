@@ -16,6 +16,9 @@
     'Todos los productos': 'All products',
     'Todos los productos encontrados': 'All products found',
     'Categorías': 'Categories',
+    'Tipo de copiadora': 'Copier type',
+    'Selecciona el tipo': 'Select a type',
+    'Monocromática': 'Monochrome',
     'Mi cuenta': 'My account',
     'Iniciar sesión': 'Sign in',
     'Cerrar sesión': 'Sign out',
@@ -959,6 +962,7 @@
     const specs = GR.specsOf(product);
     const spec = (name) => (specs.find((s) => plain(s.nombre) === name) || {}).valor || '';
     if (!/recarga/.test(plain(`${product.nombre} ${spec('tipo de producto')}`))) return null;
+    if (!/^(a )?color$/.test(plain(spec('tipo de copiadora')))) return null;
     const source = plain(spec('color') || product.nombre);
     const hit = TONER_COLOR_WORDS.find(([, re]) => re.test(source));
     return hit ? hit[0] : null;

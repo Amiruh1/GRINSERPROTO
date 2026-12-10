@@ -25,7 +25,7 @@
       <div class="wrap hdr-nav-in">
         <div class="cat-menu">
           <button type="button" id="cat-toggle" class="cat-toggle" aria-expanded="false" aria-controls="cat-drop">
-            ${GR.icon('menu', 18)}<span>Categorías</span>${GR.icon('chevron-down', 16)}
+            ${GR.icon('menu', 18)}<span>Productos</span>${GR.icon('chevron-down', 16)}
           </button>
           <div id="cat-drop" class="cat-drop" hidden></div>
         </div>
@@ -36,15 +36,6 @@
           <li><a href="${GR.pagePath('servicio-tecnico.html')}">Servicio Técnico</a></li>
           <li><a href="${GR.pagePath('repuestos-insumos.html')}">Repuestos e Insumos</a></li>
           <li><a href="${GR.pagePath('copia-express.html')}">Copia Express</a></li>
-          <li class="nav-product">
-            <button type="button" class="nav-product-toggle" aria-expanded="false" aria-controls="nav-product-drop">
-              Productos ${GR.icon('chevron-down', 15)}
-            </button>
-            <div class="nav-product-drop" id="nav-product-drop" hidden>
-              <a href="${GR.pagePath('productos.html')}">${GR.icon('grid', 17)}Ver todos los productos</a>
-              ${GR.CATEGORIAS.map((category) => `<a href="${GR.pagePath('productos.html')}?categoria=${encodeURIComponent(category.id)}">${GR.icon(category.icon, 17)}${GR.esc(category.nombre)}</a>`).join('')}
-            </div>
-          </li>
         </ul>
         <a href="${GR.pagePath('carrito.html')}" id="cart-btn" class="cart-pill" aria-label="Abrir carrito">
           <span class="cart-ic">${GR.icon('cart', 20)}<b id="cart-count">0</b></span>
@@ -87,6 +78,30 @@
   GR.setLanguage(GR.getLanguage());
 
   const userArea = document.querySelector('#user-area');
+  const catDrop = document.querySelector('#cat-drop');
+  const catToggle = document.querySelector('#cat-toggle');
+  const renderCategories = () => {
+    const categories = [...GR.CATEGORIAS];
+    GR.getProducts().forEach((product) => {
+      if (product.categoria && !categories.some((category) => category.id === product.categoria)) {
+        categories.push(GR.cat(product.categoria));
+      }
+    });
+    const products = GR.getProducts().filter((product) => product.activo !== false);
+    catDrop.innerHTML = `${categories.map((category) => `
+      <a href="${GR.pagePath('productos.html')}?categoria=${encodeURIComponent(category.id)}">
+        ${GR.icon(category.icon, 18)}<span>${GR.esc(category.nombre)}</span>
+        <small>${products.filter((product) => product.categoria === category.id).length}</small>
+      </a>`).join('')}
+      <a href="${GR.pagePath('productos.html')}?categoria=ofertas" class="hot">${GR.icon('percent', 18)}<span>Ofertas</span>
+        <small>${products.filter(GR.enOferta).length}</small>
+      </a>
+      <a class="cat-drop-all" href="${GR.pagePath('productos.html')}">${GR.icon('grid', 18)}<span>Ver catálogo</span>${GR.icon('arrow-right', 16)}</a>`;
+  };
+  const closeCategories = () => {
+    catDrop.hidden = true;
+    catToggle.setAttribute('aria-expanded', 'false');
+  };
   const renderUser = () => {
     const user = GR.currentUser();
     if (!user) {
@@ -151,13 +166,6 @@
     }).join('');
   };
 
-  const closeMenus = () => {
-    document.querySelector('#cat-drop').hidden = true;
-    document.querySelector('#cat-toggle').setAttribute('aria-expanded', 'false');
-    document.querySelector('#nav-product-drop').hidden = true;
-    document.querySelector('.nav-product-toggle').setAttribute('aria-expanded', 'false');
-  };
-
   document.addEventListener('DOMContentLoaded', async () => {
     await GR.authReady;
     const company = GR.EMPRESA;
@@ -168,51 +176,26 @@
     document.querySelector('#f-mail').textContent = company.correo;
     document.querySelector('#f-mail').href = `mailto:${company.correo}`;
     document.querySelectorAll('.wa-text-link').forEach((link) => { link.href = GR.waLink(); });
-    const renderCategories = () => {
-      const categories = [...GR.CATEGORIAS];
-      for (const product of GR.getProducts()) {
-        if (!categories.some((category) => category.id === product.categoria)) categories.push(GR.cat(product.categoria));
-      }
-      document.querySelector('#cat-drop').innerHTML = categories.map((category) =>
-        `<button type="button" data-category="${GR.esc(category.id)}">${GR.icon(category.icon, 18)}<span>${GR.esc(category.nombre)}</span></button>`,
-      ).join('') + `<a href="${GR.appPath('index.html?categoria=ofertas#tienda')}" class="hot">${GR.icon('percent', 18)}<span>Ofertas</span></a>`;
-    };
     renderCategories();
     GR.dataReady.then(() => { renderCategories(); renderCartSummary(); });
     renderUser();
     renderCartSummary();
     renderStores();
 
-    document.querySelector('#cat-toggle').addEventListener('click', () => {
-      const drop = document.querySelector('#cat-drop');
-      const open = drop.hidden;
-      closeMenus();
-      drop.hidden = !open;
-      document.querySelector('#cat-toggle').setAttribute('aria-expanded', open);
-    });
-    document.querySelector('.nav-product-toggle').addEventListener('click', () => {
-      const drop = document.querySelector('#nav-product-drop');
-      const open = drop.hidden;
-      closeMenus();
-      drop.hidden = !open;
-      document.querySelector('.nav-product-toggle').setAttribute('aria-expanded', open);
+    catToggle.addEventListener('click', () => {
+      const open = catDrop.hidden;
+      closeCategories();
+      catDrop.hidden = !open;
+      catToggle.setAttribute('aria-expanded', String(open));
     });
     document.addEventListener('click', (event) => {
       const target = event.target.closest('button, a');
       if (target?.hasAttribute('data-login')) GR.openAuth('login');
       if (target?.hasAttribute('data-logout')) GR.logout();
-      if (target?.dataset.category) location.href = `${GR.pagePath('productos.html')}?categoria=${encodeURIComponent(target.dataset.category)}`;
-      if (!event.target.closest('.cat-menu')) {
-        document.querySelector('#cat-drop').hidden = true;
-        document.querySelector('#cat-toggle').setAttribute('aria-expanded', 'false');
-      }
-      if (!event.target.closest('.nav-product')) {
-        document.querySelector('#nav-product-drop').hidden = true;
-        document.querySelector('.nav-product-toggle').setAttribute('aria-expanded', 'false');
-      }
+      if (!event.target.closest('.cat-menu')) closeCategories();
     });
     window.addEventListener('gr:session', renderUser);
-    GR.subscribeCatalogUpdates(renderCartSummary); // los precios cambian al iniciar sesión como técnico o distribuidor
+    GR.subscribeCatalogUpdates(() => { renderCategories(); renderCartSummary(); });
     window.addEventListener('storage', (event) => {
       if (event.key === 'grinser_carrito' || event.key === 'grinser_productos') renderCartSummary();
     });

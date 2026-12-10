@@ -1295,6 +1295,7 @@ function tonerRefillColor_(row) {
     return found ? String(found.valor || '').trim() : '';
   };
   if (!/recarga/.test(plainText_(row.nombre + ' ' + spec('tipo de producto')))) return null;
+  if (!/^(a )?color$/.test(plainText_(spec('tipo de copiadora')))) return null;
   const source = plainText_(spec('color') || row.nombre);
   const hit = TONER_COLOR_WORDS_.find((entry) => entry[1].test(source));
   return hit ? hit[0] : null;

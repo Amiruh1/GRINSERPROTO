@@ -65,6 +65,7 @@
       const seen = new Set();
       GR.specsOf(product).forEach((spec) => {
         const key = norm(spec.nombre);
+        if (key === 'marca') return;
         if (!byName.has(key)) byName.set(key, { key, label: spec.nombre, products: 0, values: new Map() });
         const facet = byName.get(key);
         if (!seen.has(key)) { facet.products += 1; seen.add(key); }

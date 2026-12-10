@@ -34,7 +34,6 @@
     if (!isSection) { categoryWasSelected = true; state.cat = nav; renderChips(); renderGrid(); }
     renderNav();
     closeCatDrop();
-    closeNavProducts();
     const sel = isSection ? SECTIONS[nav] : '#tienda';
     const target = sel ? $(sel) : document.body;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -83,17 +82,20 @@
   }
 
   function renderCatDrop() {
-    $('#cat-drop').innerHTML = `
-      ${GR.CATEGORIAS.map((c) => `<button type="button" data-nav="${c.id}">${GR.icon(c.icon, 18)}<span>${GR.esc(c.nombre)}</span><small>${countOf(c.id)}</small></button>`).join('')}
-      <button type="button" data-nav="ofertas" class="hot">${GR.icon('percent', 18)}<span>Ofertas</span><small>${countOf('ofertas')}</small></button>`;
+    const categories = [...GR.CATEGORIAS];
+    products.forEach((product) => {
+      if (product.categoria && !categories.some((category) => category.id === product.categoria)) {
+        categories.push(GR.cat(product.categoria));
+      }
+    });
+    $('#cat-drop').innerHTML = `${categories.map((category) => `
+      <a href="${GR.pagePath('productos.html')}?categoria=${encodeURIComponent(category.id)}">
+        ${GR.icon(category.icon, 18)}<span>${GR.esc(category.nombre)}</span><small>${countOf(category.id)}</small>
+      </a>`).join('')}
+      <a href="${GR.pagePath('productos.html')}?categoria=ofertas" class="hot">${GR.icon('percent', 18)}<span>Ofertas</span><small>${countOf('ofertas')}</small></a>
+      <a class="cat-drop-all" href="${GR.pagePath('productos.html')}">${GR.icon('grid', 18)}<span>Ver catálogo</span>${GR.icon('arrow-right', 16)}</a>`;
   }
   const closeCatDrop = () => { $('#cat-drop').hidden = true; $('#cat-toggle').setAttribute('aria-expanded', 'false'); };
-  const closeNavProducts = () => {
-    const drop = $('#nav-product-drop');
-    const toggle = $('.nav-product-toggle');
-    if (drop) drop.hidden = true;
-    if (toggle) toggle.setAttribute('aria-expanded', 'false');
-  };
 
   function renderCatCards() {
     const cards = $('#cat-cards');
@@ -161,7 +163,7 @@
     $('#shop-title').textContent = titulo;
     $('#result-info').textContent = `${list.length} producto${list.length === 1 ? '' : 's'}${state.q.trim() ? ` para «${state.q.trim()}»` : ''}`;
     $('#grid').innerHTML = list.length ? list.map(card).join('')
-      : `<div class="empty">${GR.icon('search', 34)}<p>No encontramos productos con esos filtros.</p><button type="button" class="btn" data-reset>Ver todo el catálogo</button></div>`;
+      : `<div class="empty">${GR.icon('search', 34)}<p>No encontramos productos con esos filtros.</p><a class="btn" href="${GR.pagePath('productos.html')}">Ver todo el catálogo</a></div>`;
   }
 
   function renderCatalogUpdate() {
@@ -456,19 +458,11 @@
     $('#cat-toggle').addEventListener('click', () => {
       const open = $('#cat-drop').hidden;
       $('#cat-drop').hidden = !open;
-      $('#cat-toggle').setAttribute('aria-expanded', open);
-    });
-    $('.nav-product-toggle').addEventListener('click', () => {
-      const drop = $('#nav-product-drop');
-      const open = drop.hidden;
-      closeCatDrop();
-      drop.hidden = !open;
-      $('.nav-product-toggle').setAttribute('aria-expanded', open);
+      $('#cat-toggle').setAttribute('aria-expanded', String(open));
     });
 
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.cat-menu')) closeCatDrop();
-      if (!e.target.closest('.nav-product')) closeNavProducts();
       if (!e.target.closest('.user-menu')) document.querySelectorAll('.user-menu[open]').forEach((d) => d.removeAttribute('open'));
       const t = e.target.closest('button, a');
       if (!t) return;
@@ -486,7 +480,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!$('#cart').hidden) closeCart();
-      closeCatDrop(); closeNavProducts();
+      closeCatDrop();
     });
 
     window.addEventListener('gr:session', () => { renderUser(); renderCart(); renderGrid(); });

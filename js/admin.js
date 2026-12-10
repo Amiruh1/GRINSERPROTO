@@ -318,7 +318,12 @@
     $('#p-err').textContent = '';
     for (const k of ['nombre', 'sku', 'marca', 'precio', 'stock', 'descripcion', 'imagen', 'garantia']) f.elements[k].value = p[k] ?? '';
     galleryDraft = GR.imagesOf(p);
-    specsDraft = GR.specsOf(p).map((spec) => ({ ...spec }));
+    specsDraft = GR.specsOf(p)
+      .filter((spec) => spec.nombre.toLocaleLowerCase('es') !== 'marca')
+      .map((spec) => ({ ...spec }));
+    if (p.categoria === 'toner' && !specsDraft.some((spec) => spec.nombre.toLocaleLowerCase('es') === 'tipo de copiadora')) {
+      specsDraft.push({ grupo: 'Impresión', nombre: 'Tipo de copiadora', valor: '', categoryDefault: true });
+    }
     selectedSpecCategory = p.categoria || '';
     $('#pf-gal-url').value = '';
     $('#pf-image-file').value = '';
@@ -367,7 +372,6 @@
       'Gramaje máximo de papel',
     ],
     plotter: [
-      'Marca',
       'Modelo',
       'Tecnología',
       'Color/B&N',
@@ -379,9 +383,9 @@
       'Funciones',
     ],
     toner: [
-      'Marca',
       'Código de producto',
       'Color',
+      'Tipo de copiadora',
       'Presentación',
       'Tipo de producto',
       'Modelos compatibles',
@@ -552,17 +556,28 @@
   function renderSpecsDraft() {
     $('#spec-groups').innerHTML = [...new Set([...SPEC_GROUPS, ...products.flatMap((x) => GR.specsOf(x).map((spec) => spec.grupo))])]
       .filter(Boolean).map((g) => `<option value="${GR.esc(g)}"></option>`).join('');
-    $('#pf-specs').innerHTML = specsDraft.map((spec, i) => `
-      <div class="pm-spec-row">
-        <input class="pm-input" list="spec-groups" placeholder="Grupo (ej. Impresión)" value="${GR.esc(spec.grupo)}" data-spec-i="${i}" data-spec-k="grupo" maxlength="60" aria-label="Grupo de la especificación ${i + 1}">
-        <input class="pm-input" placeholder="Característica (ej. Velocidad)" value="${GR.esc(spec.nombre)}" data-spec-i="${i}" data-spec-k="nombre" maxlength="80" aria-label="Característica ${i + 1}">
-        <input class="pm-input" placeholder="" value="${GR.esc(spec.valor)}" data-spec-i="${i}" data-spec-k="valor" maxlength="300" aria-label="Valor ${i + 1}">
-        <div class="pm-spec-actions">
-          <button type="button" class="btn btn-sm" data-spec-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir especificación ${i + 1}" title="Subir">↑</button>
-          <button type="button" class="btn btn-sm" data-spec-move="${i}" data-d="1" ${i === specsDraft.length - 1 ? 'disabled' : ''} aria-label="Bajar especificación ${i + 1}" title="Bajar">↓</button>
-          <button type="button" class="btn btn-sm pm-danger" data-spec-del="${i}" aria-label="Quitar especificación ${i + 1}" title="Quitar">✕</button>
-        </div>
-      </div>`).join('');
+    $('#pf-specs').innerHTML = specsDraft.map((spec, i) => {
+      const isCopierType = spec.nombre.trim().toLocaleLowerCase('es') === 'tipo de copiadora';
+      const copierType = spec.valor.trim().toLocaleLowerCase('es');
+      const valueInput = isCopierType
+        ? `<select class="pm-input" data-spec-i="${i}" data-spec-k="valor" aria-label="Tipo de copiadora para la especificación ${i + 1}">
+            <option value=""${!copierType ? ' selected' : ''}>Selecciona el tipo</option>
+            <option value="Color"${copierType === 'color' || copierType === 'a color' ? ' selected' : ''}>Color</option>
+            <option value="Monocromática"${copierType === 'monocromática' || copierType === 'monocromatico' ? ' selected' : ''}>Monocromática</option>
+          </select>`
+        : `<input class="pm-input" placeholder="" value="${GR.esc(spec.valor)}" data-spec-i="${i}" data-spec-k="valor" maxlength="300" aria-label="Valor ${i + 1}">`;
+      return `
+        <div class="pm-spec-row">
+          <input class="pm-input" list="spec-groups" placeholder="Grupo (ej. Impresión)" value="${GR.esc(spec.grupo)}" data-spec-i="${i}" data-spec-k="grupo" maxlength="60" aria-label="Grupo de la especificación ${i + 1}">
+          <input class="pm-input" placeholder="Característica (ej. Velocidad)" value="${GR.esc(spec.nombre)}" data-spec-i="${i}" data-spec-k="nombre" maxlength="80" aria-label="Característica ${i + 1}">
+          ${valueInput}
+          <div class="pm-spec-actions">
+            <button type="button" class="btn btn-sm" data-spec-move="${i}" data-d="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir especificación ${i + 1}" title="Subir">↑</button>
+            <button type="button" class="btn btn-sm" data-spec-move="${i}" data-d="1" ${i === specsDraft.length - 1 ? 'disabled' : ''} aria-label="Bajar especificación ${i + 1}" title="Bajar">↓</button>
+            <button type="button" class="btn btn-sm pm-danger" data-spec-del="${i}" aria-label="Quitar especificación ${i + 1}" title="Quitar">✕</button>
+          </div>
+        </div>`;
+    }).join('');
     $('#pf-spec-btn').hidden = specsDraft.length >= 40;
   }
 
@@ -616,16 +631,19 @@
     }
     const sku = f.sku.value.trim();
     if (sku && products.some((x) => x.id !== editing && String(x.sku || '').toLowerCase() === sku.toLowerCase())) return err('Ya hay otro producto con ese SKU.', f.sku);
+    const brand = f.marca.value.trim();
     const especificaciones = specsDraft
       .map((spec) => ({ grupo: spec.grupo.trim() || 'Información del producto', nombre: spec.nombre.trim().replace(/\s*:+\s*$/, ''), valor: spec.valor.trim() }))
-      .filter((spec) => spec.nombre || spec.valor);
+      .filter((spec) => spec.nombre || spec.valor)
+      .filter((spec) => spec.nombre.toLocaleLowerCase('es') !== 'marca');
     const incompleta = specsDraft.findIndex((spec) => (spec.nombre.trim() || spec.valor.trim()) && !(spec.nombre.trim() && spec.valor.trim()));
     if (incompleta >= 0) {
       const campo = specsDraft[incompleta].nombre.trim() ? 'valor' : 'nombre';
       return err(`Completa la característica y el valor de la especificación ${incompleta + 1} (o quítala).`, $(`[data-spec-i="${incompleta}"][data-spec-k="${campo}"]`));
     }
+    if (brand) especificaciones.push({ grupo: 'Información del producto', nombre: 'Marca', valor: brand });
     const data = {
-      nombre, categoria: f.categoria.value, marca: f.marca.value.trim(), precio, precio_oferta: oferta, stock,
+      nombre, categoria: f.categoria.value, marca: brand, precio, precio_oferta: oferta, stock,
       descripcion: f.descripcion.value.trim(), imagen: f.imagen.value.trim(), activo: f.activo.checked,
       sku, imagenes: [...galleryDraft], especificaciones, garantia: f.garantia.value.trim(),
       ...rolePrices,
@@ -1351,7 +1369,7 @@
       const existing = new Set(specsDraft.map((spec) => spec.nombre.trim().toLocaleLowerCase('es')));
       const additions = defaults
         .filter((name) => !existing.has(name.toLocaleLowerCase('es')))
-        .map((nombre) => ({ grupo: 'Información del producto', nombre, valor: '', categoryDefault: true }));
+        .map((nombre) => ({ grupo: nombre === 'Tipo de copiadora' ? 'Impresión' : 'Información del producto', nombre, valor: '', categoryDefault: true }));
       specsDraft = [...specsDraft, ...additions];
       renderSpecsDraft();
     });
@@ -1391,10 +1409,12 @@
       renderSpecsDraft();
       $(`[data-spec-i="${specsDraft.length - 1}"][data-spec-k="nombre"]`).focus();
     });
-    $('#pf-specs').addEventListener('input', (e) => {
+    const updateSpecDraft = (e) => {
       const i = Number(e.target.dataset.specI);
       if (Number.isInteger(i) && specsDraft[i]) specsDraft[i][e.target.dataset.specK] = e.target.value;
-    });
+    };
+    $('#pf-specs').addEventListener('input', updateSpecDraft);
+    $('#pf-specs').addEventListener('change', updateSpecDraft);
     $('#p-dialog').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;

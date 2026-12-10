@@ -104,8 +104,11 @@ h1, h2, h3 { line-height: 1.15; }
 .cat-drop button:hover { background: var(--soft); }
 .cat-drop a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; color: var(--ink); font-weight: 500; text-align: left; text-decoration: none; }
 .cat-drop a .ic { color: var(--blue); }
+.cat-drop a span { flex: 1; }
+.cat-drop a small { padding: 0 8px; border-radius: 99px; background: var(--bg); color: var(--muted); font-size: 12px; }
 .cat-drop a:hover { background: var(--soft); }
 .cat-drop .hot .ic { color: var(--magenta); }
+.cat-drop a.cat-drop-all { justify-content: center; margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; color: var(--navy); font-weight: 700; }
 .nav-links { display: flex; gap: 26px; margin: 0; padding: 0; list-style: none; }
 .nav-links a { position: relative; display: block; padding: 16px 0; font-size: 14px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; color: var(--ink); white-space: nowrap; }
 .nav-links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 10px; height: 2px; border-radius: 2px; background: var(--blue); transform: scaleX(0); transition: transform .2s; }
