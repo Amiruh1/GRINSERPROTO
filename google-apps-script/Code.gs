@@ -1579,6 +1579,25 @@ function updateInvoiceRow_(id, change) {
   }
 }
 
+function discardNewInvoice_(id) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = invoiceSheet_();
+    const records = readInvoiceRecords_(sheet);
+    const index = records.findIndex(function (record) { return String(record.id) === String(id); });
+    if (index < 0) return;
+    const record = records[index];
+    if (record.tipo === 'boleta' || record.tipo === 'factura') {
+      adjustProductStock_(parseList_(record.items), 1);
+    }
+    sheet.deleteRow(index + 2);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function invoiceSheet_() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   ensureSheet_(spreadsheet, SHEETS.invoices, INVOICE_HEADERS, []);
@@ -1609,15 +1628,17 @@ function readInvoiceItems_(items, forGuide) {
     const cantidad = round2_(item.cantidad);
     const codigo = cleanText_(item.codigo, 30);
     const unidad = /^(NIU|ZZ|KGM|MTR|BX|PK)$/.test(String(item.unidad || '')) ? String(item.unidad) : 'NIU';
+    const productId = cleanText_(item.productId, 80);
     if (descripcion.length < 2) throw new Error('Falta la descripción del producto ' + (index + 1) + '.');
     if (!(cantidad > 0) || cantidad > 100000) throw new Error('Cantidad no válida en «' + descripcion + '».');
-    if (forGuide) return { unidad_de_medida: unidad, codigo: codigo, descripcion: descripcion, cantidad: cantidad };
+    if (forGuide) return { productId: productId, unidad_de_medida: unidad, codigo: codigo, descripcion: descripcion, cantidad: cantidad };
     const precio = round2_(item.precio);
     if (!(precio > 0) || precio > 1000000) throw new Error('Precio no válido en «' + descripcion + '».');
     // El precio del panel incluye IGV, igual que en la tienda.
     const total = round2_(precio * cantidad);
     const subtotal = round2_(total / (1 + IGV_RATE));
     return {
+      productId: productId,
       unidad_de_medida: unidad,
       codigo: codigo,
       descripcion: descripcion,
@@ -1646,6 +1667,50 @@ function sunatStatus_(result) {
   if (result.aceptada_por_sunat === true) return 'aceptada';
   if (result.sunat_responsecode && String(result.sunat_responsecode) !== '0') return 'observada';
   return 'pendiente';
+}
+
+function adjustProductStock_(items, direction) {
+  applyProductStockChanges_(productStockChanges_(items), direction);
+}
+
+function productStockChanges_(items) {
+  const changes = {};
+  (Array.isArray(items) ? items : []).forEach(function (item) {
+    const productId = String(item.productId || '').trim();
+    const unit = String(item.unidad || item.unidad_de_medida || 'NIU');
+    const quantity = Number(item.cantidad) || 0;
+    if (productId && unit !== 'ZZ' && quantity > 0) changes[productId] = (changes[productId] || 0) + quantity;
+  });
+  return changes;
+}
+
+function applyProductStockChanges_(changes, direction) {
+  const productIds = Object.keys(changes);
+  if (!productIds.length) return;
+
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ensureSheet_(spreadsheet, SHEETS.products, PRODUCT_HEADERS, []);
+  const lastRow = sheet.getLastRow();
+  const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, PRODUCT_HEADERS.length).getValues() : [];
+  const idIndex = PRODUCT_HEADERS.indexOf('id');
+  const stockIndex = PRODUCT_HEADERS.indexOf('stock');
+  const rowById = {};
+  rows.forEach(function (row, index) {
+    const id = String(row[idIndex] || '');
+    if (id) rowById[id] = { index: index, stock: Number(row[stockIndex]) || 0, name: String(row[PRODUCT_HEADERS.indexOf('nombre')] || id) };
+  });
+  productIds.forEach(function (id) {
+    const product = rowById[id];
+    if (!product) throw new Error('El producto seleccionado ya no existe en el catálogo.');
+    if (direction < 0 && product.stock < changes[id]) {
+      throw new Error('Stock insuficiente para «' + product.name + '» (quedan ' + product.stock + ').');
+    }
+  });
+  productIds.forEach(function (id) {
+    const product = rowById[id];
+    const stock = product.stock + direction * changes[id];
+    sheet.getRange(product.index + 2, stockIndex + 1).setValue(Math.max(0, stock));
+  });
 }
 
 function emitirComprobante_(data) {
@@ -1825,12 +1890,13 @@ function emitirComprobante_(data) {
       enlace_xml: '',
       pedido: pedido,
       items: JSON.stringify(items.map(function (item) {
-        return { codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
+        return { productId: item.productId || '', unidad: item.unidad_de_medida, codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
       })),
       datos: JSON.stringify(guia || pago || {}),
       payload: JSON.stringify(payload),
       afecta: '',
     };
+    if (tipo === 'boleta' || tipo === 'factura') adjustProductStock_(items, -1);
     sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
     SpreadsheetApp.flush();
   } finally {
@@ -1854,7 +1920,7 @@ function sendInvoice_(record, payload, isNew) {
       return consultarEstadoComprobante_({ id: record.id });
     }
     if (!error.retryable) {
-      if (isNew) updateInvoiceRow_(record.id, null);
+      if (isNew) discardNewInvoice_(record.id);
       throw error;
     }
     record.descripcion_sunat = cleanText_(error.message, 500);
@@ -2009,13 +2075,14 @@ function emitirBoletaSimple_(data) {
     if (!description) throw new Error('Escribe la descripción del producto ' + (index + 1) + '.');
     if (!(quantity > 0) || quantity > 100000) throw new Error('La cantidad del producto ' + (index + 1) + ' no es válida.');
     if (!(price >= 0) || price > 100000000) throw new Error('El precio del producto ' + (index + 1) + ' no es válido.');
-    return { descripcion: description, unidad: cleanText_(item.unidad, 6) || 'NIU', cantidad: quantity, precio: round2_(price), total: round2_(quantity * price) };
+    return { productId: cleanText_(item.productId, 80), descripcion: description, unidad: cleanText_(item.unidad, 6) || 'NIU', cantidad: quantity, precio: round2_(price), total: round2_(quantity * price) };
   });
   const total = round2_(items.reduce(function (sum, item) { return sum + item.total; }, 0));
   const sheet = simpleSalesSheet_();
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    adjustProductStock_(items, -1);
     // Numeración correlativa por serie: el siguiente número después del mayor ya usado.
     let last = 0;
     if (sheet.getLastRow() > 1) {
@@ -2048,6 +2115,10 @@ function anularBoletaSimple_(id) {
     const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, SIMPLE_SALE_HEADERS.length).getValues();
     const index = rows.findIndex(function (row) { return String(row[0]) === String(id); });
     if (index < 0) throw new Error('No se encontró la boleta simple ' + id + '.');
+    const stateColumn = SIMPLE_SALE_HEADERS.indexOf('estado');
+    if (String(rows[index][stateColumn]) === 'anulado') throw new Error('Esta boleta simple ya está anulada.');
+    const items = parseList_(rows[index][SIMPLE_SALE_HEADERS.indexOf('items')]);
+    adjustProductStock_(items, 1);
     sheet.getRange(index + 2, SIMPLE_SALE_HEADERS.indexOf('estado') + 1).setValue('anulado');
     SpreadsheetApp.flush();
     rows[index][SIMPLE_SALE_HEADERS.indexOf('estado')] = 'anulado';
@@ -2205,7 +2276,7 @@ function emitirNota_(data) {
       enlace: '', enlace_pdf: '', enlace_xml: '',
       pedido: String(ref.pedido || ''),
       items: JSON.stringify(items.map(function (item) {
-        return { codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
+        return { productId: item.productId || '', unidad: item.unidad_de_medida, codigo: item.codigo, descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio_unitario || 0 };
       })),
       datos: JSON.stringify({ ref: String(ref.id), motivo_codigo: motivoCodigo, motivo: reasons[motivoCodigo], sustento: sustento }),
       payload: JSON.stringify(payload),
@@ -2279,11 +2350,51 @@ function emitirBaja_(data) {
   return sendInvoice_(record, payload, true);
 }
 
-// Cuando SUNAT acepta una baja, el comprobante original queda «anulada».
+// Devuelve stock únicamente cuando SUNAT confirma la anulación o la nota de devolución.
 function afterInvoiceStatus_(record) {
-  if (String(record.tipo) === 'baja' && String(record.estado_sunat) === 'aceptada') {
-    const ref = parseJson_(record.datos, {}).ref;
-    if (ref) updateInvoiceRow_(ref, { estado_sunat: 'anulada' });
+  if (String(record.estado_sunat) !== 'aceptada') return;
+  const isBaja = String(record.tipo) === 'baja';
+  const noteData = parseJson_(record.datos, {}) || {};
+  const creditReason = Number(noteData.motivo_codigo);
+  const isReturnCredit = String(record.tipo) === 'nota_credito' && [1, 2, 6, 7].indexOf(creditReason) >= 0;
+  if (!isBaja && !isReturnCredit) return;
+  const ref = String(noteData.ref || '');
+  if (!ref) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = invoiceSheet_();
+    const records = readInvoiceRecords_(sheet);
+    const index = records.findIndex(function (item) { return String(item.id) === ref; });
+    if (index < 0) return;
+    const original = records[index];
+    if (original.tipo !== 'boleta' && original.tipo !== 'factura') return;
+    const originalData = parseJson_(original.datos, {}) || {};
+    if (isBaja && String(original.estado_sunat) === 'anulada' && !originalData.stock_reintegrado) return;
+    const sold = productStockChanges_(parseList_(original.items));
+    const alreadyReturned = originalData.stock_reintegrado || {};
+    const fullReturn = isBaja || [1, 2, 6].indexOf(creditReason) >= 0;
+    const requested = fullReturn ? sold : productStockChanges_(parseList_(record.items));
+    const changes = {};
+    const returned = Object.assign({}, alreadyReturned);
+    Object.keys(sold).forEach(function (productId) {
+      const previous = Number(alreadyReturned[productId]) || 0;
+      const desired = fullReturn
+        ? sold[productId]
+        : Math.min(sold[productId], previous + (Number(requested[productId]) || 0));
+      const quantity = Math.max(0, desired - previous);
+      if (quantity > 0) changes[productId] = quantity;
+      returned[productId] = Math.max(previous, desired);
+    });
+    applyProductStockChanges_(changes, 1);
+    originalData.stock_reintegrado = returned;
+    original.datos = JSON.stringify(originalData);
+    if (isBaja) original.estado_sunat = 'anulada';
+    sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length)
+      .setValues([INVOICE_HEADERS.map(function (header) { return original[header] === undefined ? '' : original[header]; })]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
   }
 }
 function registrationResult_(nonce, ok, message, data) {

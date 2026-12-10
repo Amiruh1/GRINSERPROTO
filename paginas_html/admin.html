@@ -255,6 +255,11 @@
               <label>O/C<input name="oc" maxlength="80" autocomplete="off"></label>
             </div>
             <h3 class="bill-section">Productos</h3>
+            <div class="bill-product-search">
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="bs-prod-q" type="search" placeholder="Busca por nombre, SKU o marca…" autocomplete="off" aria-controls="bs-prod-results"></label>
+              <button type="button" class="btn btn-sm" id="bs-line-free"><i data-icon="plus" data-size="15"></i> Línea libre / servicio</button>
+              <ul class="bill-prod-results" id="bs-prod-results" role="listbox" hidden></ul>
+            </div>
             <div class="table-wrap"><table class="table bill-lines" id="bs-lines"></table></div>
             <p><button type="button" class="btn btn-sm" id="bs-line-add"><i data-icon="plus" data-size="15"></i> Agregar producto</button></p>
             <div class="bill-foot">
@@ -661,8 +666,8 @@
   <script src="../js/admin.js?v=20261209-bs-1"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
   <script src="../js/comprobante-print.js?v=20261209-bs-1"></script>
-  <script src="../js/boleta-simple.js?v=20261209-bs-1"></script>
-  <script src="../js/facturacion.js?v=20261209-notas-2"></script>
+  <script src="../js/boleta-simple.js?v=20261209-bs-2"></script>
+  <script src="../js/facturacion.js?v=20261209-notas-4"></script>
   <script src="../js/import-excel.js?v=20261208-roles-1"></script>
 </body>
 </html>

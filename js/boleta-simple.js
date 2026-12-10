@@ -19,7 +19,7 @@
   const form = () => $('#bs-form');
   const field = (name) => form().elements[name];
   const plain = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const newLine = () => ({ key: GR.uid('ln'), descripcion: '', unidad: 'NIU', cantidad: 1, precio: '' });
+  const newLine = () => ({ key: GR.uid('ln'), productId: '', descripcion: '', unidad: 'NIU', cantidad: 1, precio: '' });
   const lineTotal = (line) => round2(Number(line.cantidad || 0) * Number(line.precio || 0));
   const grandTotal = () => round2(lines.reduce((sum, line) => sum + lineTotal(line), 0));
 
@@ -49,6 +49,53 @@
   }
   function renderTotal() {
     $('#bs-total').innerHTML = `<div class="grand"><dt>Total a pagar</dt><dd>${GR.money(grandTotal())}</dd></div>`;
+  }
+
+  function searchProducts(query) {
+    const q = plain(query).trim();
+    if (!q) return [];
+    return GR.getProducts()
+      .filter((p) => p.activo !== false)
+      .filter((p) => plain(`${p.nombre || ''} ${p.sku || ''} ${p.marca || ''} ${p.id || ''}`).includes(q))
+      .slice(0, 8);
+  }
+
+  function renderProductResults() {
+    const results = searchProducts($('#bs-prod-q').value);
+    const list = $('#bs-prod-results');
+    list.hidden = !$('#bs-prod-q').value.trim();
+    list.innerHTML = results.length
+      ? results.map((p) => `<li><button type="button" role="option" data-bs-prod-add="${GR.esc(p.id)}">
+          <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
+          <em>${GR.money(GR.precioFinal(p))}</em></button></li>`).join('')
+      : '<li class="muted bill-prod-empty">No se encontraron productos. Usa «Línea libre / servicio» para escribir una descripción.</li>';
+  }
+
+  function addProduct(id) {
+    const product = GR.getProducts().find((p) => p.id === id);
+    if (!product) return;
+    if (product.activo === false) return GR.toast('Este producto no está activo en el catálogo.', 'error');
+    const existing = lines.find((line) => line.productId === id);
+    if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
+    else lines.push({
+      key: GR.uid('ln'),
+      productId: product.id,
+      descripcion: product.nombre,
+      unidad: 'NIU',
+      cantidad: 1,
+      precio: GR.precioFinal(product),
+    });
+    if (Number(product.stock) <= 0) GR.toast(`«${product.nombre}» figura sin stock en el catálogo.`, 'error');
+    $('#bs-prod-q').value = '';
+    $('#bs-prod-results').hidden = true;
+    renderLines();
+  }
+
+  function addFreeLine() {
+    lines.push({ key: GR.uid('ln'), productId: '', descripcion: '', unidad: 'NIU', cantidad: 1, precio: '' });
+    renderLines();
+    const inputs = document.querySelectorAll('#bs-lines [data-line-k="descripcion"]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
   }
 
   // ── Cliente ──
@@ -105,6 +152,11 @@
       if (!line.descripcion.trim()) return fail(`Escribe la descripción del producto ${i + 1}.`);
       if (!(Number(line.cantidad) > 0)) return fail(`La cantidad del producto ${i + 1} debe ser mayor que 0.`);
       if (line.precio === '' || !(Number(line.precio) >= 0)) return fail(`Escribe el precio del producto ${i + 1}.`);
+      if (line.productId && line.unidad !== 'ZZ') {
+        const product = GR.getProducts().find((item) => item.id === line.productId);
+        if (!product) return fail(`El producto de la línea ${i + 1} ya no existe en el catálogo.`);
+        if (Number(line.cantidad) > (Number(product.stock) || 0)) return fail(`Stock insuficiente para «${product.nombre}»: quedan ${Number(product.stock) || 0}.`, null);
+      }
     }
     let key;
     try { key = adminKey('emitir boletas simples'); } catch (error) { return fail(error.message); }
@@ -115,7 +167,7 @@
       guias: field('guias').value.trim(),
       orden_compra: field('oc').value.trim(),
       pago: `${field('condicion').value} | ${field('medio').value}`,
-      items: lines.map((line) => ({ descripcion: line.descripcion, unidad: line.unidad, cantidad: Number(line.cantidad), precio: Number(line.precio) })),
+      items: lines.map((line) => ({ productId: line.productId || '', descripcion: line.descripcion, unidad: line.unidad, cantidad: Number(line.cantidad), precio: Number(line.precio) })),
     };
     busy = true;
     const button = $('#bs-submit');
@@ -127,6 +179,7 @@
       history = [sale, ...history.filter((item) => item.id !== sale.id)];
       renderHistory();
       showIssued(sale);
+      if (GR.sheetsConfigured) GR.refreshCatalog().catch(() => {});
       GR.toast(`Boleta simple ${sale.id} registrada.`);
     } catch (error) {
       fail(error.message);
@@ -217,6 +270,7 @@
       const result = await GR.anularBoletaSimple(adminKey('anular boletas simples'), id);
       history = history.map((item) => (item.id === id ? result.data : item));
       renderHistory();
+      if (GR.sheetsConfigured) GR.refreshCatalog().catch(() => {});
       GR.toast(`Boleta simple ${id} anulada.`);
     } catch (error) {
       handleError(error, 'No se pudo anular');
@@ -242,6 +296,16 @@
     field('docNumero').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchClient(); } });
     $('#bs-doc-search').addEventListener('click', searchClient);
     $('#bs-line-add').addEventListener('click', () => { lines.push(newLine()); renderLines(); });
+    $('#bs-line-free').addEventListener('click', addFreeLine);
+    $('#bs-prod-q').addEventListener('input', renderProductResults);
+    $('#bs-prod-q').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const first = searchProducts(e.target.value)[0];
+        if (first) addProduct(first.id);
+      }
+      if (e.key === 'Escape') { e.target.value = ''; $('#bs-prod-results').hidden = true; }
+    });
     $('#bs-clear').addEventListener('click', () => { if (confirm('¿Limpiar el formulario?')) clearForm(); });
     $('#bs-refresh').addEventListener('click', () => loadHistory(true));
     $('#bs-q').addEventListener('input', renderHistory);
@@ -258,7 +322,11 @@
 
     document.addEventListener('click', (e) => {
       const t = e.target.closest('button');
-      if (!t) return;
+      if (!t) {
+        if (!e.target.closest('.bill-product-search')) $('#bs-prod-results').hidden = true;
+        return;
+      }
+      if (t.dataset.bsProdAdd) addProduct(t.dataset.bsProdAdd);
       if (t.dataset.lineRemove && t.closest('#bs-lines')) {
         if (lines.length > 1) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       }

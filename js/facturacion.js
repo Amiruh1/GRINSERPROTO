@@ -395,6 +395,7 @@
         email: f.email.value.trim(), // si hay correo, Nubefact le envía el PDF y el XML al cliente
       },
       items: lines.map((line) => ({
+        productId: String(line.productId || '').trim(),
         codigo: String(line.codigo || '').trim(),
         descripcion: String(line.descripcion || '').trim(),
         cantidad: Number(line.cantidad),
@@ -495,6 +496,7 @@
       history = [invoice, ...history.filter((item) => item.id !== invoice.id)];
       renderHistory();
       showIssued(invoice, data);
+      if (type === 'boleta' || type === 'factura') GR.refreshCatalog().catch(() => {});
       if (invoice.estado === 'por_enviar') GR.toast(`${invoice.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
       else GR.toast(`${TYPES[invoice.tipo].label} ${invoice.id} emitida.`);
     } catch (error) {
@@ -777,7 +779,7 @@
     noteField('motivo').focus();
   }
 
-  const refLines = (ref) => (ref.items || []).map((item) => ({ key: GR.uid('ln'), codigo: item.codigo || '', descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio, unidad: 'NIU' }));
+  const refLines = (ref) => (ref.items || []).map((item) => ({ key: GR.uid('ln'), productId: item.productId || '', codigo: item.codigo || '', descripcion: item.descripcion, cantidad: item.cantidad, precio: item.precio, unidad: item.unidad || 'NIU' }));
 
   function renderNoteLines() {
     const locked = noteFull();
@@ -823,7 +825,7 @@
       const letter = ref.tipo === 'factura' ? 'F' : 'B';
       const serie = noteField('serie').value.trim().toUpperCase();
       if (!new RegExp(`^${letter}[A-Z0-9]{3}$`).test(serie)) return fail(`La serie debe empezar con ${letter} y tener 4 caracteres.`, 'serie');
-      const items = noteLines.map((line) => ({ codigo: String(line.codigo || ''), descripcion: String(line.descripcion || '').trim(), cantidad: Number(line.cantidad), precio: Number(line.precio), unidad: line.unidad || 'NIU' }));
+      const items = noteLines.map((line) => ({ productId: String(line.productId || ''), codigo: String(line.codigo || ''), descripcion: String(line.descripcion || '').trim(), cantidad: Number(line.cantidad), precio: Number(line.precio), unidad: line.unidad || 'NIU' }));
       if (!items.length) return fail('Agrega al menos una línea.');
       const bad = items.findIndex((item) => item.descripcion.length < 2 || !(item.cantidad > 0) || !(item.precio > 0));
       if (bad >= 0) return fail(`Revisa la línea ${bad + 1}: descripción, cantidad y precio.`);
@@ -849,6 +851,9 @@
       $('#n-dialog').close();
       history = [doc, ...history.filter((item) => item.id !== doc.id)];
       renderHistory();
+      if (doc.estado === 'aceptada' && (kind === 'baja' || (kind === 'nota_credito' && [1, 2, 6, 7].includes(Number(data.motivo_codigo))))) {
+        GR.refreshCatalog().catch(() => {});
+      }
       if (doc.estado === 'por_enviar') GR.toast(`${doc.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
       else GR.toast(kind === 'baja' ? `Baja de ${ref.id} enviada (${STATUS[doc.estado] || doc.estado}).` : `${docLabel(kind)} ${doc.id} emitida.`);
       if (safeUrl(doc.pdf) && kind !== 'baja') window.open(safeUrl(doc.pdf), '_blank', 'noopener');
