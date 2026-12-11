@@ -386,7 +386,6 @@
       'Código de producto',
       'Color',
       'Tipo de copiadora',
-      'Presentación',
       'Tipo de producto',
       'Modelos compatibles',
       'Estado',
