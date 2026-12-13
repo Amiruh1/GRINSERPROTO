@@ -22,7 +22,7 @@
 
   GR.productCard = (product) => {
     const final = GR.precioFinal(product);
-    const offer = GR.enOferta(product);
+    const offer = GR.muestraDescuento(product);
     const ahorro = offer ? product.precio - final : 0;
     const descuento = offer ? Math.round((ahorro / product.precio) * 100) : 0;
     const href = GR.productHref(product);
@@ -43,7 +43,6 @@
           </p>
           <div class="pc-price-row">
             <div>
-              ${GR.rolePriceTag(product) ? `<span class="role-price-tag">${GR.esc(GR.rolePriceTag(product))}</span>` : ''}
               <span class="pc-price"><small>S/</small> ${GR.priceNumber(final)}</span>
               ${offer ? `<span class="pc-old">${GR.money(product.precio)}</span>` : ''}
             </div>
@@ -67,7 +66,7 @@
       if (!p || p.stock <= 0) return null;
       const cantidad = Math.max(1, Math.min(Number(item.cantidad) || 1, p.stock, MAX_QTY));
       return { id: p.id, nombre: p.nombre, marca: p.marca, imagen: p.imagen, sku: p.sku, stock: p.stock,
-        categoria: p.categoria, especificaciones: p.especificaciones, cantidad, precio: GR.precioFinal(p), precio_lista: p.precio };
+        categoria: p.categoria, especificaciones: p.especificaciones, cantidad, precio: GR.precioFinal(p), precio_lista: GR.precioLista(p) };
     }).filter(Boolean);
   };
   const saveCart = (items) => {

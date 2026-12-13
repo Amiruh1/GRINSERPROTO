@@ -1417,7 +1417,6 @@
   // Precio público (con oferta) y precio según el rol de la cuenta: técnicos y distribuidores pagan
   // su precio especial, salvo que la oferta pública sea menor. Debe coincidir con priceLines_ de Code.gs.
   GR.ROLE_PRICE_FIELD = { tecnico: 'precio_tecnico', distribuidor: 'precio_distribuidor' };
-  GR.ROLE_PRICE_LABEL = { tecnico: 'Precio técnico', distribuidor: 'Precio distribuidor' };
   GR.precioPublico = (p) => (p.precio_oferta && p.precio_oferta < p.precio ? p.precio_oferta : p.precio);
   const viewerRole = () => (typeof GR.currentUser === 'function' ? GR.currentUser()?.rol : '') || '';
   GR.precioRol = (p) => {
@@ -1427,8 +1426,10 @@
   };
   GR.precioFinal = (p) => GR.precioRol(p) ?? GR.precioPublico(p);
   GR.enOferta = (p) => GR.precioPublico(p) < p.precio;
-  /** Etiqueta «Precio técnico» / «Precio distribuidor» cuando al producto se le aplica el precio del rol. */
-  GR.rolePriceTag = (p) => (GR.precioRol(p) != null ? GR.ROLE_PRICE_LABEL[viewerRole()] : '');
+  /** Precio de lista para comparar: técnicos y distribuidores solo ven el precio que pagan, nunca el de cliente. */
+  GR.precioLista = (p) => (GR.ROLE_PRICE_FIELD[viewerRole()] ? GR.precioFinal(p) : p.precio);
+  /** ¿Se muestra el precio anterior tachado y el ahorro? */
+  GR.muestraDescuento = (p) => GR.precioFinal(p) < GR.precioLista(p);
 
   // Con Sheets conectado el catálogo remoto prevalece; en modo local se usa el catálogo del navegador.
   GR.getProducts = () => sheetProducts ? sheetProducts.map((p) => ({ ...p }))

@@ -63,7 +63,7 @@
 
   function infoHtml() {
     const final = GR.precioFinal(product);
-    const offer = GR.enOferta(product);
+    const offer = GR.muestraDescuento(product);
     const descuento = offer ? Math.round((1 - final / product.precio) * 100) : 0;
     const inCart = GR.cartQty(product.id);
     const max = Math.max(0, Math.min(product.stock, MAX_QTY) - inCart);
@@ -82,12 +82,11 @@
         </p>
 
         <div class="pd-price">
-          ${GR.rolePriceTag(product) ? `<span class="role-price-tag">${GR.esc(GR.rolePriceTag(product))}</span>` : ''}
           <div class="pd-price-main">
             <span class="pd-now"><small>S/</small> ${GR.priceNumber(final)}</span>
             ${offer ? `<span class="pd-off">-${descuento}%</span><span class="pd-offer-tag">Con descuento</span>` : ''}
           </div>
-          ${offer || GR.rolePriceTag(product) ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
+          ${offer ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
         </div>
 
         ${GR.tonerRefillColor(product) ? `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Promo:</b> lleva las 4 recargas de tóner (negro, cian, magenta y amarillo) y te descontamos ${GR.money(GR.TONER_KIT.descuento)} en tu carrito.</span></p>` : ''}

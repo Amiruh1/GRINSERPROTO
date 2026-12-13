@@ -135,7 +135,7 @@
 
   function card(p) {
     const final = GR.precioFinal(p);
-    const off = GR.enOferta(p) ? Math.round((1 - final / p.precio) * 100) : 0;
+    const off = GR.muestraDescuento(p) ? Math.round((1 - final / p.precio) * 100) : 0;
     const inCart = cart.find((i) => i.id === p.id)?.cantidad || 0;
     const agotado = p.stock <= 0;
     return `
@@ -145,7 +145,6 @@
           <span class="card-cat">${GR.esc(GR.cat(p.categoria).nombre)}${p.marca ? ` · ${GR.esc(p.marca)}` : ''}</span>
           <h3 class="card-title"><a href="${GR.pagePath('producto.html')}?id=${encodeURIComponent(p.id)}">${GR.esc(p.nombre)}</a></h3>
           <p class="card-desc">${GR.esc(p.descripcion)}</p>
-          ${GR.rolePriceTag(p) ? `<span class="role-price-tag">${GR.esc(GR.rolePriceTag(p))}</span>` : ''}
           <div class="card-price"><strong>${GR.money(final)}</strong>${off ? `<s>${GR.money(p.precio)}</s>` : ''}</div>
           <span class="stock ${agotado ? 'out' : p.stock <= 5 ? 'low' : ''}">${agotado ? 'Agotado' : p.stock <= 5 ? `¡Quedan ${p.stock}!` : `${p.stock} en stock`}</span>
           <button type="button" class="btn btn-primary btn-add" data-add="${p.id}" ${agotado ? 'disabled' : ''}>
@@ -240,7 +239,7 @@
 
   const totals = () => cart.reduce((t, i) => {
     const p = byId(i.id);
-    if (p) { t.count += i.cantidad; t.total += GR.precioFinal(p) * i.cantidad; t.lista += p.precio * i.cantidad; }
+    if (p) { t.count += i.cantidad; t.total += GR.precioFinal(p) * i.cantidad; t.lista += GR.precioLista(p) * i.cantidad; }
     return t;
   }, { count: 0, total: 0, lista: 0 });
 
@@ -273,7 +272,7 @@
           <div class="ci-media">${media(p, 26)}</div>
           <div class="ci-info">
             <b>${GR.esc(p.nombre)}</b>
-            <small>${GR.money(final)} c/u${GR.enOferta(p) ? ` <s>${GR.money(p.precio)}</s>` : ''}</small>
+            <small>${GR.money(final)} c/u${GR.muestraDescuento(p) ? ` <s>${GR.money(p.precio)}</s>` : ''}</small>
             <div class="qty" role="group" aria-label="Cantidad de ${GR.esc(p.nombre)}">
               <button type="button" data-qty="${p.id}" data-d="-1" aria-label="Quitar uno" ${i.cantidad <= 1 ? 'disabled' : ''}>${GR.icon('minus', 14)}</button>
               <span aria-live="polite">${i.cantidad}</span>

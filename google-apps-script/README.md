@@ -49,7 +49,7 @@ Además de **Cliente** y **Administrador** hay dos roles que compran en la tiend
 
 1. Copia el `Code.gs` actualizado, ejecuta `setupGrinserSheets` (agrega las columnas `precio_tecnico` y `precio_distribuidor` al final de **Productos**) y publica una **nueva versión** de la implementación web.
 2. En el editor de productos del panel completa **Precio técnico** y **Precio distribuidor**. Si una celda queda vacía, esa cuenta paga el precio normal de la tienda. Si hay una oferta pública menor, se cobra la oferta.
-3. Un técnico o distribuidor ve su precio (con la etiqueta «Precio técnico» / «Precio distribuidor») después de iniciar sesión. Apps Script vuelve a calcular el total con el rol guardado en **Usuarios**, así que no se puede cambiar el precio desde el navegador.
+3. Un técnico o distribuidor ve únicamente el precio que paga (sin etiqueta, sin el precio de cliente ni el ahorro) después de iniciar sesión. Apps Script vuelve a calcular el total con el rol guardado en **Usuarios**, así que no se puede cambiar el precio desde el navegador.
 
 Los precios por rol no aparecen en el catálogo público: Apps Script solo los envía cuando la consulta lleva una sesión válida de técnico, distribuidor o administrador. La sesión dura 6 horas; cuando vence, a un técnico o distribuidor se le pide volver a ingresar. Si la sesión del administrador vence, los campos de precio por rol se bloquean en el panel (al guardar se conservan los valores de la hoja); vuelve a iniciar sesión para editarlos.
 
