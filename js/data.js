@@ -389,6 +389,7 @@
     'Caja': 'Box',
     'Copiadora': 'Copier',
     'Eventos de temporada': 'Seasonal events',
+    'FELIZ AÑO NUEVO': 'HAPPY NEW YEAR',
     'Categorías': 'Categories',
     'Elige si mostrar una temporada según el calendario; al seleccionar un evento, se activa el modo manual.': 'Choose whether to show a seasonal theme by calendar; selecting an event activates manual mode.',
     'Buscar producto…': 'Search products…',
@@ -840,9 +841,9 @@
   GR.CATEGORIAS = Array.isArray(storedCategories) ? storedCategories : DEFAULT_CATEGORIAS;
   GR.saveCategories = (categories) => GR.write('categorias', categories);
   const EVENT_DEFINITIONS = [
-    { id: 'navidad', name: 'Navidad', schedule: 'Del 1 al 25 de diciembre', icon: '🎄', dates: Array.from({ length: 25 }, (_, index) => [12, index + 1]), banner: '¡Feliz Navidad!', description: 'Gorro navideño en el logo y copos de nieve en la tienda.' },
-    { id: 'ano_nuevo', name: 'Año Nuevo', schedule: '31 de diciembre y 1 de enero', icon: '🎆', dates: [[12, 31], [1, 1]], banner: '¡PRÓSPERO AÑO NUEVO!', description: 'Fuegos artificiales animados y un saludo especial en la tienda.' },
-    { id: 'fiestas_patrias', name: 'Fiestas Patrias', schedule: '28 y 29 de julio', icon: '🇵🇪', dates: [[7, 28], [7, 29]], banner: '¡Felices Fiestas Patrias!', description: 'Escarapela rojiblanca en el logo.' },
+    { id: 'navidad', name: 'Navidad', schedule: 'Del 1 al 25 de diciembre', icon: '🎄', dates: Array.from({ length: 25 }, (_, index) => [12, index + 1]), description: 'Gorro navideño en el logo, guirnalda de luces y copos de nieve en la tienda.' },
+    { id: 'ano_nuevo', name: 'Año Nuevo', schedule: '31 de diciembre y 1 de enero', icon: '🎆', dates: [[12, 31], [1, 1]], description: 'Cielo nocturno con fuegos artificiales dorados y el saludo «FELIZ AÑO NUEVO» con el año en la tienda.' },
+    { id: 'fiestas_patrias', name: 'Fiestas Patrias', schedule: '28 y 29 de julio', icon: '🇵🇪', dates: [[7, 28], [7, 29]], description: 'Escarapela en el logo y telón rojiblanco con parejas de danzas peruanas.' },
   ];
   const DEFAULT_EVENTS = EVENT_DEFINITIONS.map(({ id }) => ({ id, enabled: true }));
   const DEFAULT_EVENT_MODE = 'automatic';
