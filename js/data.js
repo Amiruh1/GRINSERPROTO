@@ -1519,7 +1519,7 @@
       referencia: 'Cercado de Lima',
       foto: 'img/tienda-jr-lampa.jpg',
       mapa: 'Jr. Lampa 960, Lima 15001',
-      mapaEmbed: 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d243.8661981212492!2d-77.03365947301282!3d-12.053209229296955!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105c900361dc9b1%3A0x3bdbb975713f4d7e!2sFOTOCOPIADORAS%20GRINSER%20SAC!5e0!3m2!1ses!2sus!4v1796057129036!5m2!1ses!2sus',
+      mapaPropio: 'jr-lampa', // dibujo en js/mapa-tienda.js
       telefono: '986 385 044',
     },
     {

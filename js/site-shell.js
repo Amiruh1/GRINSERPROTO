@@ -69,10 +69,6 @@
           <li>${GR.icon('mail', 18)}<a id="f-mail"></a></li>
         </ul>
       </div>
-      <div class="footer-map">
-        <iframe title="Ubicación de Grinser: Jr. Lampa 960, Lima" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-          src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d243.8661981212492!2d-77.03365947301282!3d-12.053209229296955!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9105c900361dc9b1%3A0x3bdbb975713f4d7e!2sFOTOCOPIADORAS%20GRINSER%20SAC!5e0!3m2!1ses!2sus!4v1796057129036!5m2!1ses!2sus"></iframe>
-      </div>
     </div>
     <div class="footer-bottom"><div class="wrap">© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.</div></div>`;
   GR.setLanguage(GR.getLanguage());
@@ -161,7 +157,7 @@
               </div>
             </div>
           </div>
-          <div class="store-map"><iframe title="Mapa de ${GR.esc(store.nombre)}: ${GR.esc(store.direccion)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${GR.esc(store.mapaEmbed || `https://maps.google.com/maps?q=${mapQuery}&z=17&output=embed`)}"></iframe></div>
+          <div class="store-map">${GR.MAPAS_TIENDA?.[store.mapaPropio] || `<iframe title="Mapa de ${GR.esc(store.nombre)}: ${GR.esc(store.direccion)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${GR.esc(store.mapaEmbed || `https://maps.google.com/maps?q=${mapQuery}&z=17&output=embed`)}"></iframe>`}</div>
         </article>`;
     }).join('');
   };
