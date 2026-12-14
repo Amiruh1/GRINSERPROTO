@@ -336,7 +336,7 @@
     special.placeholder = roleEditable ? '' : 'No disponible';
     $('#pf-role-note').textContent = roleEditable
       ? 'Si dejas vacío el precio de técnico y distribuidor, esas cuentas pagan el precio final de la tienda. Si la oferta es menor, se cobra la oferta.'
-      : 'Para ver y editar el precio de técnico y distribuidor, cierra sesión y vuelve a ingresar al panel (la sesión dura 6 horas) y verifica que esté publicada la última versión de Code.gs. Al guardar, se conservan los precios que ya tiene la hoja.';
+      : 'Para ver y editar el precio de técnico y distribuidor, cierra sesión y vuelve a ingresar al panel (la sesión de administrador dura 1 día) y verifica que esté publicada la última versión de Code.gs. Al guardar, se conservan los precios que ya tiene la hoja.';
     $('#pf-role-note').classList.toggle('is-warn', !roleEditable);
     f.elements.categoria.value = p.categoria;
     f.elements.activo.checked = p.activo !== false;

@@ -616,7 +616,7 @@ function registerUser_(parameters, nonce) {
   const user = createUserRecord_(parameters, 'cliente');
   return registrationResult_(nonce, true, 'Cuenta creada.', {
     user: publicUser_(user),
-    sessionToken: issueUserSession_(user.email),
+    sessionToken: issueUserSession_(user.email, user.rol),
     profile: { dni: '', telefono: String(user.telefono || '') },
   });
 }
@@ -646,15 +646,54 @@ function loginUser_(parameters, nonce) {
   return registrationResult_(nonce, true, 'Inicio de sesión correcto.', {
     found: true,
     user: publicUser_(user),
-    sessionToken: issueUserSession_(user.email),
+    sessionToken: issueUserSession_(user.email, user.rol),
     profile: { dni: String(user.dni || ''), telefono: String(user.telefono || '') },
   });
 }
 
-function issueUserSession_(email) {
+// Las cuentas normales usan la caché de Apps Script, que admite como máximo 6 horas. La del
+// administrador dura 1 día, así que se guarda en las Propiedades del script con su vencimiento.
+const USER_SESSION_SECONDS = 21600;
+const ADMIN_SESSION_MS = 24 * 60 * 60 * 1000;
+const ADMIN_SESSION_PREFIX = 'admin-session:';
+
+function issueUserSession_(email, role) {
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-  CacheService.getScriptCache().put('user-session:' + token, String(email).trim().toLowerCase(), 21600);
+  const value = String(email).trim().toLowerCase();
+  if (role === 'admin') {
+    purgeAdminSessions_();
+    PropertiesService.getScriptProperties().setProperty(ADMIN_SESSION_PREFIX + token,
+      JSON.stringify({ email: value, expires: Date.now() + ADMIN_SESSION_MS }));
+  } else {
+    CacheService.getScriptCache().put('user-session:' + token, value, USER_SESSION_SECONDS);
+  }
   return token;
+}
+
+/** Correo dueño de un token vigente, o '' si no existe o ya venció. */
+function sessionOwner_(token) {
+  const cached = CacheService.getScriptCache().get('user-session:' + token);
+  if (cached) return cached;
+  const saved = adminSession_(PropertiesService.getScriptProperties().getProperty(ADMIN_SESSION_PREFIX + token));
+  return saved ? saved.email : '';
+}
+
+function adminSession_(json) {
+  try {
+    const session = JSON.parse(json);
+    return session && session.expires > Date.now() ? session : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/** Borra las sesiones de administrador vencidas para que no se acumulen en las Propiedades. */
+function purgeAdminSessions_() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  Object.keys(all)
+    .filter((key) => key.indexOf(ADMIN_SESSION_PREFIX) === 0 && !adminSession_(all[key]))
+    .forEach((key) => props.deleteProperty(key));
 }
 
 function saveCheckoutProfile_(parameters) {
@@ -734,7 +773,7 @@ function userAddresses_(parameters, incoming) {
 function sessionEmail_(token) {
   const value = String(token || '');
   if (!/^[a-f0-9]{64}$/i.test(value)) throw new Error('Inicia sesión nuevamente para guardar tus datos.');
-  const email = CacheService.getScriptCache().get('user-session:' + value);
+  const email = sessionOwner_(value);
   if (!email) throw new Error('La sesión expiró. Cierra sesión e inicia nuevamente.');
   return email;
 }
@@ -747,7 +786,7 @@ function sessionRole_(token) {
   const value = String(token || '');
   if (!value) return { role: '', expired: false, email: '' };
   if (!/^[a-f0-9]{64}$/i.test(value)) return { role: '', expired: true, email: '' };
-  const email = CacheService.getScriptCache().get('user-session:' + value);
+  const email = sessionOwner_(value);
   if (!email) return { role: '', expired: true, email: '' };
   const sheet = userSheet_();
   const lastRow = sheet.getLastRow();
