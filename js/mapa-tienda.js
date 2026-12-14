@@ -45,5 +45,40 @@
           <circle class="mp-pin-dot" cx="250" cy="558" r="10"/>
         </g>
       </svg>`,
+    'av-bolivia': `
+      <svg class="mapa-propio" viewBox="-182 160 1085 580" preserveAspectRatio="xMidYMid slice" role="img"
+        aria-label="Mapa: Fotocopiadoras Grinser está en la Av. Bolivia, entre la Av. Garcilaso de la Vega y el Jr. Jacinto López. Enfrente están Oechsle Centro Cívico y Reniec Centro Cívico; al otro lado del Jr. Jacinto López, el C.C. Centro Lima.">
+        <rect class="mp-land" x="-700" y="-200" width="2200" height="1200"/>
+        <path class="mp-plaza" d="M343,290 L427,454 L347,459 Z"/>
+        <g class="mp-road">
+          <path class="thin" d="M326,540 L330,420 Q340,330 404,300"/>
+          <path class="mid" d="M-9,-100 L24,560 L52,1000"/>
+          <path class="mid" d="M416,-100 L403,270 Q402,400 552,518"/>
+          <path class="mid" d="M-700,634 L24,572 L530,524 Q620,519 1500,516"/>
+        </g>
+        <path class="mp-median" d="M-700,634 L24,572 L530,524 Q620,519 1500,516"/>
+        <path class="mp-jne" d="M66,616 L340,594 L352,860 L80,860 Z"/>
+        <path class="mp-jne" d="M470,-100 L452,160 L450,335 L494,338 L494,378 L478,390 Q520,440 566,456 L1100,448 L1100,-100 Z"/>
+        <path class="mp-jne" d="M470,596 L735,586 L742,860 L476,860 Z"/>
+        <path class="mp-store" d="M217,397 L304,391 L302,492 L225,498 Z"/>
+        <g class="mp-street">
+          <text transform="translate(190,557) rotate(-5.4)" dy="7">Av. Bolivia</text>
+          <text transform="translate(4,290) rotate(87)" dy="7">Av. Garcilaso de la Vega</text>
+          <path id="mp-jacinto" fill="none" d="M411,150 L403,270 Q402,400 552,518"/>
+          <text dy="7" style="stroke:none"><textPath href="#mp-jacinto" startOffset="46%">Jr. Jacinto López</textPath></text>
+        </g>
+        <g class="mp-place" text-anchor="middle">
+          <text x="205" y="672">Oechsle<tspan x="205" dy="27">Centro Cívico</tspan></text>
+          <text x="604" y="662">Reniec<tspan x="604" dy="27">Centro Cívico</tspan></text>
+          <text x="612" y="275">C.C. Centro Lima</text>
+        </g>
+        <g class="mp-grinser">
+          <rect x="38" y="352" width="188" height="66" rx="14"/>
+          <text x="132" y="379" text-anchor="middle">FOTOCOPIADORAS<tspan class="big" x="132" dy="27">GRINSER</tspan></text>
+          <circle class="mp-pulse" cx="262" cy="440" r="16"/>
+          <path class="mp-pin" d="M262,440 C250,416 236,406 236,386 a26,26 0 0 1 52,0 C288,406 274,416 262,440 Z"/>
+          <circle class="mp-pin-dot" cx="262" cy="386" r="10"/>
+        </g>
+      </svg>`,
   };
 })();

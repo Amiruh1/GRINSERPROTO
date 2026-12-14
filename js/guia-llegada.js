@@ -1,6 +1,6 @@
-/* Guía con fotos para llegar a la Tienda Jr. Lampa (tienda principal).
-   Cada paso: foto, texto y, si se quiere, la personita (walk: desde → hasta) y un marcador (mark).
-   Las posiciones son porcentajes sobre la foto (x: izquierda→derecha, y: arriba→abajo); ajústalas aquí si hace falta. */
+/* Guía ilustrada para llegar a la Tienda Jr. Lampa (tienda principal).
+   Cada paso tiene su foto (w × h = tamaño de referencia) y, en esas mismas medidas:
+   ruta = camino animado, punto = lugar señalado (arriba: true sube su cartel), globo = frase del guía (x, y = encima de su cabeza). */
 (() => {
   'use strict';
   const GR = window.GR;
@@ -9,135 +9,197 @@
 
   const PASOS = [
     {
-      foto: 'img/guia/1-colmena.png',
-      titulo: 'Punto de partida: Estación Colmena',
-      texto: 'Ubícate en la Estación Colmena del Metropolitano, en la esquina con Jr. Lampa.',
-      mark: { x: 21, y: 27, label: 'Jr. Lampa' },
-      walk: { from: { x: 58, y: 84 }, to: { x: 58, y: 84 } },
+      foto: '1-estacion.webp', w: 2000, h: 984,
+      titulo: 'Sal de la Estación Colmena',
+      texto: 'Baja en la Estación Colmena del Metropolitano y cruza por el paso peatonal hacia el Jurado Nacional de Elecciones.',
+      ruta: 'M1330,690 L1060,690 Q970,628 860,628 L690,606 L110,622',
+      punto: { x: 235, y: 190, label: 'Jurado Nacional de Elecciones', arriba: true },
+      globo: { x: 1485, y: 545, texto: '¡Hola! Te guío' },
     },
     {
-      foto: 'img/guia/1-colmena.png',
-      titulo: 'Cruza la pista',
-      texto: 'Usa el paso peatonal y cruza hacia la vereda de Jr. Lampa.',
-      walk: { from: { x: 58, y: 84 }, to: { x: 16, y: 74 } },
+      foto: '2-jne.webp', w: 2268, h: 1636,
+      titulo: 'Llega a la esquina del JNE',
+      texto: 'Al cruzar estarás en la esquina del Jurado Nacional de Elecciones. Sigue por la vereda de Jr. Lampa, con el edificio a tu derecha.',
+      ruta: 'M2050,1545 Q1500,1625 1180,1612 L640,1612 L90,1560',
+      punto: { x: 1240, y: 320, label: 'JNE' },
+      globo: { x: 853, y: 1355, texto: 'Por Jr. Lampa' },
     },
     {
-      foto: 'img/guia/2-jne.png',
-      titulo: 'Llegas al Jurado Nacional de Elecciones',
-      texto: 'Al cruzar quedarás frente al edificio del Jurado Nacional de Elecciones (JNE). Sigue por esta vereda.',
-      mark: { x: 47, y: 35, label: 'JNE' },
-      walk: { from: { x: 40, y: 92 }, to: { x: 46, y: 80 } },
+      foto: '3-vereda.webp', w: 1600, h: 1248,
+      titulo: 'Camina por Jr. Lampa',
+      texto: 'Avanza unos pasos por la vereda hasta encontrar el número 960 en la pared.',
+      ruta: 'M950,850 Q900,960 780,1050 L470,1215',
+      punto: { x: 357, y: 424, label: 'N.º 960' },
+      globo: { x: 1015, y: 735, texto: 'Ya falta poco' },
     },
     {
-      foto: 'img/guia/3-fachada.png',
-      titulo: 'Camina hasta la galería',
-      texto: 'Avanza por la vereda del JNE. A pocos pasos verás una entrada con arco y letreros de Ricoh y Konica Minolta.',
-      mark: { x: 35, y: 50, label: 'Galería Jr. Lampa 960' },
-      walk: { from: { x: 82, y: 78 }, to: { x: 40, y: 72 } },
+      foto: '4-entrada.webp', w: 1800, h: 1032,
+      titulo: 'Entra a la galería',
+      texto: 'Ingresa por el arco de Jr. Lampa 960. Al fondo verás los letreros de Konica Minolta y Ricoh.',
+      ruta: 'M1640,1000 L1010,985 Q880,970 860,880 L845,740',
+      punto: { x: 1173, y: 312, label: 'Jr. Lampa 960', arriba: true },
+      globo: { x: 738, y: 578, texto: 'Es aquí, pasa' },
     },
     {
-      foto: 'img/guia/4-entrada.png',
-      titulo: 'Ingresa por el arco',
-      texto: 'Esta es la entrada de la galería en Jr. Lampa 960. Entra por el arco.',
-      mark: { x: 53, y: 52, label: 'Entrada' },
-      walk: { from: { x: 30, y: 88 }, to: { x: 53, y: 76 } },
+      foto: '5-stand.webp', w: 1200, h: 1600,
+      titulo: 'Ubica el Stand 126',
+      texto: 'De frente verás el Stand 126. No es nuestra tienda: pasa por su lado derecho.',
+      ruta: 'M420,1440 Q720,1260 900,1150 Q1060,1060 1120,925',
+      punto: { x: 575, y: 498, label: 'Stand 126' },
+      globo: { x: 238, y: 905, texto: 'Por la derecha' },
     },
     {
-      foto: 'img/guia/5-pasadizo.png',
-      titulo: 'Sigue por el pasadizo',
-      texto: 'En la entrada hay tres tiendas: una a la izquierda, una a la derecha y una al medio. No es ninguna de ellas: sigue por el pasadizo hasta ver nuestro letrero.',
-      mark: { x: 65, y: 40, label: 'Fotocopiadoras Grinser' },
+      foto: '6-pasadizo.webp', w: 1200, h: 1488,
+      titulo: 'Toma el pasadizo',
+      texto: 'Entra por el pasadizo que está a la derecha del Stand 126.',
+      ruta: 'M870,1420 Q830,1150 738,940 L662,745',
+      punto: { x: 652, y: 590, label: 'Pasadizo', arriba: true },
+      globo: { x: 672, y: 872, texto: 'Sígueme' },
     },
     {
-      foto: 'img/guia/6-tienda.png',
-      titulo: '¡Llegaste!',
-      texto: 'Bienvenido a Fotocopiadoras Grinser, Jr. Lampa 960, Interior 104-105.',
-      mark: { x: 50, y: 18, label: '¡Aquí estamos!' },
+      foto: '7-letrero.webp', w: 1200, h: 1520,
+      titulo: 'Busca nuestro letrero',
+      texto: 'Mira hacia la derecha: verás el letrero de Fotocopiadoras Grinser sobre las puertas azules.',
+      ruta: 'M850,1450 Q800,1240 705,1070',
+      punto: { x: 600, y: 445, label: 'Fotocopiadoras Grinser', arriba: true },
+      globo: { x: 590, y: 795, texto: '¡Ahí está!' },
+    },
+    {
+      foto: '8-tienda.webp', w: 1600, h: 1200,
+      titulo: '¡Llegaste a Grinser!',
+      texto: 'Te esperamos en Jr. Lampa 960, Interior 104-105. Pregunta por equipos, repuestos, insumos y servicio técnico.',
+      globo: { x: 270, y: 535, texto: '¡Bienvenido!' },
+      fiesta: true,
     },
   ];
+  const DURACION = 7000; // ms por paso en la reproducción automática
+  const total = PASOS.length;
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const src = (paso) => GR.assetPath(`img/guia/${paso.foto}`);
 
-  const WALKER = `<svg viewBox="0 0 40 64" aria-hidden="true"><circle cx="20" cy="9" r="7"/><path class="b" d="M20 17 L20 38"/><path class="arm a1" d="M20 22 L11 32"/><path class="arm a2" d="M20 22 L29 32"/><path class="leg l1" d="M20 38 L12 58"/><path class="leg l2" d="M20 38 L28 58"/></svg>`;
-
+  root.style.setProperty('--gd-time', `${DURACION}ms`);
   root.innerHTML = `
-    <div class="gd-stage">
-      <img class="gd-img" alt="">
-      <div class="gd-mark" hidden><span class="gd-ring"></span><span class="gd-label"></span></div>
-      <div class="gd-walker" hidden>${WALKER}</div>
-      <span class="gd-count"></span>
-    </div>
+    <div class="gd-stage"></div>
     <div class="gd-side">
-      <span class="kicker">Paso <b class="gd-n"></b> de ${PASOS.length}</span>
+      <span class="kicker">Paso <b class="gd-n"></b> de ${total}</span>
       <h3 class="gd-title"></h3>
       <p class="gd-text" aria-live="polite"></p>
-      <ol class="gd-dots">${PASOS.map((p, i) => `<li><button type="button" data-i="${i}" aria-label="Paso ${i + 1}: ${GR.esc(p.titulo)}"></button></li>`).join('')}</ol>
+      <ol class="gd-steps">${PASOS.map((paso, i) => `<li><button type="button" data-i="${i}" aria-label="${GR.esc(paso.titulo)}">${i + 1}</button></li>`).join('')}</ol>
       <div class="gd-nav">
-        <button type="button" class="btn gd-prev">← Anterior</button>
-        <button type="button" class="btn btn-primary gd-next">Siguiente →</button>
+        <button type="button" class="btn gd-prev" aria-label="Anterior">←</button>
+        <button type="button" class="btn gd-play"></button>
+        <button type="button" class="btn btn-primary gd-next"></button>
       </div>
     </div>`;
 
-  const $ = (s) => root.querySelector(s);
-  const img = $('.gd-img'), mark = $('.gd-mark'), walker = $('.gd-walker');
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let current = 0, timer;
+  const $ = (selector) => root.querySelector(selector);
+  const stage = $('.gd-stage');
+  let actual = 0;
+  let reproduciendo = false;
+  let visible = false;
+  let timer;
 
-  const place = (el, p) => { el.style.left = `${p.x}%`; el.style.top = `${p.y}%`; };
-
-  const show = (i) => {
-    current = (i + PASOS.length) % PASOS.length;
-    const paso = PASOS[current];
-    clearTimeout(timer);
-    $('.gd-n').textContent = current + 1;
-    $('.gd-count').textContent = `${current + 1}/${PASOS.length}`;
-    $('.gd-title').textContent = paso.titulo;
-    $('.gd-text').textContent = paso.texto;
-    $('.gd-prev').disabled = current === 0;
-    $('.gd-next').textContent = current === PASOS.length - 1 ? 'Volver a empezar ↺' : 'Siguiente →';
-    root.querySelectorAll('.gd-dots button').forEach((b, k) => b.classList.toggle('on', k === current));
-
-    const src = GR.assetPath ? GR.assetPath(paso.foto) : paso.foto;
-    const sameImg = img.dataset.src === src;
-    img.alt = paso.titulo;
-    mark.hidden = true; walker.hidden = true;
-    walker.classList.remove('is-walking');
-
-    const run = () => {
-      if (paso.mark) {
-        place(mark, paso.mark);
-        $('.gd-label').textContent = paso.mark.label;
-        mark.hidden = false;
-      }
-      if (paso.walk) {
-        const { from, to } = paso.walk;
-        walker.style.transition = 'none';
-        place(walker, from);
-        walker.classList.toggle('is-left', to.x < from.x);
-        walker.hidden = false;
-        void walker.offsetWidth; // reinicia la transición
-        if (!reduce && (from.x !== to.x || from.y !== to.y)) {
-          walker.style.transition = '';
-          walker.classList.add('is-walking');
-          place(walker, to);
-          timer = setTimeout(() => walker.classList.remove('is-walking'), 2600);
-        } else place(walker, to);
-      }
-    };
-
-    if (sameImg) { run(); return; }
-    img.classList.add('is-fading');
-    setTimeout(() => {
-      img.onload = () => { img.classList.remove('is-fading'); run(); };
-      img.dataset.src = src;
-      img.src = src;
-    }, img.src ? 250 : 0);
+  const escena = (paso) => {
+    const u = Math.max(paso.w / 750, paso.h / 562); // 1 px en pantalla, en medidas de la foto
+    const flecha = `M${-9 * u},${-9 * u} L${3 * u},0 L${-9 * u},${9 * u}`;
+    const pos = (p) => `left:${(p.x / paso.w) * 100}%;top:${(p.y / paso.h) * 100}%`;
+    const lado = (p) => (p.x / paso.w < 0.22 ? 'is-left' : p.x / paso.w > 0.78 ? 'is-right' : '');
+    const el = document.createElement('div');
+    el.className = 'gd-scene';
+    el.innerHTML = `
+      <img class="gd-back" src="${src(paso)}" alt="" aria-hidden="true">
+      <div class="gd-frame" style="--r:${paso.w / paso.h}">
+        <img class="gd-img" src="${src(paso)}" alt="${GR.esc(paso.titulo)}">
+        ${paso.ruta ? `<svg class="gd-route" viewBox="0 0 ${paso.w} ${paso.h}" aria-hidden="true">
+          <path class="base" pathLength="1" d="${paso.ruta}"/>
+          ${[0, 1, 2, 3].map((n) => `<path class="chev" d="${flecha}"><animateMotion dur="3.2s" begin="${-n * 0.8}s" repeatCount="indefinite" rotate="auto" path="${paso.ruta}"/></path>`).join('')}
+        </svg>` : ''}
+        ${paso.punto ? `<div class="gd-mark ${lado(paso.punto)} ${paso.punto.arriba ? 'is-up' : ''}" style="${pos(paso.punto)}"><span class="gd-ring"></span><span class="gd-label">${GR.esc(paso.punto.label)}</span></div>` : ''}
+        <span class="gd-bubble" style="${pos(paso.globo)}">${GR.esc(paso.globo.texto)}</span>
+      </div>
+      ${paso.fiesta && !quieto ? `<div class="gd-confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, n) => `<i style="left:${(n * 37) % 100}%;--d:${(n % 7) * 0.18}s;--s:${2.4 + (n % 5) * 0.35}s;--c:var(--${['cyan', 'magenta', 'yellow', 'blue'][n % 4]})"></i>`).join('')}</div>` : ''}`;
+    if (quieto) el.querySelectorAll('animateMotion').forEach((a) => { a.setAttribute('repeatCount', '1'); a.setAttribute('dur', '0.01s'); a.setAttribute('fill', 'freeze'); });
+    return el;
   };
 
-  $('.gd-prev').addEventListener('click', () => show(current - 1));
-  $('.gd-next').addEventListener('click', () => show(current + 1));
-  root.querySelectorAll('.gd-dots button').forEach((b) => b.addEventListener('click', () => show(Number(b.dataset.i))));
-  root.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') show(current + 1);
-    if (e.key === 'ArrowLeft' && current > 0) show(current - 1);
+  const programar = () => {
+    clearTimeout(timer);
+    const corre = reproduciendo && visible;
+    root.classList.toggle('is-playing', corre);
+    if (corre) timer = setTimeout(() => (actual === total - 1 ? pausar() : mostrar(actual + 1)), DURACION);
+  };
+  const botonPlay = () => { $('.gd-play').textContent = reproduciendo ? 'Pausar' : 'Reproducir'; };
+  const pausar = () => { reproduciendo = false; botonPlay(); programar(); };
+
+  const mostrar = (i) => {
+    const adelante = i >= actual;
+    actual = i;
+    const paso = PASOS[i];
+    const nueva = escena(paso);
+    const anteriores = [...stage.children];
+    const entrar = () => {
+      if (PASOS[actual] !== paso) return;
+      stage.append(nueva);
+      nueva.classList.add(adelante ? 'is-in' : 'is-in-back');
+      anteriores.forEach((vieja) => {
+        vieja.classList.add(adelante ? 'is-out' : 'is-out-back');
+        setTimeout(() => vieja.remove(), quieto ? 0 : 650);
+      });
+    };
+    const foto = nueva.querySelector('.gd-img');
+    foto.decode().then(entrar, entrar);
+    if (PASOS[i + 1]) new Image().src = src(PASOS[i + 1]);
+
+    $('.gd-n').textContent = i + 1;
+    $('.gd-title').textContent = paso.titulo;
+    $('.gd-text').textContent = paso.texto;
+    $('.gd-prev').disabled = i === 0;
+    $('.gd-next').textContent = i === total - 1 ? 'Ver de nuevo' : 'Siguiente';
+    root.querySelectorAll('.gd-steps button').forEach((boton, n) => {
+      boton.classList.toggle('done', n < i);
+      boton.classList.toggle('on', n === i);
+      if (n === i) boton.setAttribute('aria-current', 'step'); else boton.removeAttribute('aria-current');
+    });
+    programar();
+  };
+  const irA = (i) => { pausar(); mostrar(Math.max(0, i) % total); };
+
+  $('.gd-prev').addEventListener('click', () => irA(actual - 1));
+  $('.gd-next').addEventListener('click', () => irA(actual + 1));
+  $('.gd-play').addEventListener('click', () => {
+    if (reproduciendo) { pausar(); return; }
+    reproduciendo = true;
+    botonPlay();
+    if (actual === total - 1) mostrar(0); else programar();
   });
-  show(0);
+  root.querySelectorAll('.gd-steps button').forEach((boton) => boton.addEventListener('click', () => irA(Number(boton.dataset.i))));
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' && actual < total - 1) irA(actual + 1);
+    if (event.key === 'ArrowLeft' && actual > 0) irA(actual - 1);
+  });
+
+  // Deslizar con el dedo en el celular.
+  let toqueX = null;
+  stage.addEventListener('touchstart', (event) => { toqueX = event.touches[0].clientX; }, { passive: true });
+  stage.addEventListener('touchend', (event) => {
+    const delta = event.changedTouches[0].clientX - toqueX;
+    if (delta < -45 && actual < total - 1) irA(actual + 1);
+    if (delta > 45 && actual > 0) irA(actual - 1);
+  });
+
+  // Empieza sola cuando el cliente llega a la sección, y se detiene si sale de ella.
+  reproduciendo = !quieto;
+  botonPlay();
+  let iniciada = false;
+  new IntersectionObserver(([entrada]) => {
+    if (entrada.isIntersecting && !iniciada) { iniciada = true; visible = true; mostrar(0); return; }
+    if (entrada.isIntersecting !== visible) { visible = entrada.isIntersecting; programar(); }
+  }, { threshold: 0.3 }).observe(stage);
+  // Textos del primer paso desde el inicio, aunque la foto se cargue después.
+  $('.gd-n').textContent = 1;
+  $('.gd-title').textContent = PASOS[0].titulo;
+  $('.gd-text').textContent = PASOS[0].texto;
+  $('.gd-next').textContent = 'Siguiente';
+  $('.gd-prev').disabled = true;
+  $('.gd-steps button').classList.add('on');
 })();
