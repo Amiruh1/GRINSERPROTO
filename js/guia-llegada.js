@@ -1,5 +1,6 @@
 /* Guía ilustrada para llegar a la Tienda Jr. Lampa (tienda principal).
    Cada paso tiene su foto (w × h = tamaño de referencia) y, en esas mismas medidas:
+   otros = contornos de otras tiendas (se ven en blanco y negro), equis = X encima de ellas,
    ruta = camino animado, punto = lugar señalado (arriba: true sube su cartel), globo = frase del guía (x, y = encima de su cabeza). */
 (() => {
   'use strict';
@@ -35,8 +36,9 @@
     {
       foto: '4-entrada.webp', w: 1800, h: 1032,
       titulo: 'Entra a la galería',
-      texto: 'Ingresa por el arco de Jr. Lampa 960. Al fondo verás los letreros de Konica Minolta y Ricoh.',
+      texto: 'Ingresa por el arco de Jr. Lampa 960. Al fondo verás el Stand 126.',
       ruta: 'M1640,1000 L1010,985 Q880,970 860,880 L845,740',
+      otros: ['605,380 900,375 912,520 905,590 922,610 918,703 828,703 797,690 793,630 778,603 738,587 700,603 684,640 690,690 680,698 555,697 553,640 600,600 597,495'],
       punto: { x: 1173, y: 312, label: 'Jr. Lampa 960', arriba: true },
       globo: { x: 738, y: 578, texto: 'Es aquí, pasa' },
     },
@@ -45,22 +47,20 @@
       titulo: 'Ubica el Stand 126',
       texto: 'De frente verás el Stand 126. No es nuestra tienda: pasa por su lado derecho.',
       ruta: 'M420,1440 Q720,1260 900,1150 Q1060,1060 1120,925',
-      punto: { x: 575, y: 498, label: 'Stand 126' },
+      otros: [
+        '302,232 1108,150 1112,505 1088,605 1062,640 1034,1032 798,1012 636,992 318,958 296,935 296,600 290,525 303,520',
+        '112,566 143,574 152,700 160,800 128,765 118,640', '226,590 288,602 292,838 236,852',
+      ],
+      equis: { x: 690, y: 400, r: 165, label: 'No es aquí' },
+      punto: { x: 1142, y: 588, label: 'Grinser' },
       globo: { x: 238, y: 905, texto: 'Por la derecha' },
-    },
-    {
-      foto: '6-pasadizo.webp', w: 1200, h: 1488,
-      titulo: 'Toma el pasadizo',
-      texto: 'Entra por el pasadizo que está a la derecha del Stand 126.',
-      ruta: 'M870,1420 Q830,1150 738,940 L662,745',
-      punto: { x: 652, y: 590, label: 'Pasadizo', arriba: true },
-      globo: { x: 672, y: 872, texto: 'Sígueme' },
     },
     {
       foto: '7-letrero.webp', w: 1200, h: 1520,
       titulo: 'Busca nuestro letrero',
       texto: 'Mira hacia la derecha: verás el letrero de Fotocopiadoras Grinser sobre las puertas azules.',
       ruta: 'M850,1450 Q800,1240 705,1070',
+      otros: ['0,0 380,0 410,222 468,240 472,412 440,420 460,640 484,900 484,965 490,1040 478,1130 476,1168 85,1190 0,1195', '1045,345 1062,0 1200,0 1200,318'],
       punto: { x: 600, y: 445, label: 'Fotocopiadoras Grinser', arriba: true },
       globo: { x: 590, y: 795, texto: '¡Ahí está!' },
     },
@@ -72,7 +72,7 @@
       fiesta: true,
     },
   ];
-  const DURACION = 7000; // ms por paso en la reproducción automática
+  const DURACION = 3500; // ms por paso en la reproducción automática
   const total = PASOS.length;
   const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const src = (paso) => GR.assetPath(`img/guia/${paso.foto}`);
@@ -104,12 +104,25 @@
     const flecha = `M${-9 * u},${-9 * u} L${3 * u},0 L${-9 * u},${9 * u}`;
     const pos = (p) => `left:${(p.x / paso.w) * 100}%;top:${(p.y / paso.h) * 100}%`;
     const lado = (p) => (p.x / paso.w < 0.22 ? 'is-left' : p.x / paso.w > 0.78 ? 'is-right' : '');
+    const recorte = (zona) => {
+      const puntos = zona.split(' ').map((p) => { const [x, y] = p.split(','); return `${((x / paso.w) * 100).toFixed(2)}% ${((y / paso.h) * 100).toFixed(2)}%`; }).join(',');
+      return `-webkit-clip-path:polygon(${puntos});clip-path:polygon(${puntos})`;
+    };
+    const equis = ({ x, y, r, label }) => {
+      const trazos = [`M${x - r},${y - r} Q${x + r * 0.1},${y - r * 0.12} ${x + r},${y + r}`, `M${x + r},${y - r} Q${x - r * 0.12},${y - r * 0.05} ${x - r},${y + r}`];
+      return `<svg class="gd-x" viewBox="0 0 ${paso.w} ${paso.h}" aria-hidden="true">
+          ${['borde', 'trazo'].map((c) => trazos.map((d, n) => `<path class="${c} t${n}" pathLength="100" stroke-width="${r * (c === 'borde' ? 0.36 : 0.24)}" d="${d}"/>`).join('')).join('')}
+        </svg>
+        ${label ? `<span class="gd-no" style="${pos({ x, y: y + r * 1.25 })}">${GR.esc(label)}</span>` : ''}`;
+    };
     const el = document.createElement('div');
     el.className = 'gd-scene';
     el.innerHTML = `
       <img class="gd-back" src="${src(paso)}" alt="" aria-hidden="true">
       <div class="gd-frame" style="--r:${paso.w / paso.h}">
         <img class="gd-img" src="${src(paso)}" alt="${GR.esc(paso.titulo)}">
+        ${(paso.otros || []).map((zona) => `<img class="gd-gray" src="${src(paso)}" alt="" aria-hidden="true" style="${recorte(zona)}">`).join('')}
+        ${paso.equis ? equis(paso.equis) : ''}
         ${paso.ruta ? `<svg class="gd-route" viewBox="0 0 ${paso.w} ${paso.h}" aria-hidden="true">
           <path class="base" pathLength="1" d="${paso.ruta}"/>
           ${[0, 1, 2, 3].map((n) => `<path class="chev" d="${flecha}"><animateMotion dur="3.2s" begin="${-n * 0.8}s" repeatCount="indefinite" rotate="auto" path="${paso.ruta}"/></path>`).join('')}

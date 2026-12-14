@@ -2028,12 +2028,21 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .gd-stage::before { content: ''; display: block; padding-top: calc(100% / var(--R)); }
 .gd-scene { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 .gd-back { position: absolute; max-width: none; top: 35%; left: 35%; width: 30%; height: 30%; object-fit: cover; transform: scale(4); filter: blur(6px) brightness(.6); }
-.gd-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; width: min(100%, calc(100% * var(--r) / var(--R))); height: min(100%, calc(100% * var(--R) / var(--r))); animation: gd-zoom 7s ease-out both; }
+.gd-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; width: min(100%, calc(100% * var(--r) / var(--R))); height: min(100%, calc(100% * var(--R) / var(--r))); animation: gd-zoom var(--gd-time) ease-out both; }
 .gd-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Otras tiendas: pasan a blanco y negro y se tachan; lo de Grinser queda a color. */
+.gd-gray { position: absolute; top: 0; left: 0; width: 100%; height: 100%; filter: grayscale(1) contrast(.85) brightness(.72); animation: gd-fade .6s .3s both; }
+.gd-x { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.gd-x path { fill: none; stroke-linecap: round; stroke-dasharray: 100 200; animation: gd-draw .3s .8s ease-out both; }
+.gd-x .t1 { animation-delay: 1.05s; }
+.gd-x .borde { stroke: #fff; }
+.gd-x .trazo { stroke: #e0202f; }
+.gd-no { position: absolute; transform: translateX(-50%); padding: 5px 13px; border: 2px solid #fff; border-radius: 99px; background: #e0202f; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); animation: gd-fade .3s 1.3s both; }
+@keyframes gd-draw { from { stroke-dashoffset: 101; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
 .gd-route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .gd-route .base { fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: 12px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: gd-fade .6s .5s both; }
 .gd-route .chev { fill: none; stroke: var(--magenta); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: gd-fade .6s .7s both; }
-.gd-mark { position: absolute; width: 0; height: 0; animation: gd-fade .4s 1s both; pointer-events: none; }
+.gd-mark { position: absolute; width: 0; height: 0; animation: gd-fade .4s .7s both; pointer-events: none; }
 .gd-ring { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border: 4px solid var(--magenta); border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, .8); animation: gd-ping 1.6s ease-in-out infinite; }
 .gd-label { position: absolute; left: 0; top: 36px; transform: translateX(-50%); padding: 5px 12px; border-radius: 10px; background: var(--magenta); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
 .gd-mark.is-left .gd-label { left: -24px; transform: none; }
@@ -2075,7 +2084,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .gd-nav .gd-prev { flex: 0 0 48px; padding: 0; }
 .gd-nav .btn:disabled { opacity: .45; cursor: default; }
 @media (max-width: 980px) { .guia { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .gd-stage { --R: 1; border-radius: 20px; } .gd-side { padding: 20px; } .gd-title { font-size: 21px; } .gd-text { min-height: 6.4em; } .gd-label { top: 24px; font-size: 11px; padding: 4px 9px; } .gd-ring { left: -16px; top: -16px; width: 32px; height: 32px; border-width: 3px; } .gd-mark.is-left .gd-label { left: -16px; } .gd-mark.is-up .gd-label { bottom: 24px; } .gd-bubble { font-size: 12px; padding: 5px 10px; } .gd-route .base { stroke-width: 8px; } .gd-route .chev { stroke-width: 4px; } }
+@media (max-width: 560px) { .gd-stage { --R: 1; border-radius: 20px; } .gd-side { padding: 20px; } .gd-title { font-size: 21px; } .gd-text { min-height: 6.4em; } .gd-label { top: 24px; font-size: 11px; padding: 4px 9px; } .gd-ring { left: -16px; top: -16px; width: 32px; height: 32px; border-width: 3px; } .gd-mark.is-left .gd-label { left: -16px; } .gd-mark.is-up .gd-label { bottom: 24px; } .gd-bubble { font-size: 12px; padding: 5px 10px; } .gd-no { font-size: 11px; padding: 3px 9px; } .gd-route .base { stroke-width: 8px; } .gd-route .chev { stroke-width: 4px; } }
 @media (prefers-reduced-motion: reduce) { .guia *, .guia *::after { animation: none !important; } }
 
 /* ── Mapa propio de la tienda (sin Google Maps) ─────────────────────── */
