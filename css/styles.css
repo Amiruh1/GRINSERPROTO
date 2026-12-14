@@ -2023,11 +2023,13 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 /* ── Guía ilustrada para llegar a la tienda ─────────────────────────── */
 .guia-section { padding-top: 48px; }
 .guia { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); gap: 24px; align-items: stretch; }
-.gd-stage { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 24px; background: var(--navy); box-shadow: var(--shadow); touch-action: pan-y; }
-.gd-scene { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; container-type: size; }
-.gd-back { position: absolute; max-width: none; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(22px) brightness(.6); }
-.gd-frame { position: relative; width: min(100cqw, 100cqh * var(--r)); aspect-ratio: var(--r); animation: gd-zoom 7s ease-out both; }
-.gd-img { display: block; width: 100%; height: 100%; }
+/* Sin container queries ni aspect-ratio: así se ve igual en iPhone con iOS antiguos. --R = proporción del marco, --r = la de la foto. */
+.gd-stage { --R: 1.3333; position: relative; align-self: start; width: 100%; overflow: hidden; border-radius: 24px; background: var(--navy); box-shadow: var(--shadow); touch-action: pan-y; }
+.gd-stage::before { content: ''; display: block; padding-top: calc(100% / var(--R)); }
+.gd-scene { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
+.gd-back { position: absolute; max-width: none; top: 35%; left: 35%; width: 30%; height: 30%; object-fit: cover; transform: scale(4); filter: blur(6px) brightness(.6); }
+.gd-frame { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; width: min(100%, calc(100% * var(--r) / var(--R))); height: min(100%, calc(100% * var(--R) / var(--r))); animation: gd-zoom 7s ease-out both; }
+.gd-img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .gd-route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .gd-route .base { fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: 12px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: gd-fade .6s .5s both; }
 .gd-route .chev { fill: none; stroke: var(--magenta); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: gd-fade .6s .7s both; }
@@ -2054,7 +2056,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 @keyframes gd-ping { 0%, 100% { transform: scale(.85); } 50% { transform: scale(1.1); } }
 @keyframes gd-pop { from { opacity: 0; scale: .3; } }
 @keyframes gd-float { 50% { translate: 0 -5px; } }
-@keyframes gd-fall { to { transform: translateY(105cqh) rotate(540deg); } }
+@keyframes gd-fall { to { top: 105%; transform: rotate(540deg); } }
 .gd-side { display: flex; flex-direction: column; gap: 12px; padding: 28px; border: 1px solid var(--line); border-radius: 24px; background: #fff; box-shadow: var(--shadow); }
 .gd-title { margin: 0; font-size: 26px; line-height: 1.2; color: var(--navy); }
 .gd-text { margin: 0; color: var(--muted); line-height: 1.6; }
@@ -2073,7 +2075,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .gd-nav .gd-prev { flex: 0 0 48px; padding: 0; }
 .gd-nav .btn:disabled { opacity: .45; cursor: default; }
 @media (max-width: 980px) { .guia { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .gd-stage { aspect-ratio: 1; border-radius: 20px; } .gd-side { padding: 20px; } .gd-title { font-size: 21px; } .gd-text { min-height: 6.4em; } .gd-label { top: 24px; font-size: 11px; padding: 4px 9px; } .gd-ring { left: -16px; top: -16px; width: 32px; height: 32px; border-width: 3px; } .gd-mark.is-left .gd-label { left: -16px; } .gd-mark.is-up .gd-label { bottom: 24px; } .gd-bubble { font-size: 12px; padding: 5px 10px; } .gd-route .base { stroke-width: 8px; } .gd-route .chev { stroke-width: 4px; } }
+@media (max-width: 560px) { .gd-stage { --R: 1; border-radius: 20px; } .gd-side { padding: 20px; } .gd-title { font-size: 21px; } .gd-text { min-height: 6.4em; } .gd-label { top: 24px; font-size: 11px; padding: 4px 9px; } .gd-ring { left: -16px; top: -16px; width: 32px; height: 32px; border-width: 3px; } .gd-mark.is-left .gd-label { left: -16px; } .gd-mark.is-up .gd-label { bottom: 24px; } .gd-bubble { font-size: 12px; padding: 5px 10px; } .gd-route .base { stroke-width: 8px; } .gd-route .chev { stroke-width: 4px; } }
 @media (prefers-reduced-motion: reduce) { .guia *, .guia *::after { animation: none !important; } }
 
 /* ── Mapa propio de la tienda (sin Google Maps) ─────────────────────── */

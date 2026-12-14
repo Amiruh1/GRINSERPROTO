@@ -136,9 +136,9 @@
     actual = i;
     const paso = PASOS[i];
     const nueva = escena(paso);
-    const anteriores = [...stage.children];
     const entrar = () => {
       if (PASOS[actual] !== paso) return;
+      const anteriores = [...stage.children];
       stage.append(nueva);
       nueva.classList.add(adelante ? 'is-in' : 'is-in-back');
       anteriores.forEach((vieja) => {
@@ -146,8 +146,12 @@
         setTimeout(() => vieja.remove(), quieto ? 0 : 650);
       });
     };
+    // Espera la foto, pero nunca más de 1,2 s: Safari a veces no avisa cuando termina.
+    let lista = false;
+    const unaVez = () => { if (!lista) { lista = true; entrar(); } };
     const foto = nueva.querySelector('.gd-img');
-    foto.decode().then(entrar, entrar);
+    if (!stage.children.length || foto.complete) unaVez();
+    else { foto.onload = unaVez; foto.onerror = unaVez; setTimeout(unaVez, 1200); }
     if (PASOS[i + 1]) new Image().src = src(PASOS[i + 1]);
 
     $('.gd-n').textContent = i + 1;
@@ -190,16 +194,8 @@
   // Empieza sola cuando el cliente llega a la sección, y se detiene si sale de ella.
   reproduciendo = !quieto;
   botonPlay();
-  let iniciada = false;
+  mostrar(0);
   new IntersectionObserver(([entrada]) => {
-    if (entrada.isIntersecting && !iniciada) { iniciada = true; visible = true; mostrar(0); return; }
     if (entrada.isIntersecting !== visible) { visible = entrada.isIntersecting; programar(); }
   }, { threshold: 0.3 }).observe(stage);
-  // Textos del primer paso desde el inicio, aunque la foto se cargue después.
-  $('.gd-n').textContent = 1;
-  $('.gd-title').textContent = PASOS[0].titulo;
-  $('.gd-text').textContent = PASOS[0].texto;
-  $('.gd-next').textContent = 'Siguiente';
-  $('.gd-prev').disabled = true;
-  $('.gd-steps button').classList.add('on');
 })();
