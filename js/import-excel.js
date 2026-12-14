@@ -17,16 +17,13 @@
     nombre: 'Nombre del producto',
     precio: 'Precio de venta (cliente)',
     precio_oferta: 'Precio de oferta',
-    precio_tecnico: 'Precio técnico',
-    precio_distribuidor: 'Precio distribuidor',
+    precio_especial: 'Precio técnico y distribuidor',
     stock: 'Stock (cantidad)',
   };
   const KEY_FIELDS = ['id', 'sku', 'nombre'];
-  const VALUE_FIELDS = ['precio', 'precio_oferta', 'precio_tecnico', 'precio_distribuidor', 'stock'];
-  const ROLE_FIELDS = ['precio_tecnico', 'precio_distribuidor'];
+  const VALUE_FIELDS = ['precio', 'precio_oferta', 'precio_especial', 'stock'];
   const FIELD_LABEL = {
-    precio: 'Precio', precio_oferta: 'Oferta', precio_tecnico: 'Precio técnico',
-    precio_distribuidor: 'Precio distribuidor', stock: 'Stock',
+    precio: 'Precio', precio_oferta: 'Oferta', precio_especial: 'Precio técnico y distribuidor', stock: 'Stock',
   };
 
   const state = {
@@ -74,15 +71,15 @@
     if (!h) return 'ignorar';
     // El nombre del archivo indica de qué lista es el precio: «…TECNICO…», «…DISTRIBUIDOR…» o de cliente.
     const file = normHeader(state.fileName);
-    const fileRole = /tecnico/.test(file) ? 'precio_tecnico'
-      : /distribuidor|por mayor|mayorista/.test(file) ? 'precio_distribuidor' : '';
+    const technicianList = /tecnico/.test(file);
+    const roleList = technicianList || /distribuidor|por mayor|mayorista/.test(file);
     if (/^(id|id producto)$/.test(h)) return 'id';
     if (/\b(sku|codigo|cod|referencia|part number)\b/.test(h)) return 'sku';
-    if (/tecnico/.test(h)) return 'precio_tecnico';
+    if (/tecnico/.test(h)) return 'precio_especial';
     // En la lista de técnicos, la columna DISTRIBUIDOR no se usa por defecto: elige su uso en la vista previa.
-    if (/distribuidor|por mayor|mayorista/.test(h)) return fileRole === 'precio_tecnico' ? 'ignorar' : 'precio_distribuidor';
+    if (/distribuidor|por mayor|mayorista/.test(h)) return technicianList ? 'ignorar' : 'precio_especial';
     if (/oferta/.test(h)) return 'precio_oferta';
-    if (/\b(precio|pvp|venta|cliente)\b/.test(h)) return fileRole || 'precio';
+    if (/\b(precio|pvp|venta|cliente)\b/.test(h)) return roleList ? 'precio_especial' : 'precio';
     if (/\b(stock|cnt|cant|cantidad|existencia|existencias)\b/.test(h)) return 'stock';
     if (/\b(nombre|descripcion|description|producto|productos|repuesto|repuestos|articulo|detalle)\b/.test(h)) return 'nombre';
     return 'ignorar';
@@ -227,7 +224,7 @@
           const parsed = field === 'stock' ? parseStock(raw) : parsePrice(raw);
           if (parsed.empty) return;
           if (parsed.error) { skipped.push({ where, text: label, reason: `${FIELD_LABEL[field]}: ${parsed.error}.` }); return; }
-          if (ROLE_FIELDS.includes(field) && !roleEditable) { roleIgnored = true; return; }
+          if (field === 'precio_especial' && !roleEditable) { roleIgnored = true; return; }
           if (field === 'precio' && !(parsed.value > 0)) { skipped.push({ where, text: label, reason: 'El precio debe ser mayor que 0.' }); return; }
           // 0 en oferta o en un precio por rol significa «sin precio especial».
           const value = field !== 'precio' && field !== 'stock' && parsed.value === 0 ? null : parsed.value;
@@ -243,7 +240,7 @@
     // Diferencias con el catálogo actual y reglas de la tienda (la oferta debe ser menor al precio).
     const changes = [];
     updates.forEach((entry) => {
-      const before = entry.product;
+      const before = { ...entry.product, precio_especial: GR.precioEspecial(entry.product) };
       const after = { ...before };
       Object.entries(entry.values).forEach(([field, value]) => { after[field] = value; });
       if (after.precio_oferta != null && !(after.precio_oferta < after.precio)) {
@@ -255,8 +252,11 @@
           entry.notes.push('se quitó la oferta porque ya no es menor al precio');
         }
       }
-      const diffs = ['precio', 'precio_oferta', ...ROLE_FIELDS, 'stock']
-        .filter((field) => (before[field] ?? null) !== (after[field] ?? null))
+      // El precio especial también cambia si a alguna de las dos columnas de la hoja le falta ese valor.
+      const differs = (field) => (field === 'precio_especial' && field in entry.values
+        ? Object.keys(GR.camposPrecioEspecial()).some((column) => (entry.product[column] ?? null) !== after[field])
+        : (before[field] ?? null) !== (after[field] ?? null));
+      const diffs = VALUE_FIELDS.filter(differs)
         .map((field) => ({ field, from: before[field] ?? null, to: after[field] ?? null }));
       if (diffs.length) changes.push({ id: before.id, nombre: before.nombre, diffs, notes: entry.notes, after });
     });
@@ -322,7 +322,7 @@
       `<li><small>${GR.esc(item.where)}</small> ${item.text ? `<b>${GR.esc(item.text)}</b> — ` : ''}${GR.esc(item.reason)}</li>`).join('')
       + (skipped.length > MAX_SKIPPED_SHOWN ? `<li class="muted">… y ${skipped.length - MAX_SKIPPED_SHOWN} más.</li>` : '');
     $('#imp-role-note').hidden = !result.roleIgnored;
-    $('#imp-role-note').textContent = 'Los precios de técnico y distribuidor del archivo no se aplicarán: cierra sesión y vuelve a ingresar al panel para poder cambiarlos.';
+    $('#imp-role-note').textContent = 'El precio de técnico y distribuidor del archivo no se aplicará: cierra sesión y vuelve a ingresar al panel para poder cambiarlo.';
     setApplying(false);
   }
 
@@ -394,7 +394,9 @@
       const change = byId.get(product.id);
       if (!change) return product;
       const updated = { ...product };
-      change.diffs.forEach((diff) => { updated[diff.field] = diff.to; });
+      change.diffs.forEach((diff) => {
+        Object.assign(updated, diff.field === 'precio_especial' ? GR.camposPrecioEspecial(diff.to) : { [diff.field]: diff.to });
+      });
       if (updated.precio_oferta != null && !(updated.precio_oferta < updated.precio)) updated.precio_oferta = null;
       const stockDiff = change.diffs.find((diff) => diff.field === 'stock');
       if (stockDiff) {
@@ -424,11 +426,11 @@
       const XLSX = await loadXlsx();
       const withRoles = GR.rolePricesEditable();
       const headers = ['id', 'sku', 'nombre', 'marca', 'categoria', 'precio', 'precio_oferta',
-        ...(withRoles ? ROLE_FIELDS : []), 'stock'];
+        ...(withRoles ? ['precio_tecnico_distribuidor'] : []), 'stock'];
       const rows = GR.adminCatalog.products().map((product) => [
         product.id, product.sku || '', product.nombre, product.marca || '', GR.cat(product.categoria).nombre,
         product.precio, product.precio_oferta ?? '',
-        ...(withRoles ? ROLE_FIELDS.map((field) => product[field] ?? '') : []), product.stock,
+        ...(withRoles ? [GR.precioEspecial(product) ?? ''] : []), product.stock,
       ]);
       const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
       sheet['!cols'] = headers.map((header) => ({ wch: header === 'nombre' ? 48 : header === 'id' ? 16 : 14 }));
@@ -438,7 +440,7 @@
       const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       XLSX.writeFile(workbook, `catalogo-grinser-${stamp}.xlsx`);
       if (!withRoles && GR.sheetsConfigured) {
-        GR.toast('El Excel no incluye precios de técnico y distribuidor: vuelve a iniciar sesión en el panel para descargarlos.', 'error');
+        GR.toast('El Excel no incluye el precio de técnico y distribuidor: vuelve a iniciar sesión en el panel para descargarlo.', 'error');
       }
     } catch (error) {
       GR.toast(`No se pudo generar el Excel: ${error.message}`, 'error');

@@ -191,10 +191,8 @@
   // Los precios por rol solo llegan al panel si la sesión de administrador sigue vigente en Sheets.
   GR.rolePricesEditable = () => !GR.sheetsConfigured || GR.catalogPriceRole === 'admin';
   const roleCell = (p) => {
-    const parts = [['Téc.', p.precio_tecnico], ['Dist.', p.precio_distribuidor]]
-      .filter(([, value]) => value != null && value !== '')
-      .map(([label, value]) => `${label} ${GR.money(value)}`);
-    return parts.length ? `<br><small class="muted role-prices">${parts.join(' · ')}</small>` : '';
+    const value = GR.precioEspecial(p);
+    return value != null ? `<br><small class="muted role-prices">Téc./Dist. ${GR.money(value)}</small>` : '';
   };
 
   function renderProducts() {
@@ -332,14 +330,13 @@
     renderSpecsDraft();
     f.elements.precio_oferta.value = p.precio_oferta ?? '';
     const roleEditable = GR.rolePricesEditable();
-    ['precio_tecnico', 'precio_distribuidor'].forEach((field) => {
-      f.elements[field].value = roleEditable ? (p[field] ?? '') : '';
-      f.elements[field].disabled = !roleEditable;
-      f.elements[field].placeholder = roleEditable ? '' : 'No disponible';
-    });
+    const special = f.elements.precio_especial;
+    special.value = roleEditable ? (GR.precioEspecial(p) ?? '') : '';
+    special.disabled = !roleEditable;
+    special.placeholder = roleEditable ? '' : 'No disponible';
     $('#pf-role-note').textContent = roleEditable
-      ? 'Si dejas vacío un precio de técnico o distribuidor, esa cuenta paga el precio final de la tienda. Si la oferta es menor, se cobra la oferta.'
-      : 'Para ver y editar los precios de técnico y distribuidor, cierra sesión y vuelve a ingresar al panel (la sesión dura 6 horas) y verifica que esté publicada la última versión de Code.gs. Al guardar, se conservan los precios que ya tiene la hoja.';
+      ? 'Si dejas vacío el precio de técnico y distribuidor, esas cuentas pagan el precio final de la tienda. Si la oferta es menor, se cobra la oferta.'
+      : 'Para ver y editar el precio de técnico y distribuidor, cierra sesión y vuelve a ingresar al panel (la sesión dura 6 horas) y verifica que esté publicada la última versión de Code.gs. Al guardar, se conservan los precios que ya tiene la hoja.';
     $('#pf-role-note').classList.toggle('is-warn', !roleEditable);
     f.elements.categoria.value = p.categoria;
     f.elements.activo.checked = p.activo !== false;
@@ -620,13 +617,11 @@
     if (!(precio > 0)) return err('El precio debe ser mayor que 0.', f.precio);
     if (oferta != null && !(oferta > 0 && oferta < precio)) return err('El precio de oferta debe ser menor que el precio normal.', f.precio_oferta);
     if (!Number.isInteger(stock) || stock < 0) return err('El stock debe ser un número entero de 0 o más.', f.stock);
-    const rolePrices = {};
+    let rolePrices = {};
     if (GR.rolePricesEditable()) {
-      for (const [field, label] of [['precio_tecnico', 'técnico'], ['precio_distribuidor', 'distribuidor']]) {
-        const value = f[field].value === '' ? null : Number(f[field].value);
-        if (value != null && !(value > 0)) return err(`El precio de ${label} debe ser mayor que 0 (o déjalo vacío).`, f[field]);
-        rolePrices[field] = value;
-      }
+      const value = f.precio_especial.value === '' ? null : Number(f.precio_especial.value);
+      if (value != null && !(value > 0)) return err('El precio de técnico y distribuidor debe ser mayor que 0 (o déjalo vacío).', f.precio_especial);
+      rolePrices = GR.camposPrecioEspecial(value);
     }
     const sku = f.sku.value.trim();
     if (sku && products.some((x) => x.id !== editing && String(x.sku || '').toLowerCase() === sku.toLowerCase())) return err('Ya hay otro producto con ese SKU.', f.sku);

@@ -940,6 +940,10 @@
     return Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : null;
   };
   GR.toRolePrice = toRolePrice;
+  // Técnicos y distribuidores comparten precio: el panel lo maneja como un solo dato y al guardar
+  // escribe el mismo valor en las dos columnas de la hoja.
+  GR.precioEspecial = (product) => toRolePrice(product.precio_tecnico) ?? toRolePrice(product.precio_distribuidor);
+  GR.camposPrecioEspecial = (value) => Object.fromEntries(ROLE_PRICE_FIELDS.map((field) => [field, value]));
   GR.imagesOf = (product) => toList(product && product.imagenes)
     .map((url) => String(url || '').trim()).filter(Boolean).slice(0, 8);
   GR.specsOf = (product) => toList(product && product.especificaciones)

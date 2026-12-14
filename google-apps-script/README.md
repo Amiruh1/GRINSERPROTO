@@ -48,16 +48,16 @@ El panel sincroniza productos al crear, editar, eliminar o registrar movimientos
 Además de **Cliente** y **Administrador** hay dos roles que compran en la tienda con precios propios: **Técnico** y **Distribuidor**. El registro público siempre crea clientes; el administrador asigna el rol en **Usuarios y roles** (o al crear la cuenta).
 
 1. Copia el `Code.gs` actualizado, ejecuta `setupGrinserSheets` (agrega las columnas `precio_tecnico` y `precio_distribuidor` al final de **Productos**) y publica una **nueva versión** de la implementación web.
-2. En el editor de productos del panel completa **Precio técnico** y **Precio distribuidor**. Si una celda queda vacía, esa cuenta paga el precio normal de la tienda. Si hay una oferta pública menor, se cobra la oferta.
+2. En el editor de productos del panel completa **Precio técnico y distribuidor**: es un solo campo y se guarda igual en las dos columnas. Si queda vacío, esas cuentas pagan el precio normal de la tienda. Si hay una oferta pública menor, se cobra la oferta.
 3. Un técnico o distribuidor ve únicamente el precio que paga (sin etiqueta, sin el precio de cliente ni el ahorro) después de iniciar sesión. Apps Script vuelve a calcular el total con el rol guardado en **Usuarios**, así que no se puede cambiar el precio desde el navegador.
 
 Los precios por rol no aparecen en el catálogo público: Apps Script solo los envía cuando la consulta lleva una sesión válida de técnico, distribuidor o administrador. La sesión dura 6 horas; cuando vence, a un técnico o distribuidor se le pide volver a ingresar. Si la sesión del administrador vence, los campos de precio por rol se bloquean en el panel (al guardar se conservan los valores de la hoja); vuelve a iniciar sesión para editarlos.
 
 ## Importar precios y stock desde Excel
 
-En **Productos**, el botón **Descargar Excel** genera el catálogo actual con las columnas `id`, `sku`, `nombre`, `marca`, `categoria`, `precio`, `precio_oferta`, `precio_tecnico`, `precio_distribuidor` y `stock`. Edita precios y cantidades en ese archivo y súbelo con **Importar Excel**: es la forma más segura, porque cada fila se identifica por su `id`.
+En **Productos**, el botón **Descargar Excel** genera el catálogo actual con las columnas `id`, `sku`, `nombre`, `marca`, `categoria`, `precio`, `precio_oferta`, `precio_tecnico_distribuidor` y `stock`. Edita precios y cantidades en ese archivo y súbelo con **Importar Excel**: es la forma más segura, porque cada fila se identifica por su `id`.
 
-También puedes importar tus listas habituales (`.xlsx`, `.xls` o `.csv`). El panel busca la fila de títulos y reconoce columnas como PRECIO, PRECIO/CLIENTE, DISTRIBUIDOR, TÉCNICO, STOCK o CNT; si el nombre del archivo incluye «técnico» o «distribuidor», su columna de precio se asigna a ese rol. Antes de guardar muestra cómo se interpretó cada columna (puedes corregirla), qué cambia en cada producto y las filas omitidas:
+También puedes importar tus listas habituales (`.xlsx`, `.xls` o `.csv`). El panel busca la fila de títulos y reconoce columnas como PRECIO, PRECIO/CLIENTE, DISTRIBUIDOR, TÉCNICO, STOCK o CNT; si el nombre del archivo incluye «técnico» o «distribuidor», su columna de precio se asigna al precio de técnico y distribuidor. Antes de guardar muestra cómo se interpretó cada columna (puedes corregirla), qué cambia en cada producto y las filas omitidas:
 
 - Los productos se buscan por `id`, SKU o nombre exacto (sin distinguir mayúsculas ni tildes). Las filas que no coinciden se listan y no crean productos nuevos.
 - Las celdas vacías no cambian nada. «SIN STOCK» o «AGOTADO» cuentan como 0; los montos en dólares o textos como «44 EL PAR» se omiten con un aviso.
