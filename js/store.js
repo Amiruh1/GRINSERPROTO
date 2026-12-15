@@ -369,6 +369,7 @@
     const E = GR.EMPRESA;
     $('#year').textContent = new Date().getFullYear();
     $('#f-dir').textContent = E.direccion;
+    $('#f-dir').href = E.mapa;
     $('#f-tel').textContent = E.telefono; $('#f-tel').href = `tel:+${E.whatsapp}`;
     $('#f-mail').textContent = E.correo; $('#f-mail').href = `mailto:${E.correo}`;
     document.querySelectorAll('.wa-text-link').forEach((a) => { a.href = GR.waLink(); });

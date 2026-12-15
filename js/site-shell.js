@@ -64,7 +64,7 @@
           <a class="wa-text-link" target="_blank" rel="noopener">Contáctenos</a>
         </nav>
         <ul class="footer-contact">
-          <li>${GR.icon('pin', 18)}<span id="f-dir"></span></li>
+          <li>${GR.icon('pin', 18)}<a id="f-dir" target="_blank" rel="noopener"></a></li>
           <li>${GR.icon('phone', 18)}<a id="f-tel"></a></li>
           <li>${GR.icon('mail', 18)}<a id="f-mail"></a></li>
         </ul>
@@ -167,6 +167,7 @@
     const company = GR.EMPRESA;
     document.querySelector('#year').textContent = new Date().getFullYear();
     document.querySelector('#f-dir').textContent = company.direccion;
+    document.querySelector('#f-dir').href = company.mapa;
     document.querySelector('#f-tel').textContent = company.telefono;
     document.querySelector('#f-tel').href = `tel:+${company.whatsapp}`;
     document.querySelector('#f-mail').textContent = company.correo;

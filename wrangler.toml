@@ -1,0 +1,5 @@
+# Configuración de Cloudflare Pages para Grinser.
+# Despliegue manual: node scripts/build.mjs && npx wrangler pages deploy
+name = "grinser"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"

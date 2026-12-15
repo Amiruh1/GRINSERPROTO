@@ -1,0 +1,10 @@
+# Grinser · atajos cortos para compartir (Cloudflare Pages).
+# Son redirecciones 301: la página real sigue en /paginas_html/, así las rutas relativas (../css, ../js) siguen funcionando.
+/productos          /paginas_html/productos          301
+/empresa            /paginas_html/empresa            301
+/servicio-tecnico   /paginas_html/servicio-tecnico   301
+/repuestos-insumos  /paginas_html/repuestos-insumos  301
+/copia-express      /paginas_html/copia-express      301
+/carrito            /paginas_html/carrito            301
+/checkout           /paginas_html/checkout           301
+/admin              /paginas_html/admin              301

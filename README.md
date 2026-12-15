@@ -65,3 +65,24 @@ Sin conectar Google Sheets, las cuentas, el carrito, los pedidos y los cambios d
 3. En unos minutos la página queda en `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/`.
 
 Para probarla en tu PC, basta con abrir `index.html` en el navegador.
+
+## Despliegue en Cloudflare Pages
+
+Solo se publica la carpeta `dist/`, generada por `scripts/build.mjs` (copia `index.html`, `css/`, `js/`, `img/`, `paginas_html/` y `_redirects`; deja fuera `google-apps-script/` y este README).
+
+**Con Git (automático en cada push a `main`):** Workers & Pages → Create → Pages → Connect to Git, con:
+
+- Framework preset: `None`
+- Build command: `node scripts/build.mjs`
+- Build output directory: `dist`
+
+**Manual desde la terminal:**
+
+```bash
+node scripts/build.mjs
+npx wrangler pages deploy
+```
+
+**Dominio:** agregar `grinser.com.pe` a Cloudflare (cambiando los nameservers en el registrador) y luego, en el proyecto de Pages → Custom domains, agregar `grinser.com.pe` y `www.grinser.com.pe`.
+
+Atajos: `/productos`, `/empresa`, `/servicio-tecnico`, `/repuestos-insumos`, `/copia-express`, `/carrito`, `/checkout` y `/admin` redirigen a su página en `/paginas_html/` (ver `_redirects`).

@@ -514,7 +514,7 @@
       close();
       GR.toast(reg ? `¡Cuenta creada! Hola, ${u.nombre.split(' ')[0]}.` : `¡Hola, ${u.nombre.split(' ')[0]}!`);
       // El administrador va a su panel; el cliente se queda en la tienda.
-      if (u.rol === 'admin' && !/admin\.html$/.test(location.pathname)) { location.href = GR.pagePath('admin.html'); return; }
+      if (u.rol === 'admin' && !/\/admin(\.html)?$/.test(location.pathname)) { location.href = GR.pagePath('admin.html'); return; }
       cb?.(u);
     } catch (ex) {
       st.busy = false;
