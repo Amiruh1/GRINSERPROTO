@@ -601,7 +601,8 @@
     if (!f.metodo) {
       err = 'Elige un método de pago para continuar.';
       render();
-      root.querySelector('.pay-methods')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Baja hasta el mensaje de error (con los métodos de pago encima) para que se vea.
+      root.querySelector('.co-main .err')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     if (f.metodo !== 'culqi') {
