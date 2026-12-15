@@ -21,6 +21,10 @@
     { id: 'culqi', tipo: 'culqi', logo: 'img/pagos/culqi.png', title: 'Tarjeta de débito o crédito', sub: `Pago seguro con Culqi · +${pct} de recargo` },
   ];
   const methodById = (id) => PAY_METHODS.find((m) => m.id === id) || PAY_METHODS[PAY_METHODS.length - 1];
+  // Métodos disponibles para este monto (p. ej. la billetera digital se oculta si el pedido supera su montoMax).
+  const methodsFor = (subtotal) => PAY_METHODS.filter((m) => !(m.montoMax > 0 && subtotal > m.montoMax));
+  /** Si el método elegido ya no está disponible para este monto, pasa a tarjeta (Culqi). */
+  const syncMetodo = (subtotal) => { if (!methodsFor(subtotal).some((m) => m.id === f.metodo)) f.metodo = 'culqi'; };
   const feeFor = (subtotal) => (step === 2 && f.metodo === 'culqi' ? cardFee(subtotal) : 0);
   const digits = (s, max) => String(s || '').replace(/\D/g, '').slice(0, max);
   const onlyWords = (v) => String(v || '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]/g, '').replace(/\s{2,}/g, ' ').slice(0, 120);
@@ -116,7 +120,7 @@
         ${fee ? `<div class="co-row co-fee"><span>Recargo pago con tarjeta (${pct})</span><span>${GR.money(fee)}</span></div>` : ''}
         <div class="co-total"><span>Total</span><strong>${GR.money(subtotal + fee)}</strong></div>
         <ul class="co-trust">
-          <li>${GR.icon('card', 16)} Paga con Yape, Plin, transferencia o tarjeta</li>
+          <li>${GR.icon('card', 16)} Paga con ${methodsFor(subtotal).some((m) => m.tipo === 'billetera') ? 'Yape, Plin, ' : ''}transferencia o tarjeta</li>
           <li>${GR.icon('truck', 16)} Envío a domicilio a todo el Perú</li>
         </ul>
       </aside>`;
@@ -226,9 +230,10 @@
 
   /** Lista de métodos: el panel del método elegido va justo debajo de su opción, y luego siguen los demás. */
   function payMethods(subtotal) {
+    const methods = methodsFor(subtotal);
     return `
-      <div class="pay-methods ${PAY_METHODS.length === 1 ? 'one' : 'list'}" role="radiogroup" aria-label="Método de pago">
-        ${PAY_METHODS.map((m) => `
+      <div class="pay-methods ${methods.length === 1 ? 'one' : 'list'}" role="radiogroup" aria-label="Método de pago">
+        ${methods.map((m) => `
           <button type="button" role="radio" data-pay="${m.id}" aria-checked="${f.metodo === m.id}" class="pay-method ${f.metodo === m.id ? 'on' : ''}">
             <span class="pay-logo" aria-hidden="true">${methodLogo(m)}</span>
             <span><b>${GR.esc(m.title)}</b><small>${GR.esc(m.sub)}</small></span>
@@ -366,6 +371,7 @@
       return;
     }
     const { subtotal } = GR.cartTotals(items);
+    syncMetodo(subtotal);
     root.innerHTML = `
       <div class="co-page">
         ${stepper()}
@@ -578,6 +584,7 @@
     if (Object.keys(e).length) return fail(e);
     errors = {};
     const { subtotal } = GR.cartTotals();
+    syncMetodo(subtotal);
     if (f.metodo !== 'culqi') {
       // Billetera digital / transferencia: el pedido queda pendiente hasta verificar el comprobante.
       const m = methodById(f.metodo);
@@ -726,7 +733,11 @@
       if (!t) return;
       if (t.dataset.goStep) goStep(Number(t.dataset.goStep));
       if (t.dataset.doc) { f.tipo_comprobante = t.dataset.doc; render(); }
-      if (t.dataset.pay && t.dataset.pay !== f.metodo) { f.metodo = t.dataset.pay; err = ''; render(); }
+      if (t.dataset.pay && t.dataset.pay !== f.metodo) {
+        f.metodo = t.dataset.pay; err = ''; render();
+        // Lleva la vista al método elegido (su opción arriba y su panel debajo), bajo la cabecera fija.
+        root.querySelector(`.pay-method[data-pay="${CSS.escape(f.metodo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
       if (t.dataset.copy) {
         navigator.clipboard?.writeText(t.dataset.copy).then(() => GR.toast('Copiado al portapapeles.'), () => GR.toast('No se pudo copiar.', 'error'));
       }

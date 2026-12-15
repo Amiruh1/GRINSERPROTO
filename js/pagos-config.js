@@ -17,6 +17,7 @@ window.GRINSER_PAGOS = {
       nombre: 'Yape / Plin',
       numero: '986 385 044',
       titular: 'Nicohols Sal*',
+      montoMax: 800, // si el pedido supera este monto (S/), la billetera digital no se muestra
       apps: [{ nombre: 'Yape', logo: 'img/pagos/yape.png' }, { nombre: 'Plin', logo: 'img/pagos/plin.png' }],
     },
     {
