@@ -74,6 +74,13 @@
     'Envío': 'Shipping',
     'Según tu zona': 'Depending on your location',
     'Envío gratuito': 'Free shipping',
+    'Gratis': 'Free',
+    'Envío gratis': 'Free shipping',
+    'Envío gratis a todo el Perú': 'Free shipping throughout Peru',
+    'a todo el Perú': 'throughout Peru',
+    'Envío gratis a Lima y provincias. Coordinamos la entrega contigo.': 'Free shipping to Lima and other provinces. We will arrange delivery with you.',
+    'Envío gratis a domicilio a todo el Perú': 'Free home delivery throughout Peru',
+    'Enviamos gratis a Lima y provincias. El plazo depende de tu zona; te lo confirmamos al coordinar el pedido.': 'We ship for free to Lima and other provinces. Delivery time depends on your area; we will confirm it when arranging your order.',
     'Enviamos a Lima y provincias. Te confirmamos el costo de envío al coordinar la entrega.': 'We ship to Lima and other provinces. We will confirm the shipping cost when arranging delivery.',
     'Total sin envío': 'Total before shipping',
     'IGV incluido. El pago se realiza de forma segura con Culqi.': 'VAT included. Payment is securely processed with Culqi.',
@@ -980,36 +987,46 @@
     }))
     .filter((spec) => spec.nombre && spec.valor).slice(0, 40);
 
-  // ── Promoción: 4 colores de recarga de tóner = S/ 15 de descuento ──
+  // ── Promoción: 4 colores de tóner para copiadora a color = S/ 15 de descuento por juego ──
+  // Vale para recargas y para cartuchos (cada tipo arma su propio juego: no se mezclan).
   // Debe coincidir con tonerKitDiscount_ de google-apps-script/Code.gs (el servidor cobra con esa regla).
-  GR.TONER_KIT = { descuento: 15, colores: ['negro', 'cian', 'magenta', 'amarillo'] };
+  GR.TONER_KIT = {
+    descuento: 15,
+    colores: ['negro', 'cian', 'magenta', 'amarillo'],
+    tipos: { recarga: 'recargas de tóner', cartucho: 'cartuchos de tóner' },
+  };
   const plain = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const TONER_COLOR_WORDS = [
     ['negro', /\b(negro|black|bk)\b/], ['cian', /\b(cian|cyan)\b/],
     ['magenta', /\bmagenta\b/], ['amarillo', /\b(amarillo|yellow)\b/],
   ];
-  /** Color de una recarga de tóner ('negro', 'cian', 'magenta', 'amarillo') o null si no es recarga. */
-  GR.tonerRefillColor = (product) => {
+  /** Tóner que entra en la promo: { tipo: 'recarga' | 'cartucho', color } o null.
+   *  Debe ser de la categoría tóner, para copiadora a color y de uno de los 4 colores. */
+  GR.tonerPromo = (product) => {
     if (!product || product.categoria !== 'toner') return null;
     const specs = GR.specsOf(product);
     const spec = (name) => (specs.find((s) => plain(s.nombre) === name) || {}).valor || '';
-    if (!/recarga/.test(plain(`${product.nombre} ${spec('tipo de producto')}`))) return null;
     if (!/^(a )?color$/.test(plain(spec('tipo de copiadora')))) return null;
     const source = plain(spec('color') || product.nombre);
     const hit = TONER_COLOR_WORDS.find(([, re]) => re.test(source));
-    return hit ? hit[0] : null;
+    if (!hit) return null;
+    const tipo = /recarga/.test(plain(`${product.nombre} ${spec('tipo de producto')}`)) ? 'recarga' : 'cartucho';
+    return { tipo, color: hit[0] };
   };
-  /** Kits completos de 4 colores en el carrito, el descuento y los colores que faltan para el siguiente. */
+  /** Juegos completos de 4 colores por tipo (recarga / cartucho), el descuento y los colores que faltan. */
   GR.tonerKit = (items) => {
-    const count = Object.fromEntries(GR.TONER_KIT.colores.map((c) => [c, 0]));
-    items.forEach((item) => { const c = GR.tonerRefillColor(item); if (c) count[c] += item.cantidad; });
-    const kits = Math.min(...Object.values(count));
-    const anyRefill = Object.values(count).some((n) => n > 0);
-    return {
-      kits, anyRefill,
-      descuento: kits * GR.TONER_KIT.descuento,
-      faltan: GR.TONER_KIT.colores.filter((c) => count[c] <= kits),
-    };
+    const grupos = Object.keys(GR.TONER_KIT.tipos).map((tipo) => {
+      const count = Object.fromEntries(GR.TONER_KIT.colores.map((c) => [c, 0]));
+      items.forEach((item) => { const p = GR.tonerPromo(item); if (p && p.tipo === tipo) count[p.color] += item.cantidad; });
+      const kits = Math.min(...Object.values(count));
+      return {
+        tipo, kits,
+        any: Object.values(count).some((n) => n > 0),
+        faltan: GR.TONER_KIT.colores.filter((c) => count[c] <= kits),
+      };
+    });
+    const kits = grupos.reduce((sum, g) => sum + g.kits, 0);
+    return { grupos, kits, any: grupos.some((g) => g.any), descuento: kits * GR.TONER_KIT.descuento };
   };
 
   function normalizeCatalog(payload) {

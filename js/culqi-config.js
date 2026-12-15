@@ -4,7 +4,7 @@
 // 3. Mientras «publicKey» esté vacía, el checkout funciona en modo demostración: registra el pedido
 //    como «pago de prueba» sin cobrar nada.
 window.GRINSER_CULQI = {
-  publicKey: 'pk_test_YhL3FgK5y6PetEHW',
+  publicKey: 'pk_test_IbTUtATQDy6nAyHw',
   // Culqi se usa solo para TARJETA de débito / crédito. Yape/Plin van como «Billetera digital» (pago directo).
   // Para volver a mostrar Yape dentro de Culqi pon yape: true (necesita la orden que crea el Apps Script).
   paymentMethods: { tarjeta: true, yape: false, billetera: false, bancaMovil: false, agente: false, cuotealo: false },

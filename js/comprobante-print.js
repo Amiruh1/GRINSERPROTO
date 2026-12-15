@@ -20,7 +20,7 @@
     cuentas: [
       { banco: 'Interbank', logo: 'img/pagos/interbank.png', lineas: [
         { moneda: 'SOLES', cuenta: '2003005057050', cci: '003-200-003005057050-33' },
-        { moneda: 'DÓLARES', cuenta: '2003005057067', cci: '003-200-003005057067-37' },
+        { moneda: 'DÓLARES', cuenta: '2003002034430', cci: '003-200-003002034430-32' },
       ] },
       { banco: 'Banco de la Nación', logo: 'img/pagos/banco-nacion.png', lineas: [
         { moneda: 'S/', cuenta: '00-028-096348', cci: '01802800002809634819' },

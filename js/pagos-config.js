@@ -1,5 +1,5 @@
 // Grinser · métodos de pago directos (sin pasarela): billetera digital y transferencias bancarias.
-// Cuentas de transferencia: datos reales (BBVA, Interbank y Banco de la Nación). ⚠️ El QR de la billetera todavía es de ejemplo.
+// Cuentas de transferencia: datos reales (BBVA, Interbank y Banco de la Nación). QR de Yape real: img/pagos/yape-qr.svg.
 // Para quitar un método, bórralo de esta lista. Culqi (tarjeta) se agrega siempre al final desde checkout-page.js.
 // El cliente envía su voucher por WhatsApp (botón con el número de pedido en la página de confirmación).
 (function () {
@@ -17,6 +17,7 @@ window.GRINSER_PAGOS = {
       nombre: 'Yape / Plin',
       numero: '986 385 044',
       titular: 'Nicohols Sal*',
+      qr: 'img/pagos/yape-qr.svg', // QR real de Yape, redibujado en el azul de la página (mismo código de pago)
       montoMax: 800, // si el pedido supera este monto (S/), la billetera digital no se muestra
       apps: [{ nombre: 'Yape', logo: 'img/pagos/yape.png' }, { nombre: 'Plin', logo: 'img/pagos/plin.png' }],
     },
@@ -46,7 +47,7 @@ window.GRINSER_PAGOS = {
       titular: TITULAR_CUENTAS,
       nota: 'Si pagas en dólares, escríbenos por WhatsApp antes de transferir para confirmarte el tipo de cambio del día.',
       cuentas: [
-        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-300-5057067', cci: '003-200-003005057067-37' },
+        { banco: 'Interbank', logo: LOGOS.Interbank, cuenta: '200-3002034430', cci: '003-200-003002034430-32' },
       ],
     },
   ],

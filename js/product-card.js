@@ -49,6 +49,7 @@
             ${offer ? `<span class="pc-save"><small>Ahorra</small>${GR.shortMoney(ahorro)}</span>` : ''}
           </div>
           ${offer ? '<span class="pc-offer-tag">Con descuento</span>' : ''}
+          <span class="pc-ship">${GR.icon('truck', 14)} Envío gratis</span>
           ${stock <= 0 ? '<span class="pc-badge bad">Agotado</span>' : stock <= 3 ? `<span class="pc-badge low">¡Últimas ${stock}!</span>` : ''}
           <button type="button" class="btn pc-add" data-add="${GR.esc(product.id)}" ${stock <= 0 ? 'disabled' : ''}>
             ${GR.icon('cart', 17)} ${stock > 0 ? '<span>Agregar<span class="pc-add-long"> al carrito</span></span>' : 'Sin stock'}
@@ -92,16 +93,16 @@
   };
   const COLOR_LABEL = { negro: 'negro', cian: 'cian', magenta: 'magenta', amarillo: 'amarillo' };
   const listJoin = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}` : list[0] || '');
-  /** Aviso de la promoción de tóner para el carrito (vacío si no hay recargas). */
-  GR.tonerKitNotice = (totals) => {
-    const { kit, descuento } = totals;
-    if (!kit.anyRefill) return '';
-    const promo = `Llevando las 4 recargas de tóner (negro, cian, magenta y amarillo) te descontamos ${GR.money(GR.TONER_KIT.descuento)} y el envío es gratuito.`;
-    if (kit.kits > 0) {
-      return `<p class="toner-promo is-on">${GR.icon('check', 18)}<span><b>¡Descuento aplicado: −${GR.money(descuento)} y envío gratuito!</b> ${promo}</span></p>`;
+  /** Texto de la promo para un tipo de tóner ('recarga' o 'cartucho'). */
+  GR.tonerPromoText = (tipo) => `Llevando los 4 colores de ${GR.TONER_KIT.tipos[tipo]} (negro, cian, magenta y amarillo) te descontamos ${GR.money(GR.TONER_KIT.descuento)}.`;
+  /** Aviso de la promoción de tóner para el carrito: uno por cada tipo (recargas / cartuchos) que haya en él. */
+  GR.tonerKitNotice = (totals) => totals.kit.grupos.filter((g) => g.any).map((g) => {
+    const promo = GR.tonerPromoText(g.tipo);
+    if (g.kits > 0) {
+      return `<p class="toner-promo is-on">${GR.icon('check', 18)}<span><b>¡Descuento aplicado: −${GR.money(g.kits * GR.TONER_KIT.descuento)}!</b> ${promo}</span></p>`;
     }
-    return `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Ahorra ${GR.money(GR.TONER_KIT.descuento)}:</b> ${promo} Te falta: ${listJoin(kit.faltan.map((c) => COLOR_LABEL[c]))}.</span></p>`;
-  };
+    return `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Ahorra ${GR.money(GR.TONER_KIT.descuento)}:</b> ${promo} Te falta: ${listJoin(g.faltan.map((c) => COLOR_LABEL[c]))}.</span></p>`;
+  }).join('');
 
   GR.cartQty = (id) => (GR.read('carrito', []).find((item) => item.id === id) || {}).cantidad || 0;
 

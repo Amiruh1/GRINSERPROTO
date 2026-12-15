@@ -1306,7 +1306,7 @@ function priceLines_(rows, requested, role) {
     // Técnicos y distribuidores pagan su precio especial, salvo que la oferta pública sea menor.
     const special = roleField ? rolePrice_(row[roleField]) : null;
     const finalPrice = special != null && special < publicPrice ? special : publicPrice;
-    return { id, nombre: String(row.nombre), cantidad: quantity, precio: finalPrice, rowNumber: index + 2, stock, color: tonerRefillColor_(row) };
+    return { id, nombre: String(row.nombre), cantidad: quantity, precio: finalPrice, rowNumber: index + 2, stock, promo: tonerPromo_(row) };
   });
   const gross = lines.reduce((sum, line) => sum + line.precio * line.cantidad, 0);
   const discount = Math.min(tonerKitDiscount_(lines), gross);
@@ -1316,41 +1316,47 @@ function priceLines_(rows, requested, role) {
   return { lines: lines, total: total, amount: amount, discount: discount };
 }
 
-// ── Promoción: 4 colores de recarga de tóner = S/ 15 de descuento por cada juego completo ──
-// Debe coincidir con GR.tonerRefillColor / GR.tonerKit de js/data.js.
+// ── Promoción: 4 colores de tóner para copiadora a color = S/ 15 de descuento por cada juego completo ──
+// Vale para recargas y cartuchos; cada tipo arma su propio juego (no se mezclan).
+// Debe coincidir con GR.tonerPromo / GR.tonerKit de js/data.js.
 const TONER_KIT_DISCOUNT = 15;
 const TONER_KIT_COLORS = ['negro', 'cian', 'magenta', 'amarillo'];
+const TONER_KIT_TYPES = ['recarga', 'cartucho'];
 const TONER_COLOR_WORDS_ = [
   ['negro', /\b(negro|black|bk)\b/], ['cian', /\b(cian|cyan)\b/],
   ['magenta', /\bmagenta\b/], ['amarillo', /\b(amarillo|yellow)\b/],
 ];
 const plainText_ = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-function tonerRefillColor_(row) {
+/** { tipo: 'recarga' | 'cartucho', color } si el tóner entra en la promo, o null. */
+function tonerPromo_(row) {
   if (!row || String(row.categoria) !== 'toner') return null;
   const specs = parseList_(row.especificaciones);
   const spec = (name) => {
     const found = specs.find((s) => s && plainText_(String(s.nombre || '').replace(/\s*:+\s*$/, '').trim()) === name);
     return found ? String(found.valor || '').trim() : '';
   };
-  if (!/recarga/.test(plainText_(row.nombre + ' ' + spec('tipo de producto')))) return null;
   if (!/^(a )?color$/.test(plainText_(spec('tipo de copiadora')))) return null;
   const source = plainText_(spec('color') || row.nombre);
   const hit = TONER_COLOR_WORDS_.find((entry) => entry[1].test(source));
-  return hit ? hit[0] : null;
+  if (!hit) return null;
+  const tipo = /recarga/.test(plainText_(row.nombre + ' ' + spec('tipo de producto'))) ? 'recarga' : 'cartucho';
+  return { tipo: tipo, color: hit[0] };
 }
 
 function tonerKitDiscount_(lines) {
-  const count = {};
-  TONER_KIT_COLORS.forEach((color) => { count[color] = 0; });
-  lines.forEach((line) => { if (line.color) count[line.color] += line.cantidad; });
-  return Math.min.apply(null, TONER_KIT_COLORS.map((color) => count[color])) * TONER_KIT_DISCOUNT;
+  return TONER_KIT_TYPES.reduce((total, tipo) => {
+    const count = {};
+    TONER_KIT_COLORS.forEach((color) => { count[color] = 0; });
+    lines.forEach((line) => { if (line.promo && line.promo.tipo === tipo) count[line.promo.color] += line.cantidad; });
+    return total + Math.min.apply(null, TONER_KIT_COLORS.map((color) => count[color])) * TONER_KIT_DISCOUNT;
+  }, 0);
 }
 
 /** Notas del pedido + constancia del descuento de tóner, si se aplicó. */
 function orderNotes_(notes, priced) {
   const text = String(notes || '').trim().slice(0, 500);
-  return priced.discount > 0 ? [text, 'Descuento 4 colores de tóner: -S/ ' + priced.discount.toFixed(2) + ' · Envío gratuito'].filter(Boolean).join(' · ') : text;
+  return priced.discount > 0 ? [text, 'Descuento 4 colores de tóner: -S/ ' + priced.discount.toFixed(2)].filter(Boolean).join(' · ') : text;
 }
 
 function checkExpectedTotal_(parameters, total, buyer) {

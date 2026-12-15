@@ -71,6 +71,7 @@
     const stockTone = product.stock <= 0 ? 'bad' : product.stock <= 5 ? 'low' : 'ok';
     const stockText = product.stock <= 0 ? 'Agotado' : `${product.stock} unidad${product.stock === 1 ? '' : 'es'} disponible${product.stock === 1 ? '' : 's'}`;
     const highlights = mergeSame(GR.specsOf(product)).slice(0, 5);
+    const promo = GR.tonerPromo(product);
     return `
       <div class="pd-info">
         ${product.marca ? `<a href="${GR.pagePath('productos.html')}?q=${encodeURIComponent(product.marca)}" class="pd-brand">${GR.esc(product.marca)}</a>` : ''}
@@ -89,7 +90,8 @@
           ${offer ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
         </div>
 
-        ${GR.tonerRefillColor(product) ? `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Promo:</b> lleva las 4 recargas de tóner (negro, cian, magenta y amarillo) y te descontamos ${GR.money(GR.TONER_KIT.descuento)} en tu carrito.</span></p>` : ''}
+        ${promo ? `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Promo:</b> lleva los 4 colores de ${GR.TONER_KIT.tipos[promo.tipo]} (negro, cian, magenta y amarillo) y te descontamos ${GR.money(GR.TONER_KIT.descuento)} en tu carrito.</span></p>` : ''}
+        <p class="pd-free-ship">${GR.icon('truck', 18)}<span><b>Envío gratis</b> a todo el Perú</span></p>
 
         <p class="pd-stock ${stockTone}"><span class="dot" aria-hidden="true"></span>${stockText}${inCart > 0 ? `<span class="muted"> · ${inCart} en tu carrito</span>` : ''}</p>
 
@@ -111,7 +113,7 @@
 
         <div class="pd-services">
           <button type="button" data-open-tab="envio">${GR.icon('shield', 22)}<span><strong>${product.garantia ? 'Garantía' : 'Producto original'}</strong><small>${GR.esc(product.garantia || 'Compra con respaldo de Grinser.')}</small></span>${GR.icon('chevron-right', 17)}</button>
-          <button type="button" data-open-tab="envio">${GR.icon('truck', 22)}<span><strong>Envío a todo el Perú</strong><small>Lima y provincias · coordinamos contigo la entrega</small></span>${GR.icon('chevron-right', 17)}</button>
+          <button type="button" data-open-tab="envio">${GR.icon('truck', 22)}<span><strong>Envío gratis a todo el Perú</strong><small>Lima y provincias · coordinamos contigo la entrega</small></span>${GR.icon('chevron-right', 17)}</button>
         </div>
       </div>`;
   }
@@ -128,7 +130,7 @@
       </dl></div>`).join('')}</div>` : '<p class="pd-desc">Este producto aún no tiene especificaciones.</p>';
     if (tab === 'envio') panel = `
       <div class="pd-ship">
-        <div>${GR.icon('truck', 22)}<div><strong>Envío a todo el Perú</strong><p>Enviamos a Lima y provincias. El costo y el plazo dependen de tu zona; te los confirmamos al coordinar el pedido.</p></div></div>
+        <div>${GR.icon('truck', 22)}<div><strong>Envío gratis a todo el Perú</strong><p>Enviamos gratis a Lima y provincias. El plazo depende de tu zona; te lo confirmamos al coordinar el pedido.</p></div></div>
         <div>${GR.icon('store', 22)}<div><strong>Recojo en tienda</strong><p>También puedes recoger tu pedido en nuestras tiendas de Lima. <a href="${GR.pagePath('empresa.html')}#tiendas">Ver direcciones</a>.</p></div></div>
         <div>${GR.icon('shield', 22)}<div><strong>Garantía</strong><p>${GR.esc(product.garantia || 'Producto original. Ante cualquier defecto de fábrica, contáctanos con tu comprobante.')}</p></div></div>
       </div>`;
