@@ -83,6 +83,6 @@ node scripts/build.mjs
 npx wrangler pages deploy
 ```
 
-**Dominio:** agregar `grinser.com.pe` a Cloudflare (cambiando los nameservers en el registrador) y luego, en el proyecto de Pages → Custom domains, agregar `grinser.com.pe` y `www.grinser.com.pe`.
+**Dominio:** agregar `grinsersac.com` a Cloudflare (cambiando los nameservers en el registrador) y luego, en el proyecto de Pages → Custom domains, agregar `grinsersac.com` y `www.grinsersac.com`.
 
 Atajos: `/productos`, `/empresa`, `/servicio-tecnico`, `/repuestos-insumos`, `/copia-express`, `/carrito`, `/checkout` y `/admin` redirigen a su página en `/paginas_html/` (ver `_redirects`).
