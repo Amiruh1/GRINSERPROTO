@@ -23,8 +23,8 @@
   const methodById = (id) => PAY_METHODS.find((m) => m.id === id) || PAY_METHODS[PAY_METHODS.length - 1];
   // Métodos disponibles para este monto (p. ej. la billetera digital se oculta si el pedido supera su montoMax).
   const methodsFor = (subtotal) => PAY_METHODS.filter((m) => !(m.montoMax > 0 && subtotal > m.montoMax));
-  /** Si el método elegido ya no está disponible para este monto, pasa a tarjeta (Culqi). */
-  const syncMetodo = (subtotal) => { if (!methodsFor(subtotal).some((m) => m.id === f.metodo)) f.metodo = 'culqi'; };
+  /** Si el método elegido ya no está disponible para este monto, queda sin método para que el cliente elija otro. */
+  const syncMetodo = (subtotal) => { if (f.metodo && !methodsFor(subtotal).some((m) => m.id === f.metodo)) f.metodo = ''; };
   const feeFor = (subtotal) => (step === 2 && f.metodo === 'culqi' ? cardFee(subtotal) : 0);
   const digits = (s, max) => String(s || '').replace(/\D/g, '').slice(0, max);
   const onlyWords = (v) => String(v || '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]/g, '').replace(/\s{2,}/g, ' ').slice(0, 120);
@@ -48,7 +48,7 @@
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!inFinder(x, y) && rnd() > 0.52) cells += `M${x} ${y}h1v1h-1z`;
     return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges" aria-hidden="true"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/><path d="${cells}" fill="#0f2c4c"/>${finder(0, 0)}${finder(n - 7, 0)}${finder(0, n - 7)}</svg>`;
   }
-  const f = { metodo: PAY_METHODS[PAY_METHODS.length - 1].id, addr: '', nombre: '', dni: '', telefono: '', tipo_comprobante: 'boleta', ruc: '', razon_social: '', notas: '' };
+  const f = { metodo: '', addr: '', nombre: '', dni: '', telefono: '', tipo_comprobante: 'boleta', ruc: '', razon_social: '', notas: '' };
 
   // ── Direcciones guardadas ──────────────────────────────────────────────
   // Se guardan en la cuenta (pestaña Usuarios de Google Sheets) y se copian en este navegador
@@ -598,6 +598,12 @@
     errors = {};
     const { subtotal } = GR.cartTotals();
     syncMetodo(subtotal);
+    if (!f.metodo) {
+      err = 'Elige un método de pago para continuar.';
+      render();
+      root.querySelector('.pay-methods')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (f.metodo !== 'culqi') {
       // Billetera digital / transferencia: el pedido queda pendiente hasta verificar el comprobante.
       const m = methodById(f.metodo);
