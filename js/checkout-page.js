@@ -603,8 +603,16 @@
     if (!f.metodo) {
       err = 'Elige un método de pago para continuar.';
       render();
-      // Baja hasta el mensaje de error (con los métodos de pago encima) para que se vea.
-      root.querySelector('.co-main .err')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Deja "Método de pago" arriba (bajo la cabecera fija) con el mensaje de error visible debajo.
+      // En pantallas bajas, donde no cabe todo, prioriza que el mensaje se vea.
+      const card = root.querySelector('.pay-card');
+      const msg = root.querySelector('.co-main .err');
+      if (card) {
+        const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        let top = window.scrollY + card.getBoundingClientRect().top - header - 12;
+        if (msg) top = Math.max(top, window.scrollY + msg.getBoundingClientRect().bottom - window.innerHeight + 16);
+        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      }
       return;
     }
     if (f.metodo !== 'culqi') {
