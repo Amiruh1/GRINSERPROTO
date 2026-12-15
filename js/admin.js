@@ -389,6 +389,62 @@
     ],
   };
 
+  // ── Autocompletar especificaciones desde un modelo que ya está en el catálogo ──
+  // Al crear un producto (p. ej. otro color del mismo tóner), si su nombre o su «Modelo» coincide con
+  // uno existente, se copian sus especificaciones vacías, salvo el color y el código del producto.
+  const plainText = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const SPEC_NOT_COPIED = /^color$|c[oó]digo|^sku$|n[uú]mero de parte|part number/;
+  const COLOR_WORDS = /\b(negro|negra|black|bk|cian|cyan|magenta|amarillo|amarilla|yellow)\b/g;
+  const specValue = (specs, name) => (specs.find((s) => plainText(s.nombre) === name) || {}).valor || '';
+  function modelKey(nombre, specs) {
+    let key = plainText(nombre);
+    for (const s of specs) {
+      if (SPEC_NOT_COPIED.test(plainText(s.nombre)) && plainText(s.valor).length >= 3) key = key.split(plainText(s.valor)).join(' ');
+    }
+    return key.replace(COLOR_WORDS, ' ').replace(/[()\-–_,/|]+/g, ' ').replace(/\s+(k|c|m|y)$/, '').replace(/\s+/g, ' ').trim();
+  }
+  let autofillBusy = false;
+  function autofillFromModel() {
+    if (editing || autofillBusy) return;
+    const f = $('#p-form');
+    const modelo = plainText(specValue(specsDraft, 'modelo'));
+    const key = modelKey(f.elements.nombre.value, specsDraft);
+    if (!modelo && key.length < 4) return;
+    const category = f.elements.categoria.value;
+    const candidates = products.filter((p) => {
+      const specs = GR.specsOf(p);
+      if (!specs.some((s) => !SPEC_NOT_COPIED.test(plainText(s.nombre)) && plainText(s.nombre) !== 'marca')) return false;
+      if (modelo && plainText(specValue(specs, 'modelo')) === modelo) return true;
+      return key.length >= 4 && modelKey(p.nombre, specs) === key;
+    });
+    if (!candidates.length) return;
+    // Se prefiere la misma categoría y el producto con más especificaciones.
+    const score = (p) => (category && p.categoria === category ? 1000 : 0) + GR.specsOf(p).length;
+    const source = candidates.sort((a, b) => score(b) - score(a))[0];
+    if (!category && source.categoria) {
+      autofillBusy = true;
+      f.elements.categoria.value = source.categoria;
+      $('#p-cat').dispatchEvent(new Event('change'));
+      autofillBusy = false;
+    }
+    if (!f.elements.marca.value.trim() && source.marca) { f.elements.marca.value = source.marca; updateProductPreview(); }
+    let filled = 0;
+    for (const spec of GR.specsOf(source)) {
+      const name = plainText(spec.nombre);
+      if (SPEC_NOT_COPIED.test(name) || name === 'marca') continue;
+      const current = specsDraft.find((s) => plainText(s.nombre) === name);
+      if (current) {
+        if (!current.valor.trim()) { current.valor = spec.valor; filled += 1; }
+      } else if (specsDraft.length < 40) {
+        specsDraft.push({ ...spec });
+        filled += 1;
+      }
+    }
+    if (!filled) return;
+    renderSpecsDraft();
+    GR.toast(`Especificaciones completadas desde «${source.nombre}». Revisa el color y el código.`);
+  }
+
   function renderGalleryDraft() {
     $('#pf-gal-label').textContent = `Fotos adicionales (${galleryDraft.length}/8)`;
     $('#pf-gallery').innerHTML = galleryDraft.map((url, i) => `
@@ -1408,7 +1464,13 @@
       if (Number.isInteger(i) && specsDraft[i]) specsDraft[i][e.target.dataset.specK] = e.target.value;
     };
     $('#pf-specs').addEventListener('input', updateSpecDraft);
-    $('#pf-specs').addEventListener('change', updateSpecDraft);
+    $('#pf-specs').addEventListener('change', (e) => {
+      updateSpecDraft(e);
+      const spec = specsDraft[Number(e.target.dataset.specI)];
+      if (spec && e.target.dataset.specK === 'valor' && plainText(spec.nombre) === 'modelo') autofillFromModel();
+    });
+    $('#pf-nombre').addEventListener('change', autofillFromModel);
+    $('#p-cat').addEventListener('change', autofillFromModel);
     $('#p-dialog').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
