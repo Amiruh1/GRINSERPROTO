@@ -191,6 +191,8 @@
     return `<span class="pay-bank-logo">${GR.icon('bank', 18)}<b>${GR.esc(m.moneda || '')}</b></span>`;
   }
 
+  // Al copiar se quitan guiones y espacios: los bancos y apps piden el número seguido.
+  const onlyDigits = (s) => String(s || '').replace(/[\s-]/g, '');
   const copyBtn = (value, label) => `<button type="button" class="pay-copy" data-copy="${GR.esc(value)}" aria-label="Copiar ${GR.esc(label)}" title="Copiar">${GR.icon('copy', 15)}</button>`;
 
   // Recordatorio: el voucher se envía por WhatsApp (el botón aparece al confirmar, con el número de pedido).
@@ -207,12 +209,12 @@
           <span class="pay-qr">${sampleQr()}</span>
           <span class="pay-apps">${(m.apps || []).map((a) => `<img src="${GR.esc(GR.assetPath(a.logo))}" alt="${GR.esc(a.nombre)}">`).join('')}</span>
         </div>
-        <div class="pay-num"><b>${GR.esc(m.numero)}</b>${copyBtn(m.numero.replace(/\s/g, ''), 'número')}</div>` : (m.cuentas || []).map((c) => `
+        <div class="pay-num"><b>${GR.esc(m.numero)}</b>${copyBtn(onlyDigits(m.numero), 'número')}</div>` : (m.cuentas || []).map((c) => `
         <div class="pay-bank">
           <span class="pay-bank-name">${c.logo ? `<img src="${GR.esc(GR.assetPath(c.logo))}" alt="${GR.esc(c.banco)}">` : GR.esc(c.banco)}</span>
           <dl>
-            <div><dt>N° de cuenta</dt><dd>${GR.esc(c.cuenta)}</dd>${copyBtn(c.cuenta, `cuenta ${c.banco}`)}</div>
-            <div><dt>CCI</dt><dd>${GR.esc(c.cci)}</dd>${copyBtn(c.cci, `CCI ${c.banco}`)}</div>
+            <div><dt>N° de cuenta</dt><dd>${GR.esc(c.cuenta)}</dd>${copyBtn(onlyDigits(c.cuenta), `cuenta ${c.banco}`)}</div>
+            <div><dt>CCI</dt><dd>${GR.esc(c.cci)}</dd>${copyBtn(onlyDigits(c.cci), `CCI ${c.banco}`)}</div>
           </dl>
         </div>`).join('');
     return `
