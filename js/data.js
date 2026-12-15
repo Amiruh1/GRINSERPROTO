@@ -1550,7 +1550,7 @@
   GR.EMPRESA = {
     whatsapp: '51986385044',
     telefono: '(51) 986 385 044',
-    correo: 'ventas@grinser.com.pe',
+    correo: 'ventas@grinsersac.com',
     direccion: 'Jirón Lampa Nro. 960 Interior 105, Lima - Perú',
     mapa: 'https://maps.app.goo.gl/AG3BbGqJL12DUMWc9',
   };
