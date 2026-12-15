@@ -217,11 +217,9 @@
         </div>`).join('');
     return `
       <div class="pay-panel">
-        <header class="pay-panel-head"><small>${GR.esc(m.cabecera)}</small><b>${GR.esc(m.nombre)}</b></header>
         <div class="pay-panel-body">
           ${body}
           ${holder}
-          <p class="pay-info">${GR.icon('info', 16)} <span>Paga <b>${GR.money(subtotal)}</b>${m.moneda === 'USD' ? ' (o su equivalente en dólares)' : ''}. Confirmaremos tu pedido apenas recibamos tu voucher.</span></p>
           ${m.nota ? `<p class="pay-info warn">${GR.icon('info', 16)} <span>${GR.esc(m.nota)}</span></p>` : ''}
           ${voucherNote()}
         </div>
@@ -243,6 +241,22 @@
       </div>`;
   }
 
+  /** Centra en pantalla el método elegido junto con su panel desplegado (bajo la cabecera fija).
+   *  Si el bloque no cabe, lo alinea arriba para que se vea la opción y el inicio del panel. */
+  function focusPayMethod() {
+    requestAnimationFrame(() => {
+      const btn = root.querySelector('.pay-method.on');
+      if (!btn) return;
+      const panel = btn.nextElementSibling?.classList.contains('pay-detail') ? btn.nextElementSibling : btn;
+      const top = btn.getBoundingClientRect().top;
+      const height = panel.getBoundingClientRect().bottom - top;
+      const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const room = window.innerHeight - header;
+      const offset = height < room ? header + (room - height) / 2 : header + 12;
+      window.scrollTo({ top: Math.max(0, window.scrollY + top - offset), behavior: 'smooth' });
+    });
+  }
+
   function culqiDetail(subtotal) {
     const demo = !CULQI.publicKey;
     const yape = yapeEnabled();
@@ -250,7 +264,6 @@
     const fee = cardFee(subtotal);
     return `
       <div class="pay-panel">
-        <header class="pay-panel-head"><small>Pago con tarjeta de débito o crédito</small><b>Pasarela segura Culqi</b></header>
         <div class="pay-panel-body">
           <div class="pay-card-box">
             <ul class="pay-accepts" aria-label="Tarjetas aceptadas">
@@ -735,8 +748,7 @@
       if (t.dataset.doc) { f.tipo_comprobante = t.dataset.doc; render(); }
       if (t.dataset.pay && t.dataset.pay !== f.metodo) {
         f.metodo = t.dataset.pay; err = ''; render();
-        // Lleva la vista al método elegido (su opción arriba y su panel debajo), bajo la cabecera fija.
-        root.querySelector(`.pay-method[data-pay="${CSS.escape(f.metodo)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        focusPayMethod();
       }
       if (t.dataset.copy) {
         navigator.clipboard?.writeText(t.dataset.copy).then(() => GR.toast('Copiado al portapapeles.'), () => GR.toast('No se pudo copiar.', 'error'));
