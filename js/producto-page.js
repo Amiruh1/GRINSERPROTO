@@ -168,6 +168,10 @@
     }
     const category = GR.cat(product.categoria);
     document.title = `${product.nombre} | Grinser`;
+    GR.setPageMeta({
+      path: `/paginas_html/producto?id=${encodeURIComponent(product.id)}`,
+      description: product.descripcion || `${product.nombre} en Grinser: precio, stock y especificaciones. Envíos a todo el Perú.`,
+    });
     root.innerHTML = `
       <nav class="crumbs pd-crumbs" aria-label="Ruta">
         <a href="${GR.appPath('index.html')}">Inicio</a>${GR.icon('chevron-right', 13)}

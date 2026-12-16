@@ -1,0 +1,6 @@
+# Grinser · cabeceras de Cloudflare Pages.
+# La dirección de pruebas *.pages.dev no debe salir en Google: el sitio oficial es grinsersac.com.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

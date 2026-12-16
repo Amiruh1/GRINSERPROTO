@@ -1,0 +1,10 @@
+# Grinser · instrucciones para buscadores (Google, Bing, etc.).
+User-agent: *
+Disallow: /paginas_html/admin
+Disallow: /paginas_html/carrito
+Disallow: /paginas_html/checkout
+Disallow: /admin
+Disallow: /carrito
+Disallow: /checkout
+
+Sitemap: https://grinsersac.com/sitemap.xml

@@ -807,6 +807,25 @@
   const isHtmlPage = () => /\/paginas_html\//i.test(location.pathname);
   GR.appPath = (path) => `${isHtmlPage() ? '../' : ''}${path}`;
   GR.pagePath = (page) => `${isHtmlPage() ? '' : 'paginas_html/'}${page}`;
+  // Buscadores: dirección oficial de una página que cambia según la URL (producto, categoría).
+  // path es la ruta en grinsersac.com, por ejemplo '/paginas_html/producto?id=abc'.
+  GR.setPageMeta = ({ path, description } = {}) => {
+    const set = (selector, create, value) => {
+      let tag = document.head.querySelector(selector);
+      if (!tag) { tag = create(); document.head.appendChild(tag); }
+      tag.setAttribute(tag.tagName === 'LINK' ? 'href' : 'content', value);
+    };
+    if (path) {
+      const url = `https://grinsersac.com${path}`;
+      set('link[rel="canonical"]', () => Object.assign(document.createElement('link'), { rel: 'canonical' }), url);
+      set('meta[property="og:url"]', () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:url'); return m; }, url);
+    }
+    if (description) {
+      const text = String(description).replace(/\s+/g, ' ').trim().slice(0, 160);
+      set('meta[name="description"]', () => Object.assign(document.createElement('meta'), { name: 'description' }), text);
+      set('meta[property="og:description"]', () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:description'); return m; }, text);
+    }
+  };
   GR.assetPath = (path) => {
     const source = String(path || '');
     if (/^https?:\/\/drive\.google\.com\//i.test(source)) {

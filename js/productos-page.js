@@ -172,6 +172,7 @@
     $('#sf-back').hidden = !category;
     $('#crumb-current').textContent = category ? category.nombre : 'Productos';
     document.title = `${title} | Grinser`;
+    GR.setPageMeta({ path: `/paginas_html/productos${category ? `?categoria=${encodeURIComponent(category.id)}` : ''}` });
     $('#shop-count').textContent = `${list.length} producto${list.length === 1 ? '' : 's'} encontrado${list.length === 1 ? '' : 's'}`;
     $('#shop-grid').innerHTML = list.length ? list.map(GR.productCard).join('') : `
       <div class="empty">${GR.icon('search', 34)}<p>No encontramos productos con esos filtros.</p>
