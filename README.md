@@ -93,4 +93,5 @@ Atajos: `/productos`, `/empresa`, `/servicio-tecnico`, `/repuestos-insumos`, `/c
 - En el código y en Google Sheets puedes seguir escribiendo rutas `.png`/`.jpg`: `GR.assetPath` (en `js/data.js`) las muestra como `.webp`.
 - Las fotos que se suben desde el panel de empresa se convierten a WebP en el navegador antes de guardarse en Google Drive.
 - Las imágenes enlazadas desde otras webs se entregan en WebP a través de Cloudflare cuando `GR.IMAGE_CDN` es `true` (requiere activar Images → Transformations para `grinsersac.com`, permitiendo cualquier origen).
+- Las fotos de productos van en carpetas por categoría, marca y modelo: `img/toner/<marca>/<modelo>/<modelo>-<color>.webp` (por ejemplo `img/toner/ricoh/mpc2503/mpc2503-cyan.webp`) y `img/<categoría>/<marca>/<modelo>.webp` para el resto (`img/fotocopiadoras/ricoh/imc-2000.webp`). En el panel, escribe esa ruta en «Imagen principal».
 - Se quedan sin convertir `img/favicon.png` y `img/og-grinser.jpg` (la imagen que se ve al compartir el enlace en redes).
