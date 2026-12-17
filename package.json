@@ -1,0 +1,12 @@
+{
+  "name": "grinser",
+  "private": true,
+  "description": "Sitio de Grinser SAC – Grupo Innova Service (Cloudflare Pages).",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "imagenes": "node scripts/optimizar-imagenes.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}

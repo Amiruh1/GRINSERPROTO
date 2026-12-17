@@ -86,3 +86,11 @@ npx wrangler pages deploy
 **Dominio:** agregar `grinsersac.com` a Cloudflare (cambiando los nameservers en el registrador) y luego, en el proyecto de Pages → Custom domains, agregar `grinsersac.com` y `www.grinsersac.com`.
 
 Atajos: `/productos`, `/empresa`, `/servicio-tecnico`, `/repuestos-insumos`, `/copia-express`, `/carrito`, `/checkout` y `/admin` redirigen a su página en `/paginas_html/` (ver `_redirects`).
+
+## Imágenes (WebP)
+
+- Todas las imágenes de `img/` están en WebP. Para agregar una nueva, cópiala a `img/` (PNG o JPG) y ejecuta `npm install` (una vez) y `npm run imagenes`: la convierte a WebP, la ajusta a 1200 px como máximo y borra el original. Si se te olvida, el despliegue en Cloudflare crea igual la versión WebP.
+- En el código y en Google Sheets puedes seguir escribiendo rutas `.png`/`.jpg`: `GR.assetPath` (en `js/data.js`) las muestra como `.webp`.
+- Las fotos que se suben desde el panel de empresa se convierten a WebP en el navegador antes de guardarse en Google Drive.
+- Las imágenes enlazadas desde otras webs se entregan en WebP a través de Cloudflare cuando `GR.IMAGE_CDN` es `true` (requiere activar Images → Transformations para `grinsersac.com`, permitiendo cualquier origen).
+- Se quedan sin convertir `img/favicon.png` y `img/og-grinser.jpg` (la imagen que se ve al compartir el enlace en redes).

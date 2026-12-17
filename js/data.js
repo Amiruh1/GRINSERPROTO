@@ -826,14 +826,38 @@
       set('meta[property="og:description"]', () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:description'); return m; }, text);
     }
   };
-  GR.assetPath = (path) => {
-    const source = String(path || '');
+  // ── Imágenes en WebP ─────────────────────────────────────────────────────
+  // Las imágenes de img/ están en WebP (npm run imagenes). Las rutas antiguas .png/.jpg que sigan
+  // guardadas en Google Sheets se cambian a .webp al mostrarlas.
+  // Las imágenes de otras webs (enlaces pegados en el panel) se piden a través de Cloudflare, que las
+  // entrega en WebP y del tamaño justo. Requiere activar «Transformations» en Cloudflare (Images →
+  // Transformations → grinsersac.com, permitiendo cualquier origen); mientras esté en false se usan tal cual.
+  GR.IMAGE_CDN = false;
+  const IMAGE_CDN_HOSTS = ['grinsersac.com', 'www.grinsersac.com'];
+  const KEEP_FORMAT = /(^|\/)(favicon\.png|og-grinser\.jpg)$/i;
+  const useImageCdn = () => GR.IMAGE_CDN && IMAGE_CDN_HOSTS.includes(location.hostname);
+  const cdnImage = (url, width) => `/cdn-cgi/image/format=webp,fit=scale-down,width=${width},quality=80/${url}`;
+  GR.assetPath = (path, { width = 1200 } = {}) => {
+    let source = String(path || '').trim();
     if (/^https?:\/\/drive\.google\.com\//i.test(source)) {
       const fileId = source.match(/[?&]id=([^&#]+)/i)?.[1] || source.match(/\/file\/d\/([^/?#]+)/i)?.[1];
-      if (fileId) return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1200`;
+      if (fileId) source = `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1200`;
     }
-    return (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(source) || !isHtmlPage()) ? source : `../${source}`;
+    if (/^https?:\/\//i.test(source)) {
+      const sameSite = source.startsWith(`${location.origin}/`);
+      return !sameSite && useImageCdn() && !/\.svg(\?|#|$)/i.test(source) ? cdnImage(source, width) : source;
+    }
+    if (/^(?:[a-z][a-z\d+.-]*:|#)/i.test(source)) return source;
+    if (/^\/?img\/.+\.(png|jpe?g)$/i.test(source) && !KEEP_FORMAT.test(source)) source = source.replace(/\.(png|jpe?g)$/i, '.webp');
+    return (source.startsWith('/') || !isHtmlPage()) ? source : `../${source}`;
   };
+  // Si Cloudflare no puede convertir una imagen externa, se muestra la original.
+  document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const original = img.getAttribute('src')?.match(/^\/cdn-cgi\/image\/[^/]+\/(https?:\/\/.+)$/)?.[1];
+    if (original) img.src = original;
+  }, true);
 
   GR.read = (k, d) => {
     try { const v = JSON.parse(localStorage.getItem(PREFIX + k)); return v ?? d; } catch { return d; }
@@ -845,12 +869,12 @@
   GR.money = (n) => 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   GR.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const PRODUCT_BRAND_LOGOS = {
-    ricoh: 'img/marcas/ricoh.png',
-    'konica minolta': 'img/marcas/konica-minolta.png',
-    canon: 'img/marcas/canon.png',
-    kyocera: 'img/marcas/kyocera.png',
-    hp: 'img/marcas/hp.png',
-    'hewlett packard': 'img/marcas/hp.png',
+    ricoh: 'img/marcas/ricoh.webp',
+    'konica minolta': 'img/marcas/konica-minolta.webp',
+    canon: 'img/marcas/canon.webp',
+    kyocera: 'img/marcas/kyocera.webp',
+    hp: 'img/marcas/hp.webp',
+    'hewlett packard': 'img/marcas/hp.webp',
   };
   GR.productArtwork = (product, source, options = {}) => {
     const brand = String(product && product.marca || '').trim();
@@ -876,7 +900,7 @@
         ${image}
         <span class="product-artwork-signature" aria-hidden="true">
           ${brandMark}
-          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser1-producto.png'))}" alt="" loading="lazy">
+          <img class="product-artwork-logo" src="${GR.esc(GR.assetPath('img/logo-grinser1-producto.webp'))}" alt="" loading="lazy">
         </span>
       </span>`;
   };
@@ -1580,7 +1604,7 @@
       etiqueta: 'Tienda principal',
       direccion: 'Jr. Lampa 960, Interior 105',
       referencia: 'Cercado de Lima',
-      foto: 'img/tienda-jr-lampa.jpg',
+      foto: 'img/tienda-jr-lampa.webp',
       mapa: 'Jr. Lampa 960, Lima 15001',
       mapaPropio: 'jr-lampa', // dibujo en js/mapa-tienda.js
       telefono: '986 385 044',
@@ -1589,7 +1613,7 @@
       nombre: 'Tienda Av. Bolivia',
       direccion: 'Av. Bolivia 166',
       referencia: 'Cercado de Lima',
-      foto: 'img/tienda-av-bolivia.png',
+      foto: 'img/tienda-av-bolivia.webp',
       mapa: 'Av. Bolivia 166, Lima',
       mapaPropio: 'av-bolivia', // dibujo en js/mapa-tienda.js
       telefono: '986 385 044',

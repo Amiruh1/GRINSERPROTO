@@ -4,7 +4,7 @@
 // El cliente envía su voucher por WhatsApp (botón con el número de pedido en la página de confirmación).
 (function () {
 const TITULAR_CUENTAS = 'Nicohols Saldana Canchari';
-const LOGOS = { BCP: 'img/pagos/bcp.png', BBVA: 'img/pagos/bbva.png', Interbank: 'img/pagos/interbank.png', Nacion: 'img/pagos/banco-nacion.png' };
+const LOGOS = { BCP: 'img/pagos/bcp.webp', BBVA: 'img/pagos/bbva.webp', Interbank: 'img/pagos/interbank.webp', Nacion: 'img/pagos/banco-nacion.webp' };
 
 window.GRINSER_PAGOS = {
   metodos: [
@@ -19,7 +19,7 @@ window.GRINSER_PAGOS = {
       titular: 'Nicohols Sal*',
       qr: 'img/pagos/yape-qr.svg', // QR real de Yape, redibujado en el azul de la página (mismo código de pago)
       montoMax: 800, // si el pedido supera este monto (S/), la billetera digital no se muestra
-      apps: [{ nombre: 'Yape', logo: 'img/pagos/yape.png' }, { nombre: 'Plin', logo: 'img/pagos/plin.png' }],
+      apps: [{ nombre: 'Yape', logo: 'img/pagos/yape.webp' }, { nombre: 'Plin', logo: 'img/pagos/plin.webp' }],
     },
     {
       id: 'transferencia-soles',

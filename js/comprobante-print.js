@@ -13,16 +13,16 @@
     nombreComercial: 'Fotocopiadoras Grinser',
     direccion: 'Jr. Lampa 960 Int. 105, Cercado de Lima – Lima',
     web: 'www.grinsersac.com',
-    logo: 'img/logo-grinser1-letras-azules.png',
+    logo: 'img/logo-grinser1-letras-azules.webp',
     lema: 'Venta, alquiler y servicio técnico de fotocopiadoras',
-    marcas: ['img/marcas/ricoh.png', 'img/marcas/canon.png', 'img/marcas/konica-minolta.png', 'img/marcas/hp.png'],
+    marcas: ['img/marcas/ricoh.webp', 'img/marcas/canon.webp', 'img/marcas/konica-minolta.webp', 'img/marcas/hp.webp'],
     // Cuentas corrientes que salen al pie del comprobante (logo opcional: si no hay, se escribe el nombre del banco).
     cuentas: [
-      { banco: 'Interbank', logo: 'img/pagos/interbank.png', lineas: [
+      { banco: 'Interbank', logo: 'img/pagos/interbank.webp', lineas: [
         { moneda: 'SOLES', cuenta: '2003005057050', cci: '003-200-003005057050-33' },
         { moneda: 'DÓLARES', cuenta: '2003002034430', cci: '003-200-003002034430-32' },
       ] },
-      { banco: 'Banco de la Nación', logo: 'img/pagos/banco-nacion.png', lineas: [
+      { banco: 'Banco de la Nación', logo: 'img/pagos/banco-nacion.webp', lineas: [
         { moneda: 'S/', cuenta: '00-028-096348', cci: '01802800002809634819' },
       ] },
     ],

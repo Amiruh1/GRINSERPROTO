@@ -18,7 +18,7 @@
   const PAGOS = window.GRINSER_PAGOS || { metodos: [] };
   const PAY_METHODS = [
     ...(PAGOS.metodos || []).map((m) => ({ ...m, title: m.titulo, sub: m.detalle })),
-    { id: 'culqi', tipo: 'culqi', logo: 'img/pagos/culqi.png', title: 'Tarjeta de débito o crédito', sub: `Pago seguro con Culqi · +${pct} de recargo` },
+    { id: 'culqi', tipo: 'culqi', logo: 'img/pagos/culqi.webp', title: 'Tarjeta de débito o crédito', sub: `Pago seguro con Culqi · +${pct} de recargo` },
   ];
   const methodById = (id) => PAY_METHODS.find((m) => m.id === id) || PAY_METHODS[PAY_METHODS.length - 1];
   // Métodos disponibles para este monto (p. ej. la billetera digital se oculta si el pedido supera su montoMax).
@@ -479,7 +479,7 @@
       appearance: {
         theme: 'default', hiddenCulqiLogo: false, menuType: 'sidebar',
         buttonCardPayText: 'Pagar', // Culqi agrega el monto al lado
-        logo: new URL(GR.assetPath('img/logo-grinser1.png'), location.href).href,
+        logo: new URL(GR.assetPath('img/logo-grinser1-azul.webp'), location.href).href,
         defaultStyle: { bannerColor: '#215f9a', buttonBackground: '#0f2c4c', menuColor: '#215f9a', linksColor: '#215f9a', buttonTextColor: '#ffffff', priceColor: '#0f2c4c' },
       },
     };
