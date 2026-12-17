@@ -345,8 +345,8 @@
     g.querySelector('.p-palm').setAttribute('transform', `translate(${f(hx)} ${f(hy)})`);
   }
 
-  // Movimiento suave de las manos, con un pequeño rebote al llegar.
-  const easeOutBack = (k) => { const c = 1.15; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  // Movimiento breve y suave de las manos (sin rebote, para no recargar la página).
+  const easeOut = (k) => 1 - Math.pow(1 - k, 3);
   const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** Actualiza la persona. look: -1 … 1 (hacia dónde mira mientras escribes). */
@@ -361,8 +361,8 @@
     cancelAnimationFrame(svg._raf);
     const start = performance.now();
     const step = (now) => {
-      const k = reduceMotion() ? 1 : Math.min(1, (now - start) / 480);
-      const e = easeOutBack(k);
+      const k = reduceMotion() ? 1 : Math.min(1, (now - start) / 220);
+      const e = easeOut(k);
       svg._pos = from.map((p, i) => [p[0] + (target[i][0] - p[0]) * e, p[1] + (target[i][1] - p[1]) * e]);
       drawArm(svg, 'l', ...svg._pos[0]);
       drawArm(svg, 'r', ...svg._pos[1]);
@@ -468,6 +468,8 @@
 
   function showErr(msg) { ui.err.textContent = msg; ui.err.hidden = !msg; }
 
+  const setHTML = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html; } };
+
   function render() {
     if (!ui) return;
     const { $ } = ui;
@@ -487,15 +489,15 @@
       : 'Ingresa para finalizar tus pedidos.';
     $('.af-submit-text').textContent = st.busy ? 'Procesando…' : empresa ? 'Ingresar al panel' : reg ? 'Crear cuenta' : 'Iniciar sesión';
     ui.form.querySelector('.af-submit').disabled = st.busy;
-    $('.af-switch').innerHTML = empresa ? '' : reg
+    setHTML($('.af-switch'), empresa ? '' : reg
       ? '¿Ya tienes cuenta? <button type="button" class="link-btn" data-go="login">Inicia sesión</button>'
-      : '¿No tienes cuenta? <button type="button" class="link-btn" data-go="register">Créala gratis</button>';
+      : '¿No tienes cuenta? <button type="button" class="link-btn" data-go="register">Créala gratis</button>');
 
     ui.pass.type = ui.pass2.type = st.showPass ? 'text' : 'password';
     ui.pass.autocomplete = reg ? 'new-password' : 'current-password';
     ui.eye.setAttribute('aria-pressed', st.showPass);
     ui.eye.setAttribute('aria-label', st.showPass ? 'Ocultar contraseña' : 'Mostrar contraseña');
-    ui.eye.innerHTML = GR.icon(st.showPass ? 'eye' : 'eye-off', 18);
+    setHTML(ui.eye, GR.icon(st.showPass ? 'eye' : 'eye-off', 18));
 
     // La persona se tapa los ojos con la contraseña y mira el texto que escribes.
     const onPass = st.focus === 'af-pass' || (Boolean(ui.pass.value) && !st.focus);

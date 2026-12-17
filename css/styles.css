@@ -428,10 +428,14 @@ body.no-scroll .wa { display: none; }
 .toast.is-error .ic { color: #ff8e9a; }
 
 /* ── Ventana de inicio de sesión ───────────────────────────────────────── */
-.auth-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 20, 40, .62); backdrop-filter: blur(4px); animation: af-fade .2s ease-out; }
+/* Sin backdrop-filter: desenfocar toda la página (con animaciones detrás) en cada cuadro la volvía lenta. */
+.auth-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 20, 40, .74); animation: af-fade .15s ease-out; }
 @keyframes af-fade { from { opacity: 0; } }
-.auth-modal { position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); animation: af-pop .25s cubic-bezier(.2, .9, .3, 1.2); }
-@keyframes af-pop { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+.auth-modal { position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); animation: af-pop .18s ease-out; }
+@keyframes af-pop { from { opacity: 0; transform: translateY(8px); } }
+/* Con una ventana abierta, las animaciones de la página (que quedan tapadas) se pausan. */
+body.no-scroll :is(.spark, .bubble, .gd-ring, .gd-bubble, .mp-route, .mp-pulse, .xl-lit),
+body.no-scroll .wa-btn::before { animation-play-state: paused; }
 
 /* Panel izquierdo: el mismo azul del fondo del logo, para que se funda con él. */
 .auth-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 30px 26px 34px; overflow: hidden; color: #fff;
@@ -447,7 +451,7 @@ body.no-scroll .wa { display: none; }
 
 /* Persona */
 .persona { overflow: visible; }
-.p-face { transition: transform .25s ease-out; }
+.p-face { transition: transform .15s ease-out; }
 .p-eyes { transform-box: fill-box; transform-origin: center; }
 .p-idle .p-eyes { animation: af-blink 4.5s infinite; }
 @keyframes af-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
