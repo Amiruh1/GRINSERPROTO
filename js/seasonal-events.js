@@ -24,17 +24,23 @@
     seasonalCanvas = canvas;
     document.body.appendChild(canvas);
 
+    // Tamaño del área de la página (layout viewport), no window.innerWidth/innerHeight: en iPhone esos
+    // cambian al pellizcar para hacer zoom y la nieve se estiraba o se dibujaba fuera de la página.
+    const width = () => document.documentElement.clientWidth;
+    const height = () => document.documentElement.clientHeight;
+    let lastSize = '';
     const resize = () => {
+      const size = width() + 'x' + height();
+      if (size === lastSize) return; // el zoom de iOS dispara «resize» sin que cambie la página
+      lastSize = size;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(window.innerWidth * ratio);
-      canvas.height = Math.round(window.innerHeight * ratio);
+      canvas.width = Math.round(width() * ratio);
+      canvas.height = Math.round(height() * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
     seasonalResizeHandler = resize;
     resize();
     window.addEventListener('resize', resize);
-    const width = () => window.innerWidth;
-    const height = () => window.innerHeight;
 
     // El copo (con su sombra) se dibuja una sola vez en un lienzo aparte y luego
     // solo se copia en cada fotograma: la sombra en vivo es lo que más cuesta.

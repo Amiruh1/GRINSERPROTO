@@ -27,7 +27,8 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 150px; overflow-x: clip; }
+/* iPhone: sin «rebote» al final de la página (dejaba ver un hueco claro bajo el pie de página). */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 150px; overflow-x: clip; overscroll-behavior-y: none; }
 body { margin: 0; font-family: var(--font); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg); }
 body.no-scroll { overflow: hidden; }
 img { max-width: 100%; }
