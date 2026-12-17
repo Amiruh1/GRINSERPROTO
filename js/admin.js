@@ -368,16 +368,37 @@
       'Gramaje mínimo de papel',
       'Gramaje máximo de papel',
     ],
+    // Basado en la «Lista de plotter importados»: las filas que no apliquen (p. ej. escaneo en un
+    // plotter que solo imprime) pueden dejarse vacías y no se guardan.
     plotter: [
       'Modelo',
       'Tecnología',
       'Color/B&N',
       'Formato estándar',
       'Ancho máximo de impresión',
-      'Velocidad de impresión',
-      'Resolución de impresión',
-      'Conectividad',
       'Funciones',
+      { grupo: 'Impresión', nombre: 'Velocidad de impresión' },
+      { grupo: 'Impresión', nombre: 'Impresiones A1 por hora' },
+      { grupo: 'Impresión', nombre: 'Resolución de impresión' },
+      { grupo: 'Impresión', nombre: 'Área no imprimible (hoja cortada)' },
+      { grupo: 'Impresión', nombre: 'Memoria' },
+      { grupo: 'Impresión', nombre: 'Disco duro' },
+      { grupo: 'Impresión', nombre: 'Lenguajes / software de impresión' },
+      { grupo: 'Escaneo', nombre: 'Resolución de escaneo' },
+      { grupo: 'Escaneo', nombre: 'Velocidad de escaneo' },
+      { grupo: 'Escaneo', nombre: 'Tamaño máximo de escaneo' },
+      { grupo: 'Escaneo', nombre: 'Formatos de escaneo' },
+      { grupo: 'Copiado', nombre: 'Reducción/ampliación' },
+      { grupo: 'Copiado', nombre: 'Máximo de copias' },
+      { grupo: 'Conectividad', nombre: 'Conectividad' },
+      { grupo: 'Papel', nombre: 'Alimentación por rollo' },
+      { grupo: 'Papel', nombre: 'Alimentador automático de hojas' },
+      { grupo: 'Papel', nombre: 'Alimentación manual' },
+      { grupo: 'Consumibles', nombre: 'Tintas' },
+      { grupo: 'Consumibles', nombre: 'Cabezal de impresión' },
+      { grupo: 'Características físicas', nombre: 'Dimensiones (an x f x al)' },
+      { grupo: 'Características físicas', nombre: 'Peso' },
+      { grupo: 'Características físicas', nombre: 'Peso del embalaje' },
     ],
     toner: [
       'Código de producto',
@@ -696,11 +717,14 @@
     const sku = f.sku.value.trim();
     if (sku && products.some((x) => x.id !== editing && String(x.sku || '').toLowerCase() === sku.toLowerCase())) return err('Ya hay otro producto con ese SKU.', f.sku);
     const brand = f.marca.value.trim();
+    // Las filas sugeridas por la categoría que se dejaron sin valor no aplican a este producto.
+    const unusedDefault = (spec) => spec.categoryDefault && !spec.valor.trim();
     const especificaciones = specsDraft
+      .filter((spec) => !unusedDefault(spec))
       .map((spec) => ({ grupo: spec.grupo.trim() || 'Información del producto', nombre: spec.nombre.trim().replace(/\s*:+\s*$/, ''), valor: spec.valor.trim() }))
       .filter((spec) => spec.nombre || spec.valor)
       .filter((spec) => spec.nombre.toLocaleLowerCase('es') !== 'marca');
-    const incompleta = specsDraft.findIndex((spec) => (spec.nombre.trim() || spec.valor.trim()) && !(spec.nombre.trim() && spec.valor.trim()));
+    const incompleta = specsDraft.findIndex((spec) => !unusedDefault(spec) && (spec.nombre.trim() || spec.valor.trim()) && !(spec.nombre.trim() && spec.valor.trim()));
     if (incompleta >= 0) {
       const campo = specsDraft[incompleta].nombre.trim() ? 'valor' : 'nombre';
       return err(`Completa la característica y el valor de la especificación ${incompleta + 1} (o quítala).`, $(`[data-spec-i="${incompleta}"][data-spec-k="${campo}"]`));
@@ -1425,15 +1449,18 @@
       const category = $('#p-cat').value;
       if (category === selectedSpecCategory) return;
       const previousDefaults = new Set((CATEGORY_DEFAULT_SPECS[selectedSpecCategory] || [])
-        .map((name) => name.toLocaleLowerCase('es')));
+        .map((entry) => (entry.nombre || entry).toLocaleLowerCase('es')));
       specsDraft = specsDraft.filter((spec) =>
         !spec.categoryDefault && !previousDefaults.has(spec.nombre.trim().toLocaleLowerCase('es')));
       selectedSpecCategory = category;
       const defaults = CATEGORY_DEFAULT_SPECS[category] || [];
       const existing = new Set(specsDraft.map((spec) => spec.nombre.trim().toLocaleLowerCase('es')));
       const additions = defaults
-        .filter((name) => !existing.has(name.toLocaleLowerCase('es')))
-        .map((nombre) => ({ grupo: nombre === 'Tipo de copiadora' ? 'Impresión' : 'Información del producto', nombre, valor: '', categoryDefault: true }));
+        .map((entry) => (typeof entry === 'string'
+          ? { grupo: entry === 'Tipo de copiadora' ? 'Impresión' : 'Información del producto', nombre: entry }
+          : entry))
+        .filter(({ nombre }) => !existing.has(nombre.toLocaleLowerCase('es')))
+        .map(({ grupo, nombre }) => ({ grupo, nombre, valor: '', categoryDefault: true }));
       specsDraft = [...specsDraft, ...additions];
       renderSpecsDraft();
     });

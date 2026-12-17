@@ -1665,6 +1665,34 @@
 
   // ── Avisos (toast) ─────────────────────────────────────────────────────
   let toastTimer;
+  // Sonidos cortos generados en el navegador (sin archivos): 'ok' al terminar bien, 'error' si falta un dato o algo falla.
+  let audioContext = null;
+  GR.sound = (kind = 'ok') => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      audioContext = audioContext || new AudioCtx();
+      if (audioContext.state === 'suspended') audioContext.resume();
+      const notes = kind === 'error'
+        ? [[392, 0, 0.14], [262, 0.15, 0.22]] // dos notas que bajan
+        : [[784, 0, 0.12], [1047, 0.11, 0.12], [1319, 0.22, 0.2]]; // tres notas que suben
+      const start = audioContext.currentTime + 0.01;
+      notes.forEach(([frequency, offset, length]) => {
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.type = kind === 'error' ? 'triangle' : 'sine';
+        osc.frequency.value = frequency;
+        const t = start + offset;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(kind === 'error' ? 0.22 : 0.16, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+        osc.connect(gain).connect(audioContext.destination);
+        osc.start(t);
+        osc.stop(t + length + 0.02);
+      });
+    } catch (error) { /* sin audio: no pasa nada */ }
+  };
+
   GR.toast = (message, type = 'ok') => {
     let el = document.getElementById('toast');
     if (!el) {

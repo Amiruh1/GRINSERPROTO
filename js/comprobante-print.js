@@ -75,13 +75,16 @@
     return `${words(Math.floor(cents / 100))} CON ${String(cents % 100).padStart(2, '0')}/100 SOLES`;
   };
 
-  function qrSvg(text) {
+  // QR de SUNAT con la misma cadena que usa Nubefact (cadena_para_codigo_qr). Va como imagen y no como SVG:
+  // html2canvas (descarga en PDF) recortaba el SVG sin tamaño fijo y solo se veía una esquina ampliada.
+  function qrImage(text) {
     if (!text || typeof window.qrcode !== 'function') return '';
     try {
-      const qr = window.qrcode(0, 'M');
+      const qr = window.qrcode(0, 'Q');
       qr.addData(text, 'Byte');
       qr.make();
-      return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+      const src = qr.createDataURL(6, 8); // 6 px por módulo y margen blanco para que se lea bien
+      return `<img src="${src}" alt="Código QR del comprobante">`;
     } catch (error) {
       return '';
     }
@@ -281,7 +284,7 @@ ${opts.pdf ? '' : `<script>
       </table>`;
 
     const cuotas = (p.cuotas || []).length ? `<tr><th>Cuotas</th><td colspan="3">${p.cuotas.map((c) => `Cuota ${esc(c.cuota)}: S/ ${num(c.importe)} — vence ${esc(dmy(c.fecha_de_pago))}`).join(' · ')}</td></tr>` : '';
-    const qr = qrSvg(doc.qr);
+    const qr = qrImage(doc.qr);
     const pending = !doc.qr && doc.estado === 'por_enviar';
 
     return `<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -346,7 +349,7 @@ ${opts.pdf ? '' : `<script>
   .totals .grand th, .totals .grand td { background: #13355f; color: #fff; font-size: 12.5px; }
   .totals .due td:last-child { color: #b45309; }
   .legal { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #b9c1ce; color: #3b4556; font-size: 9.5px; }
-  .legal .qr { width: 23mm; height: 23mm; flex: 0 0 auto; } .legal .qr svg { width: 100%; height: 100%; }
+  .legal .qr { width: 26mm; height: 26mm; flex: 0 0 auto; } .legal .qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
   .legal p { margin: 0 0 2px; } .legal b { color: #1d2433; }
   .warn { margin: 8px 0 0; padding: 6px 8px; border: 1px solid #f0b429; background: #fff8e6; color: #7a4b00; font-weight: 700; text-align: center; }
   .void { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
@@ -390,7 +393,7 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
       <p><b>Representación impresa de la ${esc((TITLES[tipo] || 'COMPROBANTE ELECTRÓNICO').toLowerCase())}</b>. ${esc(EMISOR.razonSocial)} — RUC ${esc(EMISOR.ruc)}.</p>
       ${doc.hash ? `<p>Resumen (hash): <b>${esc(doc.hash)}</b></p>` : ''}
       ${doc.enlace ? `<p>Consulte su comprobante en: ${esc(doc.enlace)}</p>` : ''}
-      <p>Estado en SUNAT al imprimir: ${esc({ aceptada: 'Aceptado', pendiente: 'Enviado, en proceso', observada: 'Observado', por_enviar: 'Por enviar', anulada: 'Anulado' }[doc.estado] || doc.estado || '—')}.</p>
+      <p>Estado en SUNAT al imprimir: ${esc({ aceptada: 'Aceptado', pendiente: 'Enviado, en proceso', observada: 'Observado', rechazada: 'Rechazado por SUNAT', por_enviar: 'Por enviar', anulada: 'Anulado' }[doc.estado] || doc.estado || '—')}.</p>
     </div>
   </div>
 </div>

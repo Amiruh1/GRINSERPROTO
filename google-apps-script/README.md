@@ -139,6 +139,7 @@ En **Configuración del proyecto → Propiedades del script**, agrega:
 |---|---|
 | `NUBEFACT_URL` | La RUTA de Nubefact, por ejemplo `https://api.nubefact.com/api/v1/xxxxxxxx-...` |
 | `NUBEFACT_TOKEN` | El TOKEN de esa ruta |
+| `NUBEFACT_FORMATO_PDF` *(opcional)* | Formato del PDF de Nubefact: `A4` (por defecto), `A5` o `TICKET` |
 | `CONSULTA_TOKEN` | El token del servicio de consulta de RUC/DNI |
 | `CONSULTA_RUC_URL` *(opcional)* | Otra URL de consulta de RUC; el número se agrega al final. Por defecto `https://api.decolecta.com/v1/sunat/ruc?numero=` |
 | `CONSULTA_DNI_URL` *(opcional)* | Igual, para DNI. Por defecto `https://api.decolecta.com/v1/reniec/dni?numero=` |

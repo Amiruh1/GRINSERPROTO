@@ -1676,6 +1676,13 @@ function consultarDocumento_(parameters) {
   return { tipo: 'DNI', numero: numero, nombre: nombre, direccion: pick('direccion'), estado: '', condicion: '', ubigeo: pick('ubigeo') };
 }
 
+// Formato del PDF que genera Nubefact: A4 (hoja completa), A5 o TICKET (rollo de 80 mm).
+// Vacío, Nubefact usa el de la cuenta, que suele ser TICKET. Se cambia con la propiedad NUBEFACT_FORMATO_PDF.
+function nubefactPdfFormat_() {
+  const value = String(scriptProperty_('NUBEFACT_FORMATO_PDF') || 'A4').toUpperCase().trim();
+  return ['A4', 'A5', 'TICKET'].indexOf(value) >= 0 ? value : 'A4';
+}
+
 function nubefactRequest_(payload) {
   const url = scriptProperty_(NUBEFACT_URL_PROPERTY);
   const token = scriptProperty_(NUBEFACT_TOKEN_PROPERTY);
@@ -1820,10 +1827,34 @@ function limaDate_(value) {
   return Utilities.formatDate(date, 'America/Lima', 'dd-MM-yyyy');
 }
 
+// Códigos de respuesta de SUNAT: 0 aceptado; 0100–1999 excepción (SUNAT no lo recibió: p. ej. 0154,
+// proveedor no autorizado); 2000–3999 rechazo; 4000 en adelante, aceptado con observaciones.
 function sunatStatus_(result) {
   if (result.aceptada_por_sunat === true) return 'aceptada';
-  if (result.sunat_responsecode && String(result.sunat_responsecode) !== '0') return 'observada';
+  const code = Number(result.sunat_responsecode);
+  if (code > 0 && code < 4000) return 'rechazada';
+  if (code >= 4000) return 'observada';
   return 'pendiente';
+}
+
+// Antes de una nota o una baja: si el comprobante aún no figura aceptado, se vuelve a consultar en SUNAT.
+function refreshedRef_(ref) {
+  const estado = String(ref.estado_sunat);
+  if (estado === 'aceptada' || estado === 'anulada' || estado === 'por_enviar') return ref;
+  try { consultarEstadoComprobante_({ id: ref.id }); } catch (error) { return ref; }
+  return invoiceById_(ref.id) || ref;
+}
+
+function assertRefStatus_(ref, allowed, action) {
+  const estado = String(ref.estado_sunat);
+  if (allowed.indexOf(estado) >= 0) return;
+  if (estado === 'rechazada') {
+    throw new Error('SUNAT no aceptó ' + ref.id + (ref.descripcion_sunat ? ' (' + ref.descripcion_sunat + ')' : '')
+      + '. Para SUNAT ese comprobante no existe, así que no se puede ' + action + '.');
+  }
+  if (estado === 'pendiente') throw new Error('SUNAT todavía no acepta ' + ref.id + '. Espera unos minutos y vuelve a intentarlo.');
+  if (estado === 'anulada') throw new Error(ref.id + ' ya está anulado.');
+  throw new Error('El comprobante ' + ref.id + ' no está enviado a SUNAT.');
 }
 
 function adjustProductStock_(items, direction) {
@@ -2018,7 +2049,7 @@ function emitirComprobante_(data) {
         medio_de_pago: pago.medio,
         condiciones_de_pago: pago.pendiente > 0 ? 'CRÉDITO' : 'CONTADO',
         enviar_automaticamente_a_la_sunat: true,
-        formato_de_pdf: '',
+        formato_de_pdf: nubefactPdfFormat_(),
       }, common);
     if (payload.operacion === 'generar_comprobante' && pago.pendiente > 0) {
       payload.fecha_de_vencimiento = pago.vencimiento;
@@ -2340,13 +2371,13 @@ function invoiceById_(id) {
 function emitirNota_(data) {
   const tipo = String(data.tipo || '');
   if (tipo !== 'nota_credito' && tipo !== 'nota_debito') throw new Error('Tipo de nota no válido.');
-  const ref = invoiceById_(data.ref);
-  if (!ref) throw new Error('No se encontró el comprobante ' + data.ref + '.');
-  const refTipo = String(ref.tipo);
+  const found = invoiceById_(data.ref);
+  if (!found) throw new Error('No se encontró el comprobante ' + data.ref + '.');
+  const refTipo = String(found.tipo);
   if (refTipo !== 'factura' && refTipo !== 'boleta') throw new Error('Solo se emiten notas sobre facturas o boletas.');
-  if (['aceptada', 'pendiente', 'observada'].indexOf(String(ref.estado_sunat)) < 0) {
-    throw new Error('El comprobante ' + ref.id + ' no está enviado a SUNAT o ya está anulado.');
-  }
+  // Nubefact solo emite notas sobre comprobantes que SUNAT ya aceptó.
+  const ref = refreshedRef_(found);
+  assertRefStatus_(ref, ['aceptada', 'observada'], 'emitir una nota sobre él');
   const letter = refTipo === 'factura' ? 'F' : 'B';
   const serie = String(data.serie || '').toUpperCase().trim();
   if (!new RegExp('^' + letter + '[A-Z0-9]{3}$').test(serie)) {
@@ -2411,7 +2442,7 @@ function emitirNota_(data) {
       documento_que_se_modifica_numero: Number(ref.numero),
       enviar_automaticamente_a_la_sunat: true,
       enviar_automaticamente_al_cliente: false,
-      formato_de_pdf: '',
+      formato_de_pdf: nubefactPdfFormat_(),
       items: items,
     };
     payload[tipo === 'nota_credito' ? 'tipo_de_nota_de_credito' : 'tipo_de_nota_de_debito'] = motivoCodigo;
@@ -2449,13 +2480,12 @@ function emitirNota_(data) {
 
 // Comunicación de baja (anulación) de una factura, boleta o nota ya enviada.
 function emitirBaja_(data) {
-  const ref = invoiceById_(data.ref);
-  if (!ref) throw new Error('No se encontró el comprobante ' + data.ref + '.');
-  const refTipo = String(ref.tipo);
+  const found = invoiceById_(data.ref);
+  if (!found) throw new Error('No se encontró el comprobante ' + data.ref + '.');
+  const refTipo = String(found.tipo);
   if (!NOTE_TYPE_CODES[refTipo]) throw new Error('Este tipo de documento no se anula desde aquí.');
-  if (['aceptada', 'pendiente', 'observada'].indexOf(String(ref.estado_sunat)) < 0) {
-    throw new Error('El comprobante ' + ref.id + ' no está enviado a SUNAT o ya está anulado.');
-  }
+  const ref = refreshedRef_(found);
+  assertRefStatus_(ref, ['aceptada', 'pendiente', 'observada'], 'anularlo');
   const motivo = cleanText_(data.motivo, 100);
   if (motivo.length < 5) throw new Error('Escribe el motivo de la baja (mínimo 5 caracteres).');
   const emitted = ref.fecha instanceof Date ? ref.fecha : new Date(ref.fecha);

@@ -141,7 +141,7 @@
   async function submit() {
     if (busy) return;
     const err = $('#bs-err');
-    const fail = (message, el) => { err.textContent = message; err.hidden = false; el?.focus(); };
+    const fail = (message, el) => { err.textContent = message; err.hidden = false; GR.sound('error'); el?.focus(); };
     err.hidden = true;
     const docTipo = field('docTipo').value;
     const docNumero = field('docNumero').value.trim();
@@ -180,6 +180,7 @@
       renderHistory();
       showIssued(sale);
       if (GR.sheetsConfigured) GR.refreshCatalog().catch(() => {});
+      GR.sound('ok');
       GR.toast(`Boleta simple ${sale.id} registrada.`);
     } catch (error) {
       fail(error.message);

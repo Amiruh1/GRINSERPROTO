@@ -11,7 +11,7 @@
     guia: { label: 'Guía de remisión', serie: 'T001', docs: [['RUC', 'RUC'], ['DNI', 'DNI'], ['CE', 'Carnet de extranjería']] },
   };
   const UNITS = [['NIU', 'Unidad'], ['ZZ', 'Servicio'], ['KGM', 'Kg'], ['PK', 'Paquete'], ['BX', 'Caja']];
-  const STATUS = { aceptada: 'Aceptada', observada: 'Observada', pendiente: 'Pendiente', por_enviar: 'Por enviar', anulada: 'Anulada' };
+  const STATUS = { aceptada: 'Aceptada', observada: 'Observada', pendiente: 'Pendiente', por_enviar: 'Por enviar', rechazada: 'Rechazada por SUNAT', anulada: 'Anulada' };
   const DOC_LABELS = { boleta: 'Boleta', factura: 'Factura', guia: 'Guía de remisión', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito', baja: 'Comunicación de baja' };
   const docLabel = (tipo) => DOC_LABELS[tipo] || tipo;
   // Tipos de pago: [clave, texto, parte que queda pendiente (0 = contado, 1 = todo a plazo)].
@@ -472,6 +472,7 @@
     if (problem) {
       err.textContent = problem[0];
       err.hidden = false;
+      GR.sound('error');
       if (problem[1]) field(problem[1])?.focus();
       return;
     }
@@ -497,9 +498,18 @@
       renderHistory();
       showIssued(invoice, data);
       if (type === 'boleta' || type === 'factura') GR.refreshCatalog().catch(() => {});
-      if (invoice.estado === 'por_enviar') GR.toast(`${invoice.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
-      else GR.toast(`${TYPES[invoice.tipo].label} ${invoice.id} emitida.`);
+      if (invoice.estado === 'por_enviar') {
+        GR.sound('error');
+        GR.toast(`${invoice.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
+      } else if (invoice.estado === 'rechazada') {
+        GR.sound('error');
+        GR.toast(`SUNAT rechazó ${invoice.id}. Revisa el detalle.`, 'error');
+      } else {
+        GR.sound('ok');
+        GR.toast(`${TYPES[invoice.tipo].label} ${invoice.id} emitida.`);
+      }
     } catch (error) {
+      GR.sound('error');
       err.textContent = error.message;
       err.hidden = false;
       if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
@@ -573,10 +583,12 @@
     const xml = safeUrl(invoice.xml);
     const box = $('#b-issued');
     box.hidden = false;
+    const rejected = invoice.estado === 'rechazada';
+    const queued = invoice.estado === 'por_enviar';
     box.innerHTML = `
       <div class="bill-issued-head">
-        <span class="bill-person-icon ${invoice.estado === 'por_enviar' ? 'warn' : 'ok'}">${GR.icon(invoice.estado === 'por_enviar' ? 'clock' : 'check', 22)}</span>
-        <div><small>${GR.esc(TYPES[invoice.tipo].label)} ${invoice.estado === 'por_enviar' ? 'guardada · pendiente de enviar' : 'emitida'}</small><b>${GR.esc(invoice.id)}</b>
+        <span class="bill-person-icon ${rejected ? 'bad' : queued ? 'warn' : 'ok'}">${GR.icon(rejected ? 'x' : queued ? 'clock' : 'check', 22)}</span>
+        <div><small>${GR.esc(TYPES[invoice.tipo].label)} ${rejected ? 'rechazada por SUNAT' : queued ? 'guardada · pendiente de enviar' : 'emitida'}</small><b>${GR.esc(invoice.id)}</b>
           <span>${GR.esc(invoice.cliente.nombre)}${invoice.tipo === 'guia' ? '' : ` · ${GR.money(invoice.total)}`}</span>
           <em class="bill-badge ${GR.esc(invoice.estado)}">${GR.esc(STATUS[invoice.estado] || invoice.estado)}${invoice.descripcion ? ` · ${GR.esc(invoice.descripcion)}` : ''}</em></div>
       </div>
@@ -708,8 +720,11 @@
     try {
       const invoice = await sendOrQuery(id);
       renderHistory();
-      GR.toast(`${id}: ${STATUS[invoice.estado] || invoice.estado}.`, invoice.estado === 'aceptada' ? 'ok' : 'error');
+      const fine = invoice.estado === 'aceptada' || invoice.estado === 'anulada';
+      GR.sound(fine ? 'ok' : 'error');
+      GR.toast(`${id}: ${STATUS[invoice.estado] || invoice.estado}${invoice.estado === 'rechazada' && invoice.descripcion ? ` · ${invoice.descripcion}` : ''}.`, fine ? 'ok' : 'error');
     } catch (error) {
+      GR.sound('error');
       button.disabled = false;
       handleError(error, `No se pudo procesar ${id}`);
     }
@@ -720,6 +735,8 @@
   const DEBIT_REASONS = [[1, 'Intereses por mora'], [2, 'Aumento en el valor'], [3, 'Penalidades / otros conceptos']];
   const FULL_CREDIT = [1, 2, 6];
   const BAJA_DAYS = 7;
+  // Notas: solo sobre comprobantes que SUNAT ya aceptó (Nubefact rechaza las demás). Baja: también si sigue en proceso.
+  const NOTE_OK = ['aceptada', 'observada'];
   const SENT = ['aceptada', 'pendiente', 'observada'];
   let noteMode = null; // { kind: 'nota_credito' | 'nota_debito' | 'baja', ref }
   let noteLines = [];
@@ -733,8 +750,8 @@
     if (!SENT.includes(item.estado)) return '';
     const id = GR.esc(item.id);
     if (item.tipo === 'factura' || item.tipo === 'boleta') {
-      return `<button type="button" class="btn btn-sm" data-note="nota_credito" data-note-ref="${id}" title="Emitir nota de crédito">N. crédito</button>
-        <button type="button" class="btn btn-sm" data-note="nota_debito" data-note-ref="${id}" title="Emitir nota de débito">N. débito</button>
+      return `${NOTE_OK.includes(item.estado) ? `<button type="button" class="btn btn-sm" data-note="nota_credito" data-note-ref="${id}" title="Emitir nota de crédito">N. crédito</button>
+        <button type="button" class="btn btn-sm" data-note="nota_debito" data-note-ref="${id}" title="Emitir nota de débito">N. débito</button>` : ''}
         <button type="button" class="btn btn-sm danger-text" data-note="baja" data-note-ref="${id}" title="Anular ante SUNAT (comunicación de baja)">Anular</button>`;
     }
     if (item.tipo === 'nota_credito' || item.tipo === 'nota_debito') {
@@ -813,7 +830,7 @@
     if (!noteMode || busy) return;
     const { kind, ref } = noteMode;
     const err = $('#n-err');
-    const fail = (message, name) => { err.textContent = message; err.hidden = false; if (name) noteField(name)?.focus(); };
+    const fail = (message, name) => { err.textContent = message; err.hidden = false; GR.sound('error'); if (name) noteField(name)?.focus(); };
     err.hidden = true;
     const motivo = noteField('motivo').value.trim();
     if (motivo.length < 5) return fail('Describe el motivo (mínimo 5 caracteres).', 'motivo');
@@ -854,7 +871,9 @@
       if (doc.estado === 'aceptada' && (kind === 'baja' || (kind === 'nota_credito' && [1, 2, 6, 7].includes(Number(data.motivo_codigo))))) {
         GR.refreshCatalog().catch(() => {});
       }
+      GR.sound(doc.estado === 'por_enviar' || doc.estado === 'rechazada' ? 'error' : 'ok');
       if (doc.estado === 'por_enviar') GR.toast(`${doc.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
+      else if (doc.estado === 'rechazada') GR.toast(`SUNAT rechazó ${doc.id}: ${doc.descripcion || 'revisa el detalle'}.`, 'error');
       else GR.toast(kind === 'baja' ? `Baja de ${ref.id} enviada (${STATUS[doc.estado] || doc.estado}).` : `${docLabel(kind)} ${doc.id} emitida.`);
       if (safeUrl(doc.pdf) && kind !== 'baja') window.open(safeUrl(doc.pdf), '_blank', 'noopener');
       loadHistory(true);
@@ -872,7 +891,7 @@
   // Crédito: anula o corrige una factura/boleta ya emitida. Débito: aumenta su valor.
   const NOTE_TABS = { 'notas-credito': 'nota_credito', 'notas-debito': 'nota_debito' };
   const REF_DOC_NAMES = { 1: 'Factura', 2: 'Boleta' };
-  const SUNAT_COLUMN = { aceptada: 'Procesado', anulada: 'Procesado', pendiente: 'En proceso', observada: 'Observada', por_enviar: 'Por enviar' };
+  const SUNAT_COLUMN = { aceptada: 'Procesado', anulada: 'Procesado', pendiente: 'En proceso', observada: 'Observada', rechazada: 'Rechazada', por_enviar: 'Por enviar' };
   const plain = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const padNumber = (n) => String(n || '').padStart(6, '0');
   const noteDocNumber = (item) => (item.serie && item.numero ? `${item.serie}-${padNumber(item.numero)}` : item.id);
@@ -1044,6 +1063,7 @@
     button.disabled = false;
     button.querySelector('span').textContent = 'Enviar y consultar todo';
     const left = sunatPending().length;
+    GR.sound(failed ? 'error' : 'ok');
     GR.toast(`Listo: ${ok} aceptado(s) por SUNAT${failed ? `, ${failed} con error` : ''}${left ? `, ${left} siguen pendientes` : ''}.`, failed ? 'error' : 'ok');
   }
 
