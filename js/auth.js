@@ -190,6 +190,37 @@
     return startSession(u);
   };
 
+  /** Envía al correo un código para crear una nueva contraseña (solo con Google Sheets). */
+  GR.requestPasswordReset = async (email) => {
+    await GR.authReady;
+    if (!GR.sheetsConfigured) {
+      throw new Error('Para recuperar tu contraseña, escríbenos por WhatsApp y te ayudamos.');
+    }
+    const normalizedEmail = norm(email);
+    if (!EMAIL_RE.test(normalizedEmail)) throw new Error('Escribe un correo válido.');
+    await GR.requestPasswordResetFromSheets(normalizedEmail);
+    return normalizedEmail;
+  };
+
+  /** Cambia la contraseña con el código recibido por correo e inicia sesión. */
+  GR.resetPassword = async (email, code, password, modo = 'cliente') => {
+    await GR.authReady;
+    if (!GR.sheetsConfigured) throw new Error('Para recuperar tu contraseña, escríbenos por WhatsApp y te ayudamos.');
+    if (!/^\d{6}$/.test(String(code || '').trim())) throw new Error('Escribe el código de 6 dígitos que te enviamos.');
+    if (String(password || '').length < 8 || String(password || '').length > 64) {
+      throw new Error('La contraseña debe tener entre 8 y 64 caracteres.');
+    }
+    const verifier = await passwordVerifier(String(password));
+    const result = await GR.confirmPasswordResetInSheets({ email: norm(email), code: String(code).trim(), ...verifier });
+    if (!result.data || !result.data.user) throw new Error('No se pudo cambiar la contraseña.');
+    const user = { ...result.data.user, sessionToken: result.data.sessionToken, ...(result.data.profile || {}) };
+    if (modo === 'empresa' && user.rol !== 'admin') {
+      GR.revokeSessionInSheets(user.sessionToken).catch(() => {});
+      throw new Error('Tu contraseña se cambió, pero esta cuenta no tiene acceso al panel de empresa.');
+    }
+    return startSession(rememberRemoteUser(user));
+  };
+
   GR.authReady.then(() => syncClientProfile(GR.currentUser())).catch((error) => {
     GR.toast(`No se pudo cargar la cuenta local: ${error.message}`, 'error');
   });
@@ -376,6 +407,7 @@
     login: '¡Hola! Soy del equipo Grinser. Te acompaño a tu cuenta.',
     register: '¡Bienvenido! Crea tu cuenta en segundos.',
     empresa: 'Acceso para el equipo de Grinser 🖨️',
+    forgot: 'Tranquilo, te ayudo a recuperar tu cuenta 🔑',
     shy: 'No miro tu contraseña 🙈',
     peek: '¡Ups! Ahora sí la veo 👀',
     error: 'Algo no cuadra… revisa tus datos.',
@@ -387,7 +419,7 @@
     </div>`;
 
   let ui = null;
-  const st = { mode: 'login', modo: 'cliente', focus: null, showPass: false, failed: false, busy: false, onSuccess: null, lastFocus: null };
+  const st = { mode: 'login', modo: 'cliente', focus: null, showPass: false, failed: false, busy: false, onSuccess: null, lastFocus: null, resetStep: 'email', resetEmail: '' };
 
   function syncSeasonalAppearance() {
     if (!ui) return;
@@ -420,16 +452,20 @@
           <form novalidate>
             ${field('af-nombre', 'Nombre completo', 'user', 'name="nombre" autocomplete="name" maxlength="80"', 'register')}
             ${field('af-email', 'Correo', 'mail', 'name="email" type="email" autocomplete="email" placeholder="tucorreo@gmail.com" maxlength="120"')}
-            <div class="af-field">
-              <label for="af-pass">Contraseña</label>
+            ${field('af-code', 'Código de 6 dígitos', 'shield', 'name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="000000"', 'forgot-code')}
+            <div class="af-field" data-only="login register forgot-code">
+              <div class="af-label-row">
+                <label for="af-pass">Contraseña</label>
+                <button type="button" class="link-btn af-forgot" data-go="forgot" data-only="login">¿Olvidaste tu contraseña?</button>
+              </div>
               <div class="af-input">
                 ${GR.icon('lock', 18)}
                 <input id="af-pass" name="password" type="password" maxlength="64">
                 <button type="button" class="af-eye" aria-pressed="false" aria-label="Mostrar contraseña">${GR.icon('eye-off', 18)}</button>
               </div>
-              <span class="af-hint" data-only="register">Entre 8 y 64 caracteres.</span>
+              <span class="af-hint" data-only="register forgot-code">Entre 8 y 64 caracteres.</span>
             </div>
-            ${field('af-pass2', 'Confirmar contraseña', 'lock', 'name="password2" type="password" autocomplete="new-password" maxlength="64"', 'register')}
+            ${field('af-pass2', 'Confirmar contraseña', 'lock', 'name="password2" type="password" autocomplete="new-password" maxlength="64"', 'register forgot-code')}
             <p class="err" role="alert" hidden></p>
             <button class="btn btn-primary af-submit" type="submit"><span class="af-submit-text"></span>${GR.icon('arrow-right', 17)}</button>
           </form>
@@ -439,11 +475,16 @@
     document.body.appendChild(wrap);
 
     const $ = (s) => wrap.querySelector(s);
-    ui = { wrap, $, svg: $('.persona'), form: $('form'), err: $('.err'), pass: $('#af-pass'), pass2: $('#af-pass2'), email: $('#af-email'), nombre: $('#af-nombre'), eye: $('.af-eye') };
+    ui = { wrap, $, svg: $('.persona'), form: $('form'), err: $('.err'), pass: $('#af-pass'), pass2: $('#af-pass2'), email: $('#af-email'), nombre: $('#af-nombre'), code: $('#af-code'), eye: $('.af-eye') };
 
     wrap.querySelector('[data-close]').addEventListener('click', close);
     wrap.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => go(b.dataset.mode)));
-    $('.af-switch').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+    $('.af-forgot').addEventListener('click', () => go('forgot'));
+    $('.af-switch').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go]');
+      if (b) go(b.dataset.go);
+      if (e.target.closest('[data-resend]')) resendCode();
+    });
     ui.eye.addEventListener('click', () => { st.showPass = !st.showPass; render(); });
 
     wrap.querySelectorAll('input').forEach((inp) => {
@@ -451,7 +492,10 @@
       const key = inp.id === 'af-pass2' ? 'af-pass' : inp.id;
       inp.addEventListener('focus', () => { st.focus = key; render(); });
       inp.addEventListener('blur', () => { st.focus = null; setTimeout(render, 0); });
-      inp.addEventListener('input', () => { st.failed = false; render(); });
+      inp.addEventListener('input', () => {
+        if (inp === ui.code) inp.value = inp.value.replace(/\D/g, '').slice(0, 6);
+        st.failed = false; render();
+      });
     });
     ui.form.addEventListener('submit', submit);
     wrap.addEventListener('keydown', onKey);
@@ -474,27 +518,41 @@
     if (!ui) return;
     const { $ } = ui;
     const reg = st.mode === 'register';
+    const forgot = st.mode === 'forgot';
+    const codeStep = forgot && st.resetStep === 'code';
     const empresa = !reg && st.modo === 'empresa';
+    const view = forgot ? `forgot-${st.resetStep}` : st.mode;
 
     ui.wrap.querySelectorAll('[data-mode]').forEach((b) => { const on = b.dataset.mode === st.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    ui.wrap.querySelectorAll('[data-only="register"]').forEach((el) => { el.hidden = !reg; });
+    ui.wrap.querySelectorAll('[data-only]').forEach((el) => { el.hidden = !el.dataset.only.split(' ').includes(view); });
     ui.wrap.querySelector('[data-mode="register"]').hidden = empresa;
+    ui.email.readOnly = codeStep;
+    $('label[for="af-pass"]').textContent = codeStep ? 'Nueva contraseña' : 'Contraseña';
+    $('label[for="af-pass2"]').textContent = codeStep ? 'Confirmar nueva contraseña' : 'Confirmar contraseña';
 
-    $('#auth-title').textContent = empresa ? 'Acceso empresa' : reg ? 'Crear cuenta' : 'Iniciar sesión';
-    $('.auth-sub').textContent = reg
+    $('#auth-title').textContent = forgot ? 'Recuperar contraseña' : empresa ? 'Acceso empresa' : reg ? 'Crear cuenta' : 'Iniciar sesión';
+    $('.auth-sub').textContent = codeStep
+      ? `Te enviamos un código a ${st.resetEmail}. Revisa también la carpeta de spam; vence en 15 minutos.`
+      : forgot ? 'Escribe el correo de tu cuenta y te enviaremos un código para crear una nueva contraseña.'
+      : reg
       ? GR.sheetsConfigured
         ? 'Tu cuenta se guarda en este navegador. Nombre y correo se registran en la hoja; la contraseña no se comparte.'
         : 'Tu cuenta se guarda en este navegador para facilitar tus pedidos.'
       : empresa ? 'Solo para administradores: ingresa al panel de gestión de Grinser.'
       : 'Ingresa para finalizar tus pedidos.';
-    $('.af-submit-text').textContent = st.busy ? 'Procesando…' : empresa ? 'Ingresar al panel' : reg ? 'Crear cuenta' : 'Iniciar sesión';
+    $('.af-submit-text').textContent = st.busy ? 'Procesando…'
+      : codeStep ? 'Cambiar contraseña' : forgot ? 'Enviar código'
+      : empresa ? 'Ingresar al panel' : reg ? 'Crear cuenta' : 'Iniciar sesión';
     ui.form.querySelector('.af-submit').disabled = st.busy;
-    setHTML($('.af-switch'), empresa ? '' : reg
+    setHTML($('.af-switch'), codeStep
+      ? '¿No te llegó? <button type="button" class="link-btn" data-resend>Reenviar código</button> · <button type="button" class="link-btn" data-go="login">Volver</button>'
+      : forgot ? '¿La recordaste? <button type="button" class="link-btn" data-go="login">Inicia sesión</button>'
+      : empresa ? '' : reg
       ? '¿Ya tienes cuenta? <button type="button" class="link-btn" data-go="login">Inicia sesión</button>'
       : '¿No tienes cuenta? <button type="button" class="link-btn" data-go="register">Créala gratis</button>');
 
     ui.pass.type = ui.pass2.type = st.showPass ? 'text' : 'password';
-    ui.pass.autocomplete = reg ? 'new-password' : 'current-password';
+    ui.pass.autocomplete = reg || codeStep ? 'new-password' : 'current-password';
     ui.eye.setAttribute('aria-pressed', st.showPass);
     ui.eye.setAttribute('aria-label', st.showPass ? 'Ocultar contraseña' : 'Mostrar contraseña');
     setHTML(ui.eye, GR.icon(st.showPass ? 'eye' : 'eye-off', 18));
@@ -502,15 +560,17 @@
     // La persona se tapa los ojos con la contraseña y mira el texto que escribes.
     const onPass = st.focus === 'af-pass' || (Boolean(ui.pass.value) && !st.focus);
     const mood = st.failed ? 'error' : onPass ? (st.showPass ? 'peek' : 'shy') : 'idle';
-    const typed = st.focus === 'af-email' ? ui.email.value : st.focus === 'af-nombre' ? ui.nombre.value : null;
+    const typed = st.focus === 'af-email' ? ui.email.value : st.focus === 'af-nombre' ? ui.nombre.value
+      : st.focus === 'af-code' ? ui.code.value : null;
     const look = typed == null ? 0 : Math.min(typed.length, 28) / 14 - 1;
     GR.setPersona(ui.svg, mood, look);
-    $('.auth-caption').textContent = mood === 'idle' ? CAPTIONS[empresa ? 'empresa' : st.mode] : CAPTIONS[mood];
+    $('.auth-caption').textContent = mood === 'idle' ? CAPTIONS[forgot ? 'forgot' : empresa ? 'empresa' : st.mode] : CAPTIONS[mood];
   }
 
   function go(mode) {
     st.mode = mode; st.showPass = false; st.failed = false;
-    ui.pass.value = ''; ui.pass2.value = '';
+    st.resetStep = 'email'; st.resetEmail = '';
+    ui.pass.value = ''; ui.pass2.value = ''; ui.code.value = '';
     showErr(''); render();
     setTimeout(() => (st.mode === 'register' ? ui.nombre : ui.email).focus(), 30);
   }
@@ -521,6 +581,7 @@
     showErr(''); st.failed = false;
     const reg = st.mode === 'register';
     const fail = (msg, el) => { showErr(msg); st.failed = true; render(); el?.focus(); };
+    if (st.mode === 'forgot') return submitForgot(fail);
     if (reg && ui.nombre.value.trim().length < 3) return fail('Escribe tu nombre completo.', ui.nombre);
     if (!EMAIL_RE.test(ui.email.value.trim())) return fail('Escribe un correo válido.', ui.email);
     if (!ui.pass.value) return fail('Escribe tu contraseña.', ui.pass);
@@ -532,17 +593,64 @@
       const u = reg
         ? await GR.register({ nombre: ui.nombre.value, email: ui.email.value, telefono: '', password: ui.pass.value })
         : await GR.login(ui.email.value, ui.pass.value, st.modo);
-      const cb = st.onSuccess;
-      st.busy = false;
-      close();
-      GR.toast(reg ? `¡Cuenta creada! Hola, ${u.nombre.split(' ')[0]}.` : `¡Hola, ${u.nombre.split(' ')[0]}!`);
-      // El administrador va a su panel; el cliente se queda en la tienda.
-      if (u.rol === 'admin' && !/\/admin(\.html)?$/.test(location.pathname)) { location.href = GR.pagePath('admin.html'); return; }
-      cb?.(u);
+      finish(u, reg ? `¡Cuenta creada! Hola, ${u.nombre.split(' ')[0]}.` : `¡Hola, ${u.nombre.split(' ')[0]}!`);
     } catch (ex) {
       st.busy = false;
       fail(ex.message);
     }
+  }
+
+  function finish(u, message) {
+    const cb = st.onSuccess;
+    st.busy = false;
+    close();
+    GR.toast(message);
+    // El administrador va a su panel; el cliente se queda en la tienda.
+    if (u.rol === 'admin' && !/\/admin(\.html)?$/.test(location.pathname)) { location.href = GR.pagePath('admin.html'); return; }
+    cb?.(u);
+  }
+
+  // Olvidé mi contraseña: 1) correo → código por correo; 2) código + nueva contraseña.
+  async function submitForgot(fail) {
+    if (st.resetStep === 'email') {
+      if (!EMAIL_RE.test(ui.email.value.trim())) return fail('Escribe un correo válido.', ui.email);
+      st.busy = true; render();
+      try {
+        st.resetEmail = await GR.requestPasswordReset(ui.email.value);
+        st.busy = false; st.resetStep = 'code';
+        render();
+        setTimeout(() => ui.code.focus(), 30);
+      } catch (ex) {
+        st.busy = false;
+        fail(ex.message);
+      }
+      return;
+    }
+    if (!/^\d{6}$/.test(ui.code.value)) return fail('Escribe el código de 6 dígitos que te enviamos.', ui.code);
+    if (ui.pass.value.length < 8) return fail('La contraseña debe tener al menos 8 caracteres.', ui.pass);
+    if (ui.pass.value !== ui.pass2.value) return fail('Las contraseñas no coinciden.', ui.pass2);
+    st.busy = true; render();
+    try {
+      const u = await GR.resetPassword(st.resetEmail, ui.code.value, ui.pass.value, st.modo);
+      finish(u, `Contraseña actualizada. ¡Hola, ${u.nombre.split(' ')[0]}!`);
+    } catch (ex) {
+      st.busy = false;
+      fail(ex.message, /código/i.test(ex.message) ? ui.code : null);
+    }
+  }
+
+  async function resendCode() {
+    if (st.busy || !st.resetEmail) return;
+    showErr(''); st.busy = true; render();
+    try {
+      await GR.requestPasswordReset(st.resetEmail);
+      ui.code.value = '';
+      GR.toast('Te enviamos un nuevo código.');
+    } catch (ex) {
+      showErr(ex.message);
+    }
+    st.busy = false; render();
+    ui.code.focus();
   }
 
   function close() {
@@ -550,7 +658,7 @@
     ui.wrap.hidden = true;
     document.body.classList.remove('no-scroll');
     // Al cerrar no se conserva la contraseña.
-    ui.pass.value = ''; ui.pass2.value = '';
+    ui.pass.value = ''; ui.pass2.value = ''; ui.code.value = '';
     st.showPass = false; st.failed = false; st.focus = null; st.onSuccess = null;
     st.lastFocus?.focus?.({ preventScroll: true });
   }

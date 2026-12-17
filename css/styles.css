@@ -480,6 +480,11 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
 .auth-sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 .af-field { margin-bottom: 12px; }
 .af-field > label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+.af-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+.af-label-row label { font-size: 13px; font-weight: 600; }
+.af-forgot { font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.af-forgot:hover { text-decoration: underline; }
+.af-input input[readonly] { color: var(--muted); }
 .af-input { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 6px 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #f8fafd; color: #8b95a5; transition: border-color .2s, box-shadow .2s, background .2s; }
 .af-input:focus-within { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 4px rgba(33, 95, 154, .14); color: var(--blue); }
 .af-input input { flex: 1; min-width: 0; height: 42px; border: 0; background: none; color: var(--ink); font-size: 16px; outline: none; }
@@ -736,6 +741,9 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
   .auth-sub { margin-bottom: 8px; font-size: 13px; }
   .af-field { margin-bottom: 7px; }
   .af-field > label { margin-bottom: 3px; font-size: 12px; }
+  .af-label-row { margin-bottom: 3px; }
+  .af-label-row label { font-size: 12px; }
+  .af-forgot { font-size: 12px; }
   .af-input { min-height: 40px; }
   .af-input input { height: 36px; }
   .af-eye { width: 34px; height: 34px; }

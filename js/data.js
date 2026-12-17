@@ -1414,6 +1414,14 @@
     action: 'login-user', email, passwordSalt, passwordHash,
   });
 
+  GR.requestPasswordResetFromSheets = (email) => postToSheets({
+    action: 'password-reset-request', email,
+  }, null, 30000);
+
+  GR.confirmPasswordResetInSheets = ({ email, code, passwordSalt, passwordHash }) => postToSheets({
+    action: 'password-reset-confirm', email, code, passwordSalt, passwordHash,
+  });
+
   GR.revokeSessionInSheets = (sessionToken) => postToSheets({ action: 'logout', sessionToken });
 
   GR.getAddressesFromSheets = (sessionToken) => postToSheets({ action: 'get-addresses', sessionToken });
