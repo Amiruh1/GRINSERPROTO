@@ -529,7 +529,7 @@
     const pedido = {
       id: charged?.pedido || ('GR-' + Array.from(crypto.getRandomValues(new Uint8Array(4))).map((byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase().slice(0, 8)),
       usuario: user.id, nombre: f.nombre.trim(), email: user.email, fecha: new Date().toISOString(),
-      total: charged ? charged.total : subtotal + (pago.recargo || 0), estado: charged ? 'pagado' : 'pendiente',
+      total: charged ? charged.total : subtotal + (pago.recargo || 0), estado: charged ? (pago.estado || 'pagado') : 'pendiente',
       items: charged?.items || items.map((i) => ({ id: i.id, nombre: i.nombre, precio: i.precio, cantidad: i.cantidad })),
       cliente: { nombre: f.nombre.trim(), dni: f.dni, telefono: f.telefono },
       direccion: addr ? { ...addr } : null,
@@ -563,7 +563,7 @@
     done = pedido;
     step = 3;
     render();
-    GR.toast(charged ? `Pago aprobado. Pedido ${pedido.id} creado.` : `Pedido ${pedido.id} creado.`);
+    GR.toast(charged ? (charged.prueba ? `Pago de prueba (sin cobro real). Pedido ${pedido.id} creado.` : `Pago aprobado. Pedido ${pedido.id} creado.`) : `Pedido ${pedido.id} creado.`);
   }
 
   /** Con el token de Culqi, el Apps Script crea el cargo; solo si el banco aprueba se confirma el pedido. */
@@ -580,7 +580,8 @@
       });
       preparedOrder = null;
       busy = false;
-      createOrder({ proveedor: 'culqi', metodo: charged.metodo, cargo: charged.cargo, recargo: charged.recargo || 0, estado: 'pagado' }, charged);
+      // Con llaves de prueba de Culqi el servidor registra el pedido como «prueba» (no se cobró dinero real).
+      createOrder({ proveedor: 'culqi', metodo: charged.metodo, cargo: charged.cargo, recargo: charged.recargo || 0, estado: charged.prueba ? 'prueba' : 'pagado', demo: Boolean(charged.prueba) }, charged);
     } catch (ex) {
       busy = false;
       err = ex.message;

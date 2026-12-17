@@ -614,6 +614,7 @@ body.no-scroll .wa { display: none; }
 .order-status { min-width: 122px; font-weight: 700; text-transform: capitalize; }
 .order-status.status-pagado, .order-status.status-entregado { border-color: #cee9dc; background: #eff9f3; color: var(--ok); }
 .order-status.status-pendiente { border-color: #f2dfb6; background: #fff8e9; color: #986300; }
+.order-status.status-prueba { border-color: #e3d3f2; background: #f7f0fd; color: #6b3fa0; }
 .order-status.status-enviado { border-color: #d3def6; background: #f0f4ff; color: var(--indigo); }
 .order-status.status-cancelado { border-color: #f0ccd1; background: #fff1f2; color: var(--danger); }
 .order-expand { color: #168d93; }

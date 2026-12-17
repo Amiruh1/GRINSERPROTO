@@ -43,6 +43,15 @@ El panel sincroniza productos al crear, editar, eliminar o registrar movimientos
 - Si ya había una pestaña **Usuarios** creada manualmente, verifica que sus columnas correspondan a `id`, `nombre`, `email`, `telefono`, `password_salt`, `password_hash`, `rol`, `activo`, `creado` y `dni`. Ejecuta `setupGrinserSheets` después de actualizar el script para añadir la columna nueva. No compartas la hoja ni concedas acceso a esta pestaña.
 - La autenticación es un prototipo basado en Apps Script y una clave administrativa compartida; usa HTTPS, protege la hoja y la clave, y no reutilices contraseñas sensibles.
 
+### Medidas de seguridad del Apps Script
+
+- **Acciones del panel**: exigen una sesión de administrador vigente (iniciada en el panel, dura 8 horas) **y** `GRINSER_ADMIN_KEY`. Cada cambio queda registrado en la pestaña **Auditoria** (fecha, administrador, acción). Tras 5 claves incorrectas, ese administrador espera 15 minutos.
+- **Inicio de sesión**: la respuesta es la misma si la cuenta no existe o la contraseña falla. Tras 10 intentos fallidos con un mismo correo, se espera 15 minutos. Cerrar sesión invalida el token en el servidor.
+- **Pedidos sin pasarela** (`save-order`): siempre quedan «pendiente» y sin número de cargo; solo un cobro verificado en Culqi crea pedidos «pagado».
+- **Culqi en modo prueba** (llave `sk_test_…`): el cobro se registra con estado «prueba», nota «PAGO DE PRUEBA – NO COBRADO» y sin descontar stock. Al activar la cuenta, cambia a la vez `CULQI_SECRET_KEY` (`sk_live_…`) y `publicKey` en `js/culqi-config.js` (`pk_live_…`).
+- **Respuestas**: solo se entregan a `grinsersac.com`, `www.grinsersac.com`, las vistas previas `*.grinser.pages.dev` y `localhost` (`ALLOWED_ORIGINS` en `Code.gs`). Si cambias de dominio, agrégalo ahí.
+- **Hoja**: los textos que envían los clientes y empiezan con `=`, `+`, `-` o `@` se guardan como texto, nunca como fórmula.
+
 ## Roles técnico y distribuidor (precios por rol)
 
 Además de **Cliente** y **Administrador** hay dos roles que compran en la tienda con precios propios: **Técnico** y **Distribuidor**. El registro público siempre crea clientes; el administrador asigna el rol en **Usuarios y roles** (o al crear la cuenta).

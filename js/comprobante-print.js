@@ -406,6 +406,8 @@ ${opts.pdf ? '' : `<script>
   // ── Descargar el comprobante en PDF (mismo diseño, sin abrir la ventana de impresión) ──
   // html2pdf.js (html2canvas + jsPDF) se carga dentro de un iframe oculto solo cuando se usa.
   const HTML2PDF_URL = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js';
+  // Huella del archivo (SRI): si el CDN entrega otro código, el navegador no lo ejecuta.
+  const HTML2PDF_SRI = 'sha384-aBc0BOllaGWrQx51DYt978St/L7B+21jzNGc4N/jnGD0NxGwj8S/ftRgW0AkXIak';
 
   /**
    * Nombre del archivo PDF:
@@ -441,7 +443,7 @@ ${opts.pdf ? '' : `<script>
       document.body.appendChild(frame);
       const fdoc = frame.contentDocument;
       fdoc.open();
-      fdoc.write(build(doc, { pdf: true }).replace('</body>', `<script src="${HTML2PDF_URL}"><\/script></body>`));
+      fdoc.write(build(doc, { pdf: true }).replace('</body>', `<script src="${HTML2PDF_URL}" integrity="${HTML2PDF_SRI}" crossorigin="anonymous"><\/script></body>`));
       fdoc.close();
       const started = Date.now();
       (function wait() {

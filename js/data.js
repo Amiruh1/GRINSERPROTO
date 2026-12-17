@@ -1301,6 +1301,10 @@
         form.appendChild(input);
       };
       addField('nonce', nonce);
+      // El Apps Script solo responde a este origen (nunca a «*»).
+      addField('origin', location.origin);
+      // Las acciones del panel exigen, además de la clave, la sesión del administrador.
+      if (fields.adminKey != null && fields.adminSession == null) addField('adminSession', GR.sessionToken());
       Object.entries(fields).forEach(([name, value]) => addField(name, String(value ?? '')));
       let settled = false;
       let verificationTimer = null;
@@ -1409,6 +1413,8 @@
   GR.loginUserFromSheets = ({ email, passwordSalt, passwordHash }) => postToSheets({
     action: 'login-user', email, passwordSalt, passwordHash,
   });
+
+  GR.revokeSessionInSheets = (sessionToken) => postToSheets({ action: 'logout', sessionToken });
 
   GR.getAddressesFromSheets = (sessionToken) => postToSheets({ action: 'get-addresses', sessionToken });
   GR.saveAddressesToSheets = (sessionToken, direcciones) => postToSheets({

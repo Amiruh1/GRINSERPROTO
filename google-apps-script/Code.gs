@@ -71,6 +71,78 @@ const MAX_PRODUCTS = 2000;
 const MAX_EXTRA_IMAGES = 8;
 const MAX_SPECS = 40;
 
+// ── Seguridad compartida ──────────────────────────────────────────────────
+// Texto que empieza con = + - @ (o tab/retorno) Sheets lo toma como fórmula: se guarda como texto con «'».
+function cell_(value) {
+  return typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
+}
+
+// Límite de intentos con la caché del script (Apps Script no da la IP del visitante).
+function throttleKey_(key) { return 'throttle:' + key; }
+function throttleCount_(key) { return Number(CacheService.getScriptCache().get(throttleKey_(key)) || 0); }
+function throttleHit_(key, seconds) {
+  const cache = CacheService.getScriptCache();
+  cache.put(throttleKey_(key), String(throttleCount_(key) + 1), seconds);
+}
+function throttleCheck_(key, max) {
+  if (throttleCount_(key) >= max) throw new Error('Demasiados intentos. Espera unos minutos e inténtalo de nuevo.');
+}
+/** Cuenta una llamada y la rechaza si se superó el máximo en la ventana. */
+function throttle_(key, max, seconds) {
+  throttleCheck_(key, max);
+  throttleHit_(key, seconds);
+}
+const LOGIN_MAX_FAILURES = 10;      // por correo, cada 15 minutos
+const ADMIN_KEY_MAX_FAILURES = 5;   // por administrador, cada 15 minutos
+const THROTTLE_WINDOW_SECONDS = 900;
+
+// Orígenes a los que se devuelve la respuesta (postMessage). Nunca «*»: si otra web enmarca la tienda,
+// el navegador no le entrega la respuesta (sesión, DNI, teléfono…).
+const ALLOWED_ORIGINS = ['https://www.grinsersac.com', 'https://grinsersac.com'];
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/([a-z0-9-]+\.)?grinser\.pages\.dev$/,   // vistas previas de Cloudflare Pages
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/,  // desarrollo local
+];
+let responseOrigin_ = ALLOWED_ORIGINS[0];
+function setResponseOrigin_(origin) {
+  const value = String(origin || '');
+  responseOrigin_ = ALLOWED_ORIGINS.indexOf(value) >= 0 || ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(value))
+    ? value : ALLOWED_ORIGINS[0];
+}
+
+// Acciones del panel: exigen una sesión de administrador vigente Y la clave GRINSER_ADMIN_KEY.
+const AUDIT_SHEET = 'Auditoria';
+const AUDIT_HEADERS = ['fecha', 'admin', 'accion', 'detalle'];
+function verifyAdmin_(parameters) {
+  const session = sessionRole_(parameters.adminSession);
+  if (session.role !== 'admin') {
+    throw new Error('Tu sesión de administrador venció o no es válida. Cierra sesión e ingresa nuevamente al panel.');
+  }
+  const throttleId = 'adminkey:' + session.email;
+  throttleCheck_(throttleId, ADMIN_KEY_MAX_FAILURES);
+  try {
+    verifyAdminKey_(parameters.adminKey);
+  } catch (error) {
+    throttleHit_(throttleId, THROTTLE_WINDOW_SECONDS);
+    throw error;
+  }
+  return session.email;
+}
+
+/** Registra las acciones del panel que cambian datos (quién, qué y cuándo). */
+function audit_(email, action, parameters) {
+  if (/^(list|listar|consultar)-/.test(action)) return;
+  try {
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    ensureSheet_(spreadsheet, AUDIT_SHEET, AUDIT_HEADERS, []);
+    const detail = ['id', 'orderId', 'status', 'rol', 'email', 'numero']
+      .filter((key) => parameters[key]).map((key) => key + '=' + String(parameters[key]).slice(0, 80)).join(' ');
+    spreadsheet.getSheetByName(AUDIT_SHEET).appendRow([new Date().toISOString(), email, action, detail].map(cell_));
+  } catch (error) {
+    console.error('No se pudo registrar la auditoría', error);
+  }
+}
+
 // Lee una lista guardada como JSON en una celda; si la celda está vacía o dañada, devuelve [].
 function parseList_(value) {
   if (Array.isArray(value)) return value;
@@ -236,7 +308,7 @@ function ensureDefaultAdmin_(spreadsheet) {
       id: Utilities.getUuid(), telefono: '', rol: 'admin', activo: true, creado: new Date().toISOString(), dni: '',
       password_salt: initial[0].toLowerCase(), password_hash: sealVerifier_(initial[1]),
     }, DEFAULT_ADMIN);
-    sheet.appendRow(USER_HEADERS.map((header) => user[header]));
+    sheet.appendRow(USER_HEADERS.map((header) => cell_(user[header])));
     props.deleteProperty(DEFAULT_ADMIN_PROPERTY);
     console.log('Administrador ' + DEFAULT_ADMIN.email + ' creado.');
   } finally {
@@ -370,10 +442,37 @@ function readRows_(spreadsheet, sheetName, headers) {
   }, {}));
 }
 
+// Acciones que solo puede hacer un administrador (sesión de admin + GRINSER_ADMIN_KEY).
+const ADMIN_ACTIONS = [
+  'list-users', 'admin-create-user', 'update-user', 'list-orders', 'update-order-status',
+  'consultar-documento', 'emitir-comprobante', 'emitir-boleta-simple', 'listar-boletas-simples',
+  'anular-boleta-simple', 'listar-comprobantes', 'emitir-nota', 'emitir-baja', 'enviar-comprobante',
+  'consultar-comprobante', 'upload-image', 'save-events', 'save-catalog',
+];
+// Acciones públicas: [máximo de llamadas, ventana en segundos] por correo.
+const PUBLIC_LIMITS = {
+  'register-client': [5, 3600],
+  'user-auth-challenge': [30, 900],
+  'register-user': [5, 3600],
+  'save-order': [10, 3600],
+  'culqi-order': [15, 3600],
+  'culqi-charge': [15, 3600],
+};
+
 function doPost(event) {
   const parameters = event && event.parameter ? event.parameter : {};
   const nonce = /^[A-Za-z0-9_-]{12,100}$/.test(parameters.nonce || '') ? parameters.nonce : '';
+  setResponseOrigin_(parameters.origin);
   try {
+    const action = String(parameters.action || '');
+    const email = String(parameters.email || '').trim().toLowerCase();
+    if (ADMIN_ACTIONS.indexOf(action) >= 0) audit_(verifyAdmin_(parameters), action, parameters);
+    const limit = PUBLIC_LIMITS[action];
+    if (limit) throttle_(action + ':' + email, limit[0], limit[1]);
+    if (action === 'logout') {
+      revokeUserSession_(parameters.sessionToken);
+      return registrationResult_(nonce, true, 'Sesión cerrada.');
+    }
     if (parameters.action === 'register-client') return registerClient_(parameters, nonce);
     if (parameters.action === 'user-auth-challenge') {
       return registrationResult_(nonce, true, 'Desafío de autenticación.', { salt: userSalt_(parameters.email) });
@@ -390,16 +489,13 @@ function doPost(event) {
       return registrationResult_(nonce, true, 'Perfil guardado.', { profile: saveCheckoutProfile_(parameters) });
     }
     if (parameters.action === 'list-users') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Usuarios cargados.', { users: listUsers_() });
     }
     if (parameters.action === 'admin-create-user') {
-      verifyAdminKey_(parameters.adminKey);
       const user = createUserRecord_(parameters, String(parameters.rol || 'cliente'));
       return registrationResult_(nonce, true, 'Usuario creado.', { user: publicUser_(user) });
     }
     if (parameters.action === 'update-user') {
-      verifyAdminKey_(parameters.adminKey);
       const result = updateUserRecord_(parameters);
       return registrationResult_(nonce, true, 'Usuario actualizado.', result);
     }
@@ -408,67 +504,53 @@ function doPost(event) {
       return registrationResult_(nonce, true, 'Pedido registrado.', result);
     }
     if (parameters.action === 'list-orders') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Pedidos cargados.', { orders: listOrdersRemote_() });
     }
     if (parameters.action === 'update-order-status') {
-      verifyAdminKey_(parameters.adminKey);
       updateOrderStatusRemote_(parameters);
       return registrationResult_(nonce, true, 'Estado actualizado.');
     }
     if (parameters.action === 'consultar-documento') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Consulta realizada.', consultarDocumento_(parameters));
     }
     if (parameters.action === 'emitir-comprobante') {
-      verifyAdminKey_(parameters.adminKey);
       const invoice = emitirComprobante_(JSON.parse(parameters.comprobante || '{}'));
       return registrationResult_(nonce, true, 'Comprobante ' + invoice.id + ' emitido.', invoice);
     }
     if (parameters.action === 'emitir-boleta-simple') {
-      verifyAdminKey_(parameters.adminKey);
       const sale = emitirBoletaSimple_(JSON.parse(parameters.boleta || '{}'));
       return registrationResult_(nonce, true, 'Boleta simple ' + sale.id + ' registrada.', sale);
     }
     if (parameters.action === 'listar-boletas-simples') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Boletas simples cargadas.', { boletas: listarBoletasSimples_() });
     }
     if (parameters.action === 'anular-boleta-simple') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Boleta simple anulada.', anularBoletaSimple_(parameters.id));
     }
     if (parameters.action === 'listar-comprobantes') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Comprobantes cargados.', { comprobantes: listarComprobantes_() });
     }
     if (parameters.action === 'emitir-nota') {
-      verifyAdminKey_(parameters.adminKey);
       const note = emitirNota_(JSON.parse(parameters.nota || '{}'));
       return registrationResult_(nonce, true, 'Nota ' + note.id + ' emitida.', note);
     }
     if (parameters.action === 'emitir-baja') {
-      verifyAdminKey_(parameters.adminKey);
       const baja = emitirBaja_(JSON.parse(parameters.baja || '{}'));
       return registrationResult_(nonce, true, 'Baja registrada.', baja);
     }
     if (parameters.action === 'enviar-comprobante') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Comprobante procesado.', enviarComprobante_(parameters));
     }
     if (parameters.action === 'consultar-comprobante') {
-      verifyAdminKey_(parameters.adminKey);
       return registrationResult_(nonce, true, 'Estado actualizado.', consultarEstadoComprobante_(parameters));
     }
     if (parameters.action === 'culqi-order') return createCulqiOrder_(parameters, nonce);
     if (parameters.action === 'culqi-charge') return chargeWithCulqi_(parameters, nonce);
     if (parameters.action === 'upload-image') {
-      verifyAdminKey_(parameters.adminKey);
       const image = uploadProductImage_(parameters);
       return registrationResult_(nonce, true, 'Imagen subida.', image);
     }
     if (parameters.action === 'save-events') {
-      verifyAdminKey_(parameters.adminKey);
       const configuration = validateEvents_(JSON.parse(parameters.events || '{}'));
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -481,7 +563,6 @@ function doPost(event) {
       return registrationResult_(nonce, true, 'Eventos sincronizados.');
     }
     if (parameters.action === 'save-catalog') {
-      verifyAdminKey_(parameters.adminKey);
       const catalog = validateCatalog_(JSON.parse(parameters.catalog || '{}'));
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -605,7 +686,7 @@ function createUserRecord_(parameters, role) {
       password_salt: passwordSalt.toLowerCase(), password_hash: sealVerifier_(passwordHash), rol: role, activo: true,
       creado: new Date().toISOString(), dni: '',
     };
-    sheet.appendRow(USER_HEADERS.map((header) => user[header]));
+    sheet.appendRow(USER_HEADERS.map((header) => cell_(user[header])));
     return user;
   } finally {
     lock.releaseLock();
@@ -625,18 +706,21 @@ function loginUser_(parameters, nonce) {
   const email = String(parameters.email || '').trim().toLowerCase();
   const passwordSalt = String(parameters.passwordSalt || '');
   const passwordHash = String(parameters.passwordHash || '');
+  const throttleId = 'login:' + email;
+  throttleCheck_(throttleId, LOGIN_MAX_FAILURES);
   const sheet = userSheet_();
   const lastRow = sheet.getLastRow();
   const users = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getValues();
   const rowIndex = users.findIndex((user) => String(user[2] || '').trim().toLowerCase() === email);
   const row = users[rowIndex];
-  if (!row) return registrationResult_(nonce, true, 'Cuenta no encontrada.', { found: false });
-  if (!/^[a-f0-9]{64}$/i.test(passwordHash)) throw new Error('Correo o contraseña incorrectos.');
-  const stored = String(row[5] || '');
-  const legacy = stored.indexOf(SEALED_PREFIX) !== 0; // cuenta anterior al sellado
-  const sealed = sealVerifier_(passwordHash);
-  if (!constantTimeEqual_(String(row[4] || '').toLowerCase(), passwordSalt.toLowerCase())
+  // Misma respuesta si la cuenta no existe o la contraseña es incorrecta: no se revela qué correos están registrados.
+  const sealed = /^[a-f0-9]{64}$/i.test(passwordHash) ? sealVerifier_(passwordHash) : '';
+  const stored = row ? String(row[5] || '') : '';
+  const legacy = Boolean(row) && stored.indexOf(SEALED_PREFIX) !== 0; // cuenta anterior al sellado
+  if (!row || !sealed
+      || !constantTimeEqual_(String(row[4] || '').toLowerCase(), passwordSalt.toLowerCase())
       || !constantTimeEqual_(legacy ? stored.toLowerCase() : stored, legacy ? passwordHash.toLowerCase() : sealed)) {
+    throttleHit_(throttleId, THROTTLE_WINDOW_SECONDS);
     throw new Error('Correo o contraseña incorrectos.');
   }
   // Contraseña antigua correcta: se reemplaza por su versión sellada.
@@ -652,9 +736,9 @@ function loginUser_(parameters, nonce) {
 }
 
 // Las cuentas normales usan la caché de Apps Script, que admite como máximo 6 horas. La del
-// administrador dura 1 día, así que se guarda en las Propiedades del script con su vencimiento.
+// administrador dura 8 horas y se guarda en las Propiedades del script con su vencimiento.
 const USER_SESSION_SECONDS = 21600;
-const ADMIN_SESSION_MS = 24 * 60 * 60 * 1000;
+const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
 const ADMIN_SESSION_PREFIX = 'admin-session:';
 
 function issueUserSession_(email, role) {
@@ -668,6 +752,14 @@ function issueUserSession_(email, role) {
     CacheService.getScriptCache().put('user-session:' + token, value, USER_SESSION_SECONDS);
   }
   return token;
+}
+
+/** Cierra la sesión en el servidor: el token deja de servir aunque alguien lo haya copiado. */
+function revokeUserSession_(token) {
+  const value = String(token || '');
+  if (!/^[a-f0-9]{64}$/i.test(value)) return;
+  CacheService.getScriptCache().remove('user-session:' + value);
+  PropertiesService.getScriptProperties().deleteProperty(ADMIN_SESSION_PREFIX + value);
 }
 
 /** Correo dueño de un token vigente, o '' si no existe o ya venció. */
@@ -807,7 +899,10 @@ function userSalt_(email) {
     const user = users.find((row) => String(row[2] || '').trim().toLowerCase() === normalizedEmail);
     if (user && /^[a-f0-9]{32}$/i.test(String(user[4] || ''))) return String(user[4]);
   }
-  return Utilities.getUuid().replace(/-/g, '');
+  // Correo sin cuenta: una sal ficticia pero siempre la misma (derivada con el pepper), para que no
+  // se distinga de una cuenta real pidiendo el desafío dos veces.
+  const bytes = Utilities.computeHmacSha256Signature('salt:' + normalizedEmail, passwordPepper_());
+  return bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
 function userFromRow_(row) {
@@ -894,10 +989,10 @@ function constantTimeEqual_(left, right) {
 }
 
 function writeClientRow_(sheet, columnByHeader, rowNumber, client) {
-  sheet.getRange(rowNumber, columnByHeader.email).setValue(client.email);
+  sheet.getRange(rowNumber, columnByHeader.email).setValue(cell_(client.email));
   if (columnByHeader.id) sheet.getRange(rowNumber, columnByHeader.id).setValue(client.id);
-  sheet.getRange(rowNumber, columnByHeader.nombre).setValue(client.name);
-  sheet.getRange(rowNumber, columnByHeader.telefono).setValue(client.phone);
+  sheet.getRange(rowNumber, columnByHeader.nombre).setValue(cell_(client.name));
+  sheet.getRange(rowNumber, columnByHeader.telefono).setValue(cell_(client.phone));
   sheet.getRange(rowNumber, columnByHeader.creado).setValue(client.created);
 }
 
@@ -1081,7 +1176,9 @@ function replaceSheet_(spreadsheet, name, headers, rows, textColumns) {
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   if (!rows.length) return;
   textColumns.forEach((column) => sheet.getRange(2, column, rows.length, 1).setNumberFormat('@'));
-  sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  // Las columnas de texto ya no evalúan fórmulas; en las demás se neutraliza un «=» inicial.
+  sheet.getRange(2, 1, rows.length, headers.length).setValues(rows.map((row) =>
+    row.map((value, index) => (textColumns.indexOf(index + 1) >= 0 ? value : cell_(value)))));
   sheet.setFrozenRows(1);
 }
 
@@ -1167,6 +1264,11 @@ function orderAddressColumns_(data) {
   ];
 }
 
+// Métodos de pago directo que puede registrar el checkout (títulos de js/pagos-config.js).
+const DIRECT_PAYMENT_METHODS = [
+  'Billetera digital', 'Transferencia bancaria en soles', 'Transferencia bancaria en dólares', 'Prueba', 'Por coordinar',
+];
+
 function saveOrderRemote_(parameters) {
   const data = readCheckout_(parameters);
   const order = data.order || {};
@@ -1192,16 +1294,18 @@ function saveOrderRemote_(parameters) {
     checkExpectedTotal_(parameters, priced.total, buyer);
     const receipt = data.receipt || {};
     const payment = order.pago || {};
+    // Pedido sin pasarela: SIEMPRE queda «pendiente» y sin número de cargo, diga lo que diga el navegador.
+    // Solo chargeWithCulqi_ (pago verificado con Culqi) registra pedidos pagados.
+    const method = DIRECT_PAYMENT_METHODS.indexOf(String(payment.metodo || '')) >= 0 ? String(payment.metodo) : 'Por coordinar';
     sheet.appendRow([
-      orderId, new Date().toISOString(), String(order.estado || 'pendiente').slice(0, 30),
+      orderId, new Date().toISOString(), 'pendiente',
       data.name, data.dni, data.phone, data.email, data.addressText, data.receiptType,
       data.receiptType === 'factura' ? String(receipt.ruc || '') : '',
       data.receiptType === 'factura' ? String(receipt.razon_social || '').trim().slice(0, 150) : '',
       priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
-      priced.total, String(payment.metodo || 'Por coordinar').slice(0, 100),
-      String(payment.cargo || '').slice(0, 100), orderNotes_(order.notas, priced),
+      priced.total, method, '', orderNotes_(order.notas, priced),
       ...orderAddressColumns_(data),
-    ]);
+    ].map(cell_));
     SpreadsheetApp.flush();
     return { pedido: orderId, total: priced.total };
   } finally {
@@ -1260,7 +1364,7 @@ function listOrdersRemote_() {
 function updateOrderStatusRemote_(parameters) {
   const orderId = String(parameters.orderId || '').trim();
   const status = String(parameters.status || '').trim();
-  if (!/^GR-[A-Z0-9]{8}$/.test(orderId) || !['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado'].includes(status)) {
+  if (!/^GR-[A-Z0-9]{8}$/.test(orderId) || !['pendiente', 'prueba', 'pagado', 'enviado', 'entregado', 'cancelado'].includes(status)) {
     throw new Error('Datos de estado no válidos.');
   }
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
@@ -1439,20 +1543,27 @@ function chargeWithCulqi_(parameters, nonce) {
       throw new Error('Este pago ya fue registrado.');
     }
 
-    // Pago aprobado: se descuenta el stock y se guarda el pedido.
-    const stockColumn = PRODUCT_HEADERS.indexOf('stock') + 1;
-    priced.lines.forEach((line) => productsSheet.getRange(line.rowNumber, stockColumn).setValue(line.stock - line.cantidad));
+    // Con llaves de PRUEBA (cuenta Culqi sin activar) el cargo no mueve dinero real: el pedido queda como
+    // «prueba», no se descuenta stock y la nota lo advierte, para que nadie lo despache como pagado.
+    const isTest = mode === 'test';
+    if (!isTest) {
+      // Pago aprobado: se descuenta el stock y se guarda el pedido.
+      const stockColumn = PRODUCT_HEADERS.indexOf('stock') + 1;
+      priced.lines.forEach((line) => productsSheet.getRange(line.rowNumber, stockColumn).setValue(line.stock - line.cantidad));
+    }
+    const notes = orderNotes_(data.order.notas, priced);
     ordersSheet.appendRow([
-      orderId, new Date().toISOString(), 'pagado', data.name, data.dni, data.phone, data.email, data.addressText, data.receiptType,
+      orderId, new Date().toISOString(), isTest ? 'prueba' : 'pagado', data.name, data.dni, data.phone, data.email, data.addressText, data.receiptType,
       data.receiptType === 'factura' ? String(data.receipt.ruc) : '',
       data.receiptType === 'factura' ? String(data.receipt.razon_social).trim().slice(0, 150) : '',
       priced.lines.map((line) => `${line.cantidad} x ${line.nombre} (${line.id}) @ ${line.precio.toFixed(2)}`).join(' | '),
       priced.total, `${payment.method} (recargo ${Math.round(CARD_FEE_RATE * 100)} %: S/ ${priced.fee.toFixed(2)})`,
-      payment.id, orderNotes_(data.order.notas, priced),
+      payment.id, isTest ? ['PAGO DE PRUEBA – NO COBRADO, NO DESPACHAR', notes].filter(Boolean).join(' · ') : notes,
       ...orderAddressColumns_(data),
-    ]);
+    ].map(cell_));
     SpreadsheetApp.flush();
-    return registrationResult_(nonce, true, 'Pago aprobado.', {
+    return registrationResult_(nonce, true, isTest ? 'Pago de prueba aprobado (no se cobró dinero real).' : 'Pago aprobado.', {
+      prueba: isTest,
       pedido: orderId, cargo: payment.id, total: priced.total, recargo: priced.fee, metodo: payment.method,
       items: priced.lines.map((line) => ({ id: line.id, nombre: line.nombre, cantidad: line.cantidad, precio: line.precio })),
     });
@@ -1617,7 +1728,7 @@ function updateInvoiceRow_(id, change) {
     if (index < 0) return null;
     if (change === null) { sheet.deleteRow(index + 2); return null; }
     const record = Object.assign(records[index], change);
-    sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; })]);
+    sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return cell_(record[header] === undefined ? '' : record[header]); })]);
     SpreadsheetApp.flush();
     return record;
   } finally {
@@ -1943,7 +2054,7 @@ function emitirComprobante_(data) {
       afecta: '',
     };
     if (tipo === 'boleta' || tipo === 'factura') adjustProductStock_(items, -1);
-    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
+    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return cell_(record[header] === undefined ? '' : record[header]); }));
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -2143,7 +2254,7 @@ function emitirBoletaSimple_(data) {
       cleanText_(data.guias, 80), cleanText_(data.orden_compra, 80), cleanText_(data.pago, 100),
       JSON.stringify(items), total, 'activo', new Date().toISOString(),
     ];
-    sheet.appendRow(row);
+    sheet.appendRow(row.map(cell_));
     sheet.getRange(sheet.getLastRow(), 6).setNumberFormat('@').setValue(docNumber);
     SpreadsheetApp.flush();
     return publicSimpleSale_(row);
@@ -2204,7 +2315,7 @@ function consultarEstadoComprobante_(parameters) {
   record.enlace = String(result.enlace || record.enlace || '');
   record.hash = String(result.codigo_hash || record.hash || '');
   record.qr = String(result.cadena_para_codigo_qr || record.qr || '');
-  sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; })]);
+  sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS.map(function (header) { return cell_(record[header] === undefined ? '' : record[header]); })]);
   SpreadsheetApp.flush();
   afterInvoiceStatus_(record);
   return publicInvoice_(record);
@@ -2328,7 +2439,7 @@ function emitirNota_(data) {
       payload: JSON.stringify(payload),
       afecta: refTipo,
     };
-    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
+    sheet.appendRow(INVOICE_HEADERS.map(function (header) { return cell_(record[header] === undefined ? '' : record[header]); }));
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -2388,7 +2499,7 @@ function emitirBaja_(data) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    invoiceSheet_().appendRow(INVOICE_HEADERS.map(function (header) { return record[header] === undefined ? '' : record[header]; }));
+    invoiceSheet_().appendRow(INVOICE_HEADERS.map(function (header) { return cell_(record[header] === undefined ? '' : record[header]); }));
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -2437,15 +2548,19 @@ function afterInvoiceStatus_(record) {
     original.datos = JSON.stringify(originalData);
     if (isBaja) original.estado_sunat = 'anulada';
     sheet.getRange(index + 2, 1, 1, INVOICE_HEADERS.length)
-      .setValues([INVOICE_HEADERS.map(function (header) { return original[header] === undefined ? '' : original[header]; })]);
+      .setValues([INVOICE_HEADERS.map(function (header) { return cell_(original[header] === undefined ? '' : original[header]); })]);
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
 }
 function registrationResult_(nonce, ok, message, data) {
-  const payload = JSON.stringify({ source: 'grinser-sheets', nonce: nonce, ok: ok, message: message, data: data || null });
+  // «<» escapado: ningún dato (nombre, notas…) puede cerrar el <script>.
+  const payload = JSON.stringify({ source: 'grinser-sheets', nonce: nonce, ok: ok, message: message, data: data || null })
+    .replace(/</g, '\\u003c');
+  // La respuesta solo se entrega si la ventana principal es la tienda (nunca «*»): si otra web enmarca
+  // la tienda, el navegador descarta el mensaje.
   const html = '<!doctype html><meta charset="utf-8"><script>window.top.postMessage('
-    + payload + ',"*");</script>';
+    + payload + ',' + JSON.stringify(responseOrigin_) + ');</script>';
   return HtmlService.createHtmlOutput(html).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

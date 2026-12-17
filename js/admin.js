@@ -24,7 +24,7 @@
   let eventSyncing = false;
   let catalogRefreshInProgress = false;
   let catalogRefreshFailed = false;
-  const ORDER_STATUSES = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado'];
+  const ORDER_STATUSES = ['pendiente', 'prueba', 'pagado', 'enviado', 'entregado', 'cancelado'];
 
   // ── Acceso: sin sesión se pide ingresar como empresa; un cliente vuelve a la tienda ──
   function guard() {
@@ -254,7 +254,7 @@
   function renderSales() {
     if (!$('#s-table')) return;
     const orders = filteredOrders();
-    const revenueOrders = orders.filter((order) => (order.estado || 'pendiente') !== 'cancelado');
+    const revenueOrders = orders.filter((order) => !['cancelado', 'prueba'].includes(order.estado || 'pendiente'));
     const revenue = revenueOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
     const stats = [
       ['box', 'Pedidos visibles', orders.length],

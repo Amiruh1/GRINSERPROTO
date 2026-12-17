@@ -7,6 +7,8 @@
   const GR = window.GR;
   const $ = (s) => document.querySelector(s);
   const XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  // Huella del archivo: si el CDN entrega otro código, el navegador no lo ejecuta (SRI).
+  const XLSX_SRI = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
   const ALL_SHEETS = '*';
   const MAX_SKIPPED_SHOWN = 150;
 
@@ -44,6 +46,8 @@
       xlsxPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = XLSX_URL;
+        script.integrity = XLSX_SRI;
+        script.crossOrigin = 'anonymous';
         script.async = true;
         script.onload = () => (window.XLSX ? resolve(window.XLSX) : reject(new Error('El lector de Excel no se inició.')));
         script.onerror = () => {

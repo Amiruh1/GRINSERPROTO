@@ -147,12 +147,23 @@
       throw new Error('Google Sheets devolvió un desafío de inicio de sesión no válido.');
     }
     const verifier = await passwordVerifier(password || '', challenge.data.salt);
-    const result = await GR.loginUserFromSheets({ email: normalizedEmail, ...verifier });
-    let user = result.data && result.data.found
-      ? { ...result.data.user, sessionToken: result.data.sessionToken, ...(result.data.profile || {}) }
-      : null;
-    if (!user) {
-      user = await migrateLegacyClient(normalizedEmail, password || '');
+    let user = null;
+    try {
+      const result = await GR.loginUserFromSheets({ email: normalizedEmail, ...verifier });
+      if (result.data && result.data.user) {
+        user = { ...result.data.user, sessionToken: result.data.sessionToken, ...(result.data.profile || {}) };
+      }
+    } catch (error) {
+      // El servidor responde igual si la cuenta no existe o la contraseña falla. Si en este navegador
+      // queda una cuenta antigua (solo local) con esa contraseña, se migra a Google Sheets.
+      const legacy = GR.getUsers().some((item) => item.email === normalizedEmail && item.rol === 'cliente' && item.pass);
+      if (!legacy) throw error;
+      try {
+        user = await migrateLegacyClient(normalizedEmail, password || '');
+      } catch {
+        throw error;
+      }
+      if (!user) throw error;
     }
     if (!user) throw new Error('Correo o contraseña incorrectos.');
     if (modo === 'empresa' && user.rol !== 'admin') throw new Error('Esta cuenta no tiene acceso al panel de empresa.');
@@ -184,6 +195,16 @@
   });
 
   GR.logout = (message = 'Sesión cerrada.') => {
+    const user = GR.currentUser();
+    if (user && GR.sheetsConfigured) {
+      // El token deja de valer en el servidor y en este navegador no quedan el token ni los datos
+      // personales de la cuenta (DNI, teléfono, direcciones), útil en computadoras compartidas.
+      if (user.sessionToken) GR.revokeSessionInSheets(user.sessionToken).catch(() => {});
+      GR.saveUsers(GR.getUsers().filter((saved) => saved.id !== user.id));
+      GR.write(`checkout_${user.id}`, null);
+      GR.write(`direcciones_${user.id}`, null);
+      GR.write('catalogoCache', null);
+    }
     GR.write('sesion', null);
     GR.toast(message, message === 'Sesión cerrada.' ? undefined : 'error');
     emitSession();
