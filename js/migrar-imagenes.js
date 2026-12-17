@@ -84,14 +84,31 @@
     "p-mxr57rothjlw": ["img/toner/canon/gpr55/gpr55-cyan.webp", "https://images.openai.com/static-rsc-4/qgPm8TVvAh9Fzp9JqRvqIPclHofYAeAVyIoHvH_dYQ__M74LjWZ-vxynK6O8MAauFjetaRQEOzXhnfktTUudLZm1u0b9fu4W70PFvvV-xKVhGgs49wGihigxLcdk5ThqadrMXTBnBuw8E8xS5Lu7vIazk5Rmx2f-RTaboh-g1vtJR0VyWOsh8FC58qftxD4h?purpose=fullsize"], // TONER GPR55 CYAN
     "p-mxr5ec3nygbx": ["img/toner/canon/gpr55/gpr55-magenta.webp", "https://images.openai.com/static-rsc-4/a6A9H7d11V9ojLewtnRNxFllBYHcWr8Dm0EozcJQbGUMAjJSoJswnpmhaBM9qEF2no3sBtziswsMEanXkxO_vAckuYyR5yi7LXllD1AqEVcHaX7ZfAH2tNboGxU5YnIrdNX0sbtiw3wUBKl50KN41derR_4F_ZGQW5Ca6xLAHRUcNH5YYUx0-68FE90eLsNJ?purpose=fullsize"], // TONER GPR55 MAGENTA
     "p-mxr5fsw4w2t1": ["img/toner/canon/gpr55/gpr55-amarillo.webp", "https://images.openai.com/static-rsc-4/FYizuvbt0nRBRur3qtwXyVEMft6y3BJo2LfqN0DBa5sKy1KEUJ4t9Q2WynNRCCkR7fTsIujPngIJMsPRkS33Mzq7QR1Ss2s5dT729AtdVbcRNnRkltMFDNeITttPTXUU-7pSCrn5w8bvNPv4IdEwQT2p8jnQQu7j70vzb_LenKw?purpose=inline"], // TONER GPR55 AMARILLO
+    "p-plt-hp-t650-a0": ["img/plotter/hp/designjet-t650.webp", "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrx-ScPYfez_XcerLcyhr-33tMg40Zc7lvJe1rqPKtJSw5srOqMUtMfWH0&s=10"], // PLOTTER HP T650
+    "p-plt-hp-t1700-160gb": ["img/plotter/hp/designjet-t1700.webp", "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQlhWPPxdu3Q7KFj_f6P2A-If2eh2V22T6BqpzvwQBQLA&s=10"], // PLOTTER HP T1700 160 GB
+    "p-plt-hp-t1700-500gb": ["img/plotter/hp/designjet-t1700.webp", "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQlhWPPxdu3Q7KFj_f6P2A-If2eh2V22T6BqpzvwQBQLA&s=10"], // PLOTTER HP T1700 500 GB
+    "p-plt-hp-t830-a1": ["img/plotter/hp/designjet-t830-24.webp", "https://pe-media.hptiendaenlinea.com/catalog/product/F/9/F9A28D-1_T1679074428.png"], // PLOTTER HP T830 A1 24"
+    "p-plt-hp-t830-a0": ["img/plotter/hp/designjet-t830-36.webp", "https://mx-media.hptiendaenlinea.com/catalog/product/cache/b3b166914d87ce343d4dc5ec5117b502/F/9/F9A30D-1_T1679661283.png"], // PLOTTER HP T830 A0 36"
+    "p-plt-hp-t2500-a0": ["img/plotter/hp/designjet-t2500.webp", "https://www.abdofficesolutions.com/cdn/shop/products/HP_DesignJet_T2500.jpg?v=1724363510"], // PLOTTER HP T2500
+    "p-plt-hp-t930-a0": ["img/plotter/hp/designjet-t930.webp", "https://www.zaga.com.pe/wp-content/uploads/zaga_plotters_12-HP-DesignJet-T-3500-430x430.jpg"], // PLOTTER HP T930
+    "p-plt-hp-t2600-a0": ["img/plotter/hp/designjet-t2600.webp", "https://www.tiendadecomputoperu.com/images/T2600.jpg"], // PLOTTER HP T2600
+  };
+  // Fotos adicionales: enlace antiguo → ruta nueva en img/ (en cualquier producto).
+  const GALERIA = {
+    "https://www.amatteroffax.com/assets/images/defaultproducts/L082-032.png": "img/plotter/hp/designjet-t2530-2.webp", // HP DesignJet T2530
+    "https://www.perfectcolours.com/assets/components/phpthumbof/cache/T2500_Usability_Front_Panel_01.f7fec8a01989ec871c36bd06dee786da.webp": "img/plotter/hp/designjet-t2530-3.webp", // HP DesignJet T2530
   };
 
-  const pendientes = (products) => products.filter((p) => IMAGENES[p.id] && p.imagen === IMAGENES[p.id][1]);
+  const mainPending = (p) => IMAGENES[p.id] && p.imagen === IMAGENES[p.id][1];
+  const galleryPending = (p) => (Array.isArray(p.imagenes) ? p.imagenes : []).filter((url) => GALERIA[url]).length;
+  const pendientes = (products) => products.filter((p) => mainPending(p) || galleryPending(p));
+  /** Cantidad de imágenes (principales y adicionales) que siguen enlazadas desde otras webs. */
+  const imageCount = (products) => products.reduce((sum, p) => sum + (mainPending(p) ? 1 : 0) + galleryPending(p), 0);
 
   function renderButton() {
     const actions = document.querySelector('#tab-productos .toolbar-actions');
     if (!actions || !GR.adminCatalog) return;
-    const count = pendientes(GR.adminCatalog.products()).length;
+    const count = imageCount(GR.adminCatalog.products());
     let button = document.getElementById('p-local-images');
     if (!count) { button?.remove(); return; }
     if (!button) {
@@ -110,11 +127,15 @@
     const button = document.getElementById('p-local-images');
     if (!GR.adminCatalog.canEdit()) return GR.toast('No hay conexión con Google Sheets. Recarga el panel e inténtalo de nuevo.', 'error');
     const products = GR.adminCatalog.products();
-    const count = pendientes(products).length;
-    if (!count || !window.confirm(`Se cambiará la imagen de ${count} productos por su copia en WebP de la carpeta img/. ¿Continuar?`)) return;
+    const count = imageCount(products);
+    if (!count || !window.confirm(`Se cambiarán ${count} imágenes de ${pendientes(products).length} productos por su copia en WebP de la carpeta img/. ¿Continuar?`)) return;
     button.disabled = true;
     try {
-      const next = products.map((p) => (IMAGENES[p.id] && p.imagen === IMAGENES[p.id][1] ? { ...p, imagen: IMAGENES[p.id][0] } : p));
+      const next = products.map((p) => (pendientes([p]).length ? {
+        ...p,
+        imagen: mainPending(p) ? IMAGENES[p.id][0] : p.imagen,
+        imagenes: Array.isArray(p.imagenes) ? p.imagenes.map((url) => GALERIA[url] || url) : p.imagenes,
+      } : p));
       await GR.adminCatalog.save(next);
       GR.toast(`Listo: ${count} imágenes ahora se cargan desde img/.`);
     } catch (error) {
