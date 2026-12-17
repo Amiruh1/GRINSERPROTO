@@ -36,7 +36,26 @@
     const width = () => window.innerWidth;
     const height = () => window.innerHeight;
 
-    const flakes = Array.from({ length: 64 }, () => ({
+    // El copo (con su sombra) se dibuja una sola vez en un lienzo aparte y luego
+    // solo se copia en cada fotograma: la sombra en vivo es lo que más cuesta.
+    const BASE_RADIUS = 3;
+    const BLUR = 4;
+    const PAD = BASE_RADIUS + BLUR * 2;
+    const spriteRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = Math.ceil(PAD * 2 * spriteRatio);
+    const spriteContext = sprite.getContext('2d');
+    spriteContext.scale(spriteRatio, spriteRatio);
+    spriteContext.shadowColor = 'rgba(22, 70, 122, .38)';
+    spriteContext.shadowBlur = BLUR * spriteRatio;
+    spriteContext.fillStyle = 'rgba(255, 255, 255, .86)';
+    spriteContext.beginPath();
+    spriteContext.arc(PAD, PAD, BASE_RADIUS, 0, Math.PI * 2);
+    spriteContext.fill();
+
+    // En celulares, la mitad de copos.
+    const isSmallScreen = window.matchMedia('(max-width: 768px)').matches;
+    const flakes = Array.from({ length: isSmallScreen ? 32 : 64 }, () => ({
       x: Math.random() * width(),
       y: Math.random() * height(),
       radius: 1.5 + Math.random() * 3,
@@ -45,8 +64,6 @@
     }));
     const animate = () => {
       context.clearRect(0, 0, width(), height());
-      context.shadowColor = 'rgba(22, 70, 122, .38)';
-      context.shadowBlur = 4;
       flakes.forEach((flake) => {
         flake.y += flake.speed;
         flake.x += flake.drift + Math.sin(flake.y / 35) * .35;
@@ -54,12 +71,9 @@
           flake.y = -flake.radius;
           flake.x = Math.random() * width();
         }
-        context.beginPath();
-        context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-        context.fillStyle = 'rgba(255, 255, 255, .86)';
-        context.fill();
+        const half = PAD * (flake.radius / BASE_RADIUS);
+        context.drawImage(sprite, flake.x - half, flake.y - half, half * 2, half * 2);
       });
-      context.shadowBlur = 0;
       seasonalFrame = requestAnimationFrame(animate);
     };
     animate();

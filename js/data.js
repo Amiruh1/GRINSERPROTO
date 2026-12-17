@@ -1177,7 +1177,11 @@
       const finish = (error, payload) => {
         cleanup();
         if (error) return reject(error);
-        try { resolve(applyCatalogSnapshot(payload)); } catch (validationError) { reject(validationError); }
+        try {
+          const changed = applyCatalogSnapshot(payload);
+          saveCatalogCache(payload, token);
+          resolve(changed);
+        } catch (validationError) { reject(validationError); }
       };
       window[callbackName] = (payload) => finish(null, payload);
       script.onerror = () => finish(new Error('No se pudo conectar con Google Sheets.'));
@@ -1197,7 +1201,33 @@
     return user && /^[a-f0-9]{64}$/i.test(String(user.sessionToken || '')) ? user.sessionToken : '';
   };
 
+  // ── Copia del catálogo en el navegador ──────────────────────────────────
+  // Google Apps Script tarda unos segundos en responder. Se guarda la última respuesta y, en la
+  // siguiente visita, se muestra al instante mientras se pide la versión actual por detrás.
+  // La copia va ligada a la sesión: los precios de técnico o distribuidor no se muestran a otra cuenta.
+  const CATALOG_CACHE_KEY = 'catalogoCache';
+  function saveCatalogCache(payload, token) {
+    const { sessionRole, sessionExpired, callback, ...data } = payload || {};
+    GR.write(CATALOG_CACHE_KEY, { token: token || '', savedAt: Date.now(), data });
+  }
+  function loadCatalogCache() {
+    const cache = GR.read(CATALOG_CACHE_KEY, null);
+    if (!cache || !cache.data || cache.token !== GR.sessionToken()) return;
+    try {
+      const catalog = normalizeCatalog(cache.data);
+      GR.CATEGORIAS = catalog.categories;
+      sheetProducts = catalog.products;
+      GR.EVENTS = catalog.events;
+      GR.EVENT_MODE = catalog.eventMode;
+      GR.MANUAL_EVENT_ID = catalog.manualEventId;
+      // GR.sheetsConnected sigue en false: el panel de administración solo edita con datos recién leídos.
+    } catch {
+      GR.write(CATALOG_CACHE_KEY, null);
+    }
+  }
+
   if (sheetsUrl) {
+    loadCatalogCache();
     GR.dataReady = fetchSheetCatalog().catch((error) => {
       GR.sheetError = error;
       return false;
