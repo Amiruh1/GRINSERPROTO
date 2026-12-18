@@ -24,6 +24,7 @@
   const payment = (key) => PAYMENTS.find(([id]) => id === key);
 
   let type = 'boleta';
+  let priceRole = 'cliente'; // lista de precios: cliente, tecnico o distribuidor. Solo se usa en el panel, no se envía ni se imprime.
   let lines = [];
   let history = [];
   let historyLoaded = false;
@@ -111,6 +112,47 @@
     if (none) input.value = '';
   }
 
+  // ── Precio según el rol (C, T, D) ──
+  // Misma regla que la tienda: se cobra el precio especial solo si es menor que el precio público.
+  function priceFor(product, role = priceRole) {
+    const special = GR.toRolePrice(product[GR.ROLE_PRICE_FIELD[role]]);
+    const base = GR.precioPublico(product);
+    return special != null && special < base ? special : base;
+  }
+
+  // ── Kit de tóner (4 colores del mismo modelo) ──
+  const kit = GR.crearKitToner({ box: '#b-kit', getLines: () => lines, enabled: () => type !== 'guia', onChange: () => renderLines() });
+
+  function syncPriceRole() {
+    document.querySelectorAll('[data-price-role]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.priceRole === priceRole));
+    });
+  }
+
+  function setPriceRole(next) {
+    if (next === priceRole) return;
+    if (next !== 'cliente' && !GR.rolePricesEditable()) {
+      GR.toast('No se pudieron cargar los precios de técnico y distribuidor: cierra sesión y vuelve a ingresar al panel.', 'error');
+      return;
+    }
+    const catalog = GR.getProducts();
+    let kept = 0;
+    // Devuelve false si se mantuvo el precio: un precio escrito a mano (o acordado en el pedido) no se reemplaza.
+    const change = (line) => {
+      const product = line.productId && catalog.find((p) => p.id === line.productId);
+      if (!product) return true;
+      if (line.precio !== '' && Number(line.precio) !== Number(priceFor(product))) return false;
+      line.precio = priceFor(product, next);
+      return true;
+    };
+    lines.forEach((line) => { if (!kit.reprice(line, change)) kept += 1; });
+    priceRole = next;
+    syncPriceRole();
+    renderLines();
+    if ($('#b-prod-q').value.trim()) renderProductResults();
+    if (kept) GR.toast(`Se mantuvo el precio modificado de ${kept} producto${kept === 1 ? '' : 's'}.`);
+  }
+
   // ── Productos que se lleva ──
   function searchProducts(query) {
     const q = query.trim().toLowerCase();
@@ -127,7 +169,7 @@
     list.innerHTML = results.length
       ? results.map((p) => `<li><button type="button" role="option" data-bill-add="${GR.esc(p.id)}">
           <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
-          <em>${GR.money(GR.precioFinal(p))}</em></button></li>`).join('')
+          <em>${GR.money(priceFor(p))}</em></button></li>`).join('')
       : '<li class="muted bill-prod-empty">No hay productos con ese nombre. Usa «Línea libre» para escribirlo.</li>';
   }
 
@@ -136,7 +178,7 @@
     if (!p) return;
     const existing = lines.find((line) => line.productId === id);
     if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
-    else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, cantidad: 1, precio: GR.precioFinal(p), unidad: 'NIU' });
+    else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, cantidad: 1, precio: priceFor(p), unidad: 'NIU' });
     if (Number(p.stock) <= 0) GR.toast(`«${p.nombre}» figura sin stock en el catálogo.`, 'error');
     $('#b-prod-q').value = '';
     $('#b-prod-results').hidden = true;
@@ -157,6 +199,7 @@
   }
 
   function renderLines() {
+    kit.sync();
     const guide = type === 'guia';
     $('#b-lines').innerHTML = `
       <thead><tr><th>Producto</th><th>Unidad</th><th class="num">Cant.</th>${guide ? '' : '<th class="num">P. unit. (con IGV)</th><th class="num">Importe</th>'}<th></th></tr></thead>
@@ -353,6 +396,7 @@
       setClient({ tipo: dni ? 'DNI' : (type === 'guia' ? 'DNI' : 'VARIOS'), numero: dni, nombre: order.nombre || order.cliente?.nombre || '', direccion: address, email: order.email || '', whatsapp: orderPhone(order) });
     }
     const catalog = GR.getProducts();
+    kit.reset();
     lines = (order.items || []).filter((item) => item.nombre || item.id).map((item) => {
       const product = catalog.find((p) => p.id === item.id);
       return {
@@ -361,7 +405,7 @@
         codigo: product?.sku || item.id || '',
         descripcion: item.nombre || product?.nombre || '',
         cantidad: Number(item.cantidad) || 1,
-        precio: Number(item.precio) || (product ? GR.precioFinal(product) : ''),
+        precio: Number(item.precio) || (product ? priceFor(product) : ''),
         unidad: 'NIU',
       };
     });
@@ -510,7 +554,7 @@
       }
     } catch (error) {
       GR.sound('error');
-      err.textContent = error.message;
+      err.textContent = GR.errorKit(error.message, lines);
       err.hidden = false;
       if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
     } finally {
@@ -646,6 +690,9 @@
       guide.forEach(([name, value]) => { field(name).value = value; });
     }
     lines = [];
+    kit.reset();
+    priceRole = 'cliente';
+    syncPriceRole();
     $('#b-doc-status').hidden = true;
     $('#b-err').hidden = true;
     form().hidden = false;
@@ -1172,6 +1219,7 @@
       line[key] = e.target.value;
       const cell = row.querySelector('[data-line-total]');
       if (cell) cell.textContent = GR.money(lineAmounts(line).total);
+      kit.render();
       renderTotals();
     });
 
@@ -1197,6 +1245,7 @@
         if (!e.target.closest('.bill-product-search')) $('#b-prod-results').hidden = true;
         return;
       }
+      if (t.dataset.priceRole) setPriceRole(t.dataset.priceRole);
       if (t.dataset.billAdd) addProduct(t.dataset.billAdd);
       if (t.dataset.lineRemove) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       if (t.dataset.billStatus) refreshStatus(t.dataset.billStatus, t);

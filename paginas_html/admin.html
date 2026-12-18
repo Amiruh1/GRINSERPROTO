@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261217-recuperar-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261218-kit-2">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -161,10 +161,16 @@
             <h3 class="bill-section">Productos que se lleva</h3>
             <div class="bill-product-search">
               <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="b-prod-q" type="search" placeholder="Busca por nombre, SKU o marca y presiona Enter…" autocomplete="off" aria-controls="b-prod-results"></label>
+              <div class="bill-roles" role="group" aria-label="Precio según el rol" data-b-sale>
+                <button type="button" data-price-role="cliente" aria-pressed="true" aria-label="Precio de cliente" title="Cliente">C</button>
+                <button type="button" data-price-role="tecnico" aria-pressed="false" aria-label="Precio de técnico" title="Técnico">T</button>
+                <button type="button" data-price-role="distribuidor" aria-pressed="false" aria-label="Precio de distribuidor" title="Distribuidor">D</button>
+              </div>
               <button type="button" class="btn btn-sm" id="b-line-free"><i data-icon="plus" data-size="15"></i> Línea libre</button>
               <ul class="bill-prod-results" id="b-prod-results" role="listbox" hidden></ul>
             </div>
             <div class="table-wrap"><table class="table bill-lines" id="b-lines"></table></div>
+            <div id="b-kit" aria-live="polite" hidden></div>
 
             <div id="b-guide" hidden>
               <h3 class="bill-section">Traslado</h3>
@@ -257,10 +263,16 @@
             <h3 class="bill-section">Productos</h3>
             <div class="bill-product-search">
               <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="bs-prod-q" type="search" placeholder="Busca por nombre, SKU o marca…" autocomplete="off" aria-controls="bs-prod-results"></label>
+              <div class="bill-roles" role="group" aria-label="Precio según el rol">
+                <button type="button" data-bs-price-role="cliente" aria-pressed="true" aria-label="Precio de cliente" title="Cliente">C</button>
+                <button type="button" data-bs-price-role="tecnico" aria-pressed="false" aria-label="Precio de técnico" title="Técnico">T</button>
+                <button type="button" data-bs-price-role="distribuidor" aria-pressed="false" aria-label="Precio de distribuidor" title="Distribuidor">D</button>
+              </div>
               <button type="button" class="btn btn-sm" id="bs-line-free"><i data-icon="plus" data-size="15"></i> Línea libre / servicio</button>
               <ul class="bill-prod-results" id="bs-prod-results" role="listbox" hidden></ul>
             </div>
             <div class="table-wrap"><table class="table bill-lines" id="bs-lines"></table></div>
+            <div id="bs-kit" aria-live="polite" hidden></div>
             <p><button type="button" class="btn btn-sm" id="bs-line-add"><i data-icon="plus" data-size="15"></i> Agregar producto</button></p>
             <div class="bill-foot">
               <dl class="bill-totals" id="bs-total"></dl>
@@ -666,8 +678,9 @@
   <script src="../js/migrar-imagenes.js?v=20261217-plotter-3"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
   <script src="../js/comprobante-print.js?v=20261217-qr-1"></script>
-  <script src="../js/boleta-simple.js?v=20261217-sunat-1"></script>
-  <script src="../js/facturacion.js?v=20261217-sunat-1"></script>
+  <script src="../js/kit-toner.js?v=20261218-kit-2"></script>
+  <script src="../js/boleta-simple.js?v=20261218-kit-2"></script>
+  <script src="../js/facturacion.js?v=20261218-kit-2"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
 </body>
 </html>
