@@ -100,7 +100,7 @@ function registrarReclamo_(parameters, nonce) {
     const now = new Date();
     const prefix = 'LR-' + Utilities.formatDate(now, 'America/Lima', 'yyyy') + '-';
     const last = sheet.getLastRow();
-    const numbers = last > 1 ? sheet.getRange(2, 1, last - 1, 1).getDisplayValues() : [];
+    const numbers = last > 1 ? sheet.getRange(2, 1, last - 1, 1).getDisplayValues().map((row) => [row[0].replace(/^'/, '')]) : [];
     const highest = numbers.reduce((max, row) => (
       row[0].indexOf(prefix) === 0 ? Math.max(max, Number(row[0].slice(prefix.length)) || 0) : max
     ), 0);
@@ -108,9 +108,12 @@ function registrarReclamo_(parameters, nonce) {
     record.fecha = Utilities.formatDate(now, 'America/Lima', 'dd/MM/yyyy HH:mm');
     record.estado = 'pendiente';
     if (sheet.getMaxRows() <= last) sheet.insertRowAfter(last);
-    const range = sheet.getRange(last + 1, 1, 1, RECLAMOS_HEADERS.length);
-    range.setNumberFormat('@'); // texto: conserva los ceros a la izquierda
-    range.setValues([RECLAMOS_HEADERS.map((header) => cell_(String(record[header] == null ? '' : record[header])))]);
+    // El apóstrofo inicial guarda cada dato como texto (conserva ceros y anula fórmulas). No se usa setNumberFormat:
+    // falla en varias columnas a la vez si la pestaña se convirtió en «Tabla» de Google Sheets.
+    sheet.getRange(last + 1, 1, 1, RECLAMOS_HEADERS.length).setValues([RECLAMOS_HEADERS.map((header) => {
+      const text = String(record[header] == null ? '' : record[header]);
+      return text && "'" + text;
+    })]);
     SpreadsheetApp.flush();
     if (envio) cache.put(envio, JSON.stringify({ numero: record.numero, fecha: record.fecha, correo: false }), 21600);
   } finally {
@@ -129,6 +132,7 @@ function enviarHojaReclamo_(record, to, replyTo) {
     'HOJA DE RECLAMACIÓN ' + record.numero,
     'Fecha: ' + record.fecha,
     RECLAMOS_PROVEEDOR,
+    'Contacto de la empresa: ' + RECLAMOS_CORREO + ' · 986 385 044',
     '',
     '1. CONSUMIDOR',
     'Nombre: ' + record.nombre,

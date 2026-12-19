@@ -32,8 +32,8 @@ function cotizacionesSheet_() {
 
 function publicCotizacion_(row) {
   const r = {};
-  // cell_ antepone un apóstrofo a los textos que parecen fórmula (p. ej. «+51…»): aquí se quita.
-  COTIZACIONES_HEADERS.forEach((header, index) => { r[header] = String(row[index] == null ? '' : row[index]).replace(/^'(?=[=+\-@])/, ''); });
+  // Los datos se guardan con un apóstrofo inicial (texto); si la hoja lo devuelve, aquí se quita.
+  COTIZACIONES_HEADERS.forEach((header, index) => { r[header] = String(row[index] == null ? '' : row[index]).replace(/^'/, ''); });
   const total = Number(r.total) || 0;
   const subtotal = round2_(total / (1 + COTIZACIONES_IGV));
   return {
@@ -99,7 +99,7 @@ function emitirCotizacion_(data, envioId) {
   try {
     const sheet = cotizacionesSheet_();
     const last = sheet.getLastRow();
-    const rows = last > 1 ? sheet.getRange(2, 1, last - 1, COTIZACIONES_HEADERS.length).getDisplayValues() : [];
+    const rows = last > 1 ? sheet.getRange(2, 1, last - 1, COTIZACIONES_HEADERS.length).getDisplayValues().map((row) => row.map((text) => text.replace(/^'/, ''))) : [];
     // Reintento del mismo formulario (se cortó la conexión): devuelve la cotización ya guardada.
     const previousId = envio && cache.get(envio);
     const previous = previousId && rows.find((row) => row[0] === previousId);
@@ -107,11 +107,11 @@ function emitirCotizacion_(data, envioId) {
     const highest = rows.reduce((max, row) => (row[1] === serie ? Math.max(max, Number(row[2]) || 0) : max), 0);
     record.numero = highest + 1;
     record.id = serie + '-' + String(record.numero).padStart(3, '0');
-    const row = COTIZACIONES_HEADERS.map((header) => cell_(String(record[header])));
+    // El apóstrofo inicial guarda cada dato como texto (conserva ceros y anula fórmulas). No se usa setNumberFormat:
+    // falla en varias columnas a la vez si la pestaña se convirtió en «Tabla» de Google Sheets.
+    const row = COTIZACIONES_HEADERS.map((header) => String(record[header]) && "'" + record[header]);
     if (sheet.getMaxRows() <= last) sheet.insertRowAfter(last);
-    const range = sheet.getRange(last + 1, 1, 1, COTIZACIONES_HEADERS.length);
-    range.setNumberFormat('@'); // texto: conserva RUC, fechas y ceros tal como se escribieron
-    range.setValues([row]);
+    sheet.getRange(last + 1, 1, 1, COTIZACIONES_HEADERS.length).setValues([row]);
     SpreadsheetApp.flush();
     if (envio) cache.put(envio, record.id, 21600);
     return publicCotizacion_(row);
