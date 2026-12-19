@@ -2,6 +2,7 @@
 // Grinser · panel de empresa: kit de tóner en boletas, facturas y boletas simples.
 // Al completar los 4 colores del mismo modelo se agrupan en una sola línea («KIT TONER GPR58») por la suma
 // de sus precios, sin descuento; con «Por separado» vuelve cada color a su línea.
+// Al elegir una opción el aviso desaparece; vuelve a salir si se quitan todos los tóneres de ese modelo y se agregan de nuevo.
 // La línea del kit lleva productId «KIT:id|id|id|id»: productStockChanges_ de Code.gs descuenta cada color.
 (function () {
   const GR = window.GR;
@@ -27,7 +28,7 @@
 
   /** Controla los kits de un formulario. Las líneas usan { key, productId, codigo, descripcion, unidad, cantidad, precio }. */
   GR.crearKitToner = ({ box, getLines, enabled = () => true, onChange }) => {
-    const separated = new Set(); // modelos que se dejaron por separado
+    const choices = new Map(); // modelo → 'kit' | 'separado', lo que ya se eligió
     const sum = (parts) => round2(parts.reduce((total, part) => total + Number(part.precio || 0), 0));
 
     /** Juegos de 4 colores que están en líneas separadas. */
@@ -87,13 +88,10 @@
 
     function render() {
       const el = $(box);
-      const list = enabled() ? [
-        ...getLines().filter((line) => line.kit).map((line) => ({ ...line.kit, on: true })),
-        ...groups().filter((group) => separated.has(group.key)).map((group) => ({ ...group, on: false })),
-      ] : [];
+      const list = enabled() ? getLines().filter((line) => line.kit && !choices.has(line.kit.key)).map((line) => line.kit) : [];
       el.hidden = !list.length;
       el.innerHTML = list.map((group) => {
-        const option = (kit, title, note) => `<button type="button" data-kit-key="${GR.esc(group.key)}" data-kit-on="${kit ? 1 : ''}" aria-pressed="${kit === group.on}"><b>${title}</b><small>${note}</small></button>`;
+        const option = (kit, title, note) => `<button type="button" data-kit-key="${GR.esc(group.key)}" data-kit-on="${kit ? 1 : ''}" aria-pressed="${kit}"><b>${title}</b><small>${note}</small></button>`;
         return `<div class="bill-kit" role="group" aria-label="Cómo mostrar los 4 colores de ${GR.esc(group.modelo)}">
           <p><b>${GR.esc(group.modelo)}</b> · 4 colores completos</p>
           <div>${option(true, 'Agrupar en kit', 'Una sola línea con el precio total')}${option(false, 'Por separado', 'Cada color con su precio')}</div>
@@ -101,9 +99,18 @@
       }).join('');
     }
 
-    /** Agrupa los juegos completos (salvo los que se dejaron por separado) y muestra las opciones. */
+    /** Olvida lo elegido para los modelos que ya no están en el comprobante. */
+    function forget() {
+      if (!choices.size) return;
+      const catalog = new Map(GR.getProducts().map((p) => [p.id, p]));
+      const present = new Set(getLines().map((line) => (line.kit || GR.tonerModelo(catalog.get(line.productId)) || {}).key));
+      [...choices.keys()].filter((key) => !present.has(key)).forEach((key) => choices.delete(key));
+    }
+
+    /** Agrupa los juegos completos (salvo los que se dejaron por separado) y muestra las opciones por elegir. */
     function sync() {
-      if (enabled()) groups().filter((group) => !separated.has(group.key)).forEach(join);
+      forget();
+      if (enabled()) groups().filter((group) => choices.get(group.key) !== 'separado').forEach(join);
       render();
     }
 
@@ -118,25 +125,24 @@
 
     document.addEventListener('click', (e) => {
       const button = e.target.closest(`${box} [data-kit-key]`);
-      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      if (!button) return;
       const { kitKey, kitOn } = button.dataset;
-      if (kitOn) separated.delete(kitKey);
-      else {
-        separated.add(kitKey);
-        getLines().filter((line) => line.kit && line.kit.key === kitKey).forEach(split);
-      }
+      choices.set(kitKey, kitOn ? 'kit' : 'separado');
+      if (!kitOn) getLines().filter((line) => line.kit && line.kit.key === kitKey).forEach(split);
       onChange();
-      [...document.querySelectorAll(`${box} [data-kit-key]`)].find((b) => b.dataset.kitKey === kitKey && b.dataset.kitOn === kitOn)?.focus();
     });
 
-    return { sync, render, reprice, reset: () => separated.clear() };
+    /** Si el Apps Script publicado aún no conoce los kits, explica qué falta (no se emitió nada) y vuelve a mostrar las opciones. */
+    function explain(message) {
+      if (!getLines().some((line) => line.kit) || !/ya no existe en el cat[aá]logo/i.test(message)) return message;
+      [...choices].filter(([, choice]) => choice === 'kit').forEach(([key]) => choices.delete(key));
+      render();
+      return 'No se emitió: falta actualizar el Apps Script para descontar el stock de los kits. Mientras tanto, elige «Por separado».';
+    }
+
+    return { sync, render, reprice, explain, reset: () => choices.clear() };
   };
 
   /** Productos del catálogo que contiene una línea (4 si es un kit). */
   GR.productosDeLinea = (line) => (line.kit ? line.kit.parts.map((part) => part.productId) : [line.productId].filter(Boolean));
-
-  /** Si el Apps Script publicado aún no conoce los kits, explica qué falta (no se emitió nada). */
-  GR.errorKit = (message, lines) => (lines.some((line) => line.kit) && /ya no existe en el cat[aá]logo/i.test(message)
-    ? 'No se emitió: falta actualizar el Apps Script para descontar el stock de los kits. Mientras tanto, elige «Por separado».'
-    : message);
 })();

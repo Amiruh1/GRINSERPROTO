@@ -231,7 +231,7 @@
       GR.sound('ok');
       GR.toast(`Boleta simple ${sale.id} registrada.`);
     } catch (error) {
-      fail(GR.errorKit(error.message, lines));
+      fail(kit.explain(error.message));
       if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
     } finally {
       busy = false;

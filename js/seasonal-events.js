@@ -3,14 +3,14 @@
   const GR = window.GR;
   let seasonalCanvas = null;
   let seasonalFrame = 0;
-  let seasonalResizeHandler = null;
+  let seasonalResizeObserver = null;
   let seasonalEventId = null;
 
   function stopSeasonalAnimation() {
     if (seasonalFrame) cancelAnimationFrame(seasonalFrame);
     seasonalFrame = 0;
-    if (seasonalResizeHandler) window.removeEventListener('resize', seasonalResizeHandler);
-    seasonalResizeHandler = null;
+    if (seasonalResizeObserver) seasonalResizeObserver.disconnect();
+    seasonalResizeObserver = null;
     if (seasonalCanvas) seasonalCanvas.remove();
     seasonalCanvas = null;
   }
@@ -26,21 +26,23 @@
 
     // Tamaño del área de la página (layout viewport), no window.innerWidth/innerHeight: en iPhone esos
     // cambian al pellizcar para hacer zoom y la nieve se estiraba o se dibujaba fuera de la página.
-    const width = () => document.documentElement.clientWidth;
-    const height = () => document.documentElement.clientHeight;
-    let lastSize = '';
+    let width = 0;
+    let height = 0;
     const resize = () => {
-      const size = width() + 'x' + height();
-      if (size === lastSize) return; // el zoom de iOS dispara «resize» sin que cambie la página
-      lastSize = size;
+      const { clientWidth, clientHeight } = document.documentElement;
+      if (clientWidth === width && clientHeight === height) return;
+      width = clientWidth;
+      height = clientHeight;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width() * ratio);
-      canvas.height = Math.round(height() * ratio);
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
-    seasonalResizeHandler = resize;
     resize();
-    window.addEventListener('resize', resize);
+    // No basta el evento «resize» de la ventana: no se dispara cuando aparece la barra de scroll, y la
+    // franja que esta ocupa quedaba sin borrar, con el rastro de los copos en el borde derecho.
+    seasonalResizeObserver = new ResizeObserver(resize);
+    seasonalResizeObserver.observe(canvas);
 
     // El copo (con su sombra) se dibuja una sola vez en un lienzo aparte y luego
     // solo se copia en cada fotograma: la sombra en vivo es lo que más cuesta.
@@ -62,20 +64,20 @@
     // En celulares, la mitad de copos.
     const isSmallScreen = window.matchMedia('(max-width: 768px)').matches;
     const flakes = Array.from({ length: isSmallScreen ? 32 : 64 }, () => ({
-      x: Math.random() * width(),
-      y: Math.random() * height(),
+      x: Math.random() * width,
+      y: Math.random() * height,
       radius: 1.5 + Math.random() * 3,
       speed: .5 + Math.random() * 1.5,
       drift: (Math.random() - .5) * .8,
     }));
     const animate = () => {
-      context.clearRect(0, 0, width(), height());
+      context.clearRect(0, 0, width, height);
       flakes.forEach((flake) => {
         flake.y += flake.speed;
         flake.x += flake.drift + Math.sin(flake.y / 35) * .35;
-        if (flake.y > height() + flake.radius) {
+        if (flake.y > height + flake.radius) {
           flake.y = -flake.radius;
-          flake.x = Math.random() * width();
+          flake.x = Math.random() * width;
         }
         const half = PAD * (flake.radius / BASE_RADIUS);
         context.drawImage(sprite, flake.x - half, flake.y - half, half * 2, half * 2);

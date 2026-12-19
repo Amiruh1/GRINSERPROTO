@@ -554,7 +554,7 @@
       }
     } catch (error) {
       GR.sound('error');
-      err.textContent = GR.errorKit(error.message, lines);
+      err.textContent = kit.explain(error.message);
       err.hidden = false;
       if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
     } finally {
