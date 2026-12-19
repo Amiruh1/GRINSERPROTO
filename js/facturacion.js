@@ -112,6 +112,9 @@
     if (none) input.value = '';
   }
 
+  // ── Precios en dólares (el documento se emite en soles) ──
+  let usd; // se crea al cargar la página
+
   // ── Precio según el rol (C, T, D) ──
   // Misma regla que la tienda: se cobra el precio especial solo si es menor que el precio público.
   function priceFor(product, role = priceRole) {
@@ -143,6 +146,7 @@
       if (!product) return true;
       if (line.precio !== '' && Number(line.precio) !== Number(priceFor(product))) return false;
       line.precio = priceFor(product, next);
+      delete line.usd;
       return true;
     };
     lines.forEach((line) => { if (!kit.reprice(line, change)) kept += 1; });
@@ -169,7 +173,7 @@
     list.innerHTML = results.length
       ? results.map((p) => `<li><button type="button" role="option" data-bill-add="${GR.esc(p.id)}">
           <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
-          <em>${GR.money(priceFor(p))}</em></button></li>`).join('')
+          <em>${usd.money(priceFor(p))}</em></button></li>`).join('')
       : '<li class="muted bill-prod-empty">No hay productos con ese nombre. Usa «Línea libre» para escribirlo.</li>';
   }
 
@@ -209,8 +213,8 @@
             <input class="bill-cell bill-code" data-line-k="codigo" value="${GR.esc(line.codigo)}" maxlength="30" placeholder="Código (opcional)" aria-label="Código de la línea ${i + 1}"></td>
           <td><select class="bill-cell" data-line-k="unidad" aria-label="Unidad de la línea ${i + 1}">${UNITS.map(([value, label]) => `<option value="${value}"${line.unidad === value ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
           <td class="num"><input class="bill-cell bill-num" data-line-k="cantidad" type="number" min="0.01" step="any" value="${GR.esc(line.cantidad)}" aria-label="Cantidad de la línea ${i + 1}"></td>
-          ${guide ? '' : `<td class="num"><input class="bill-cell bill-num" data-line-k="precio" type="number" min="0.01" step="0.01" value="${GR.esc(line.precio)}" aria-label="Precio unitario de la línea ${i + 1}"></td>
-          <td class="num" data-line-total>${GR.money(lineAmounts(line).total)}</td>`}
+          ${guide ? '' : `<td class="num"><input class="bill-cell bill-num" data-line-k="precio" type="number" min="0.01" step="0.01" value="${GR.esc(usd.mostrar(line))}" aria-label="Precio unitario de la línea ${i + 1}"></td>
+          <td class="num" data-line-total>${usd.importe(line)}</td>`}
           <td class="actions"><button type="button" class="icon-btn danger" data-line-remove="${line.key}" aria-label="Quitar línea ${i + 1}">${GR.icon('trash', 16)}</button></td>
         </tr>`).join('') : `<tr><td colspan="${guide ? 4 : 6}" class="muted center">Busca un producto del catálogo o agrega una línea libre.</td></tr>`}</tbody>`;
     renderTotals();
@@ -264,7 +268,7 @@
       return;
     }
     const t = totals();
-    $('#b-totals').innerHTML = `<div><dt>Op. gravada</dt><dd>${GR.money(t.gravada)}</dd></div><div><dt>IGV (18 %)</dt><dd>${GR.money(t.igv)}</dd></div><div class="grand"><dt>Total</dt><dd>${GR.money(t.total)}</dd></div>`;
+    $('#b-totals').innerHTML = `${usd.fila()}<div><dt>Op. gravada</dt><dd>${GR.money(t.gravada)}</dd></div><div><dt>IGV (18 %)</dt><dd>${GR.money(t.igv)}</dd></div><div class="grand"><dt>Total</dt><dd>${GR.money(t.total)}</dd></div>`;
   }
 
   // ── Consulta de RUC / DNI ──
@@ -430,7 +434,8 @@
       pago: f.pago.value,
       dias: Number(f.dias.value) || 0,
       vencimiento: f.vencimiento.value,
-      observaciones: f.observaciones.value.trim(),
+      // El equivalente en dólares va primero para que no se corte; el comprobante sigue en soles.
+      observaciones: [type !== 'guia' && usd.nota() ? `Equivale a ${usd.nota()}` : '', f.observaciones.value.trim()].filter(Boolean).join(' · ').slice(0, 500),
       cliente: {
         tipo: f.docTipo.value,
         numero: f.docNumero.value.trim(),
@@ -521,7 +526,7 @@
       return;
     }
     const who = data.cliente.tipo === 'VARIOS' ? 'clientes varios' : `${data.cliente.nombre} (${data.cliente.tipo} ${data.cliente.numero})`;
-    const amount = type === 'guia' ? `${data.items.length} producto(s)` : `${GR.money(totals().total)} (${payment(data.pago)[1]})`;
+    const amount = type === 'guia' ? `${data.items.length} producto(s)` : `${GR.money(totals().total)}${usd.texto()} (${payment(data.pago)[1]})`;
     if (!confirm(`¿Emitir ${TYPES[type].label.toLowerCase()} serie ${data.serie} por ${amount} a nombre de ${who}?\n\nSe enviará a SUNAT y ya no se podrá borrar; solo anular con una nota de crédito o una comunicación de baja.`)) return;
 
     let key;
@@ -693,6 +698,7 @@
     kit.reset();
     priceRole = 'cliente';
     syncPriceRole();
+    usd.reset();
     $('#b-doc-status').hidden = true;
     $('#b-err').hidden = true;
     form().hidden = false;
@@ -1132,6 +1138,7 @@
     field('fecha').value = today();
     field('pago').innerHTML = '<option value="">Seleccione pago</option>'
       + PAYMENTS.map(([id, label]) => `<option value="${id}">${GR.esc(label)}</option>`).join('');
+    usd = GR.preciosEnDolares({ form: form(), getLines: () => lines, render: renderLines });
     setType('boleta');
     syncTransport();
     renderHistory();
@@ -1216,9 +1223,10 @@
       const row = e.target.closest('[data-line]');
       const line = row && lines.find((item) => item.key === row.dataset.line);
       if (!key || !line) return;
-      line[key] = e.target.value;
+      if (key === 'precio') usd.escribir(line, e.target.value);
+      else line[key] = e.target.value;
       const cell = row.querySelector('[data-line-total]');
-      if (cell) cell.textContent = GR.money(lineAmounts(line).total);
+      if (cell) cell.textContent = usd.importe(line);
       kit.render();
       renderTotals();
     });

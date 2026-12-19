@@ -1845,6 +1845,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .bill-grid .span-3 { grid-column: span 3; }
 .bill-grid .span-4 { grid-column: 1 / -1; }
 .bill-grid :is(input, select, textarea), .bill-lookup input, .bill-cell { width: 100%; min-width: 0; min-height: 40px; padding: 7px 11px; border: 1.5px solid var(--line); border-radius: 10px; background: #f8fafd; color: var(--ink); font: inherit; font-size: 14px; font-weight: 400; }
+.bill-grid .bill-hint { color: var(--muted); font-size: 12px; font-weight: 400; }
 .bill-grid textarea { resize: vertical; }
 .bill-grid :is(input, select, textarea):focus, .bill-lookup input:focus, .bill-cell:focus { outline: none; border-color: var(--blue); background: #fff; box-shadow: 0 0 0 3px rgba(33, 95, 154, .14); }
 .bill-grid input:disabled { opacity: .55; }

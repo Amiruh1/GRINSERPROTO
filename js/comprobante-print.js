@@ -112,6 +112,8 @@
     const numero = `${doc.serie}-${doc.numero}`;
     const items = doc.items || [];
     const total = Number(doc.total || 0);
+    // «CONTADO | Efectivo | US$ 1,093.84 (T.C. 3.474)»: lo último es el equivalente en dólares, si se pidió.
+    const [, pago, usd] = String(doc.pago || '').match(/^(.*?)(?: \| (US\$ [\d,.]+ \(T\.C\. [\d.]+\)))?$/) || [, doc.pago, ''];
     const rows = items.map((item, index) => `<tr>
         <td class="c">${String(index + 1).padStart(2, '0')}</td>
         <td class="desc">${esc(item.descripcion)}</td>
@@ -173,6 +175,7 @@
   .totalbox { border: 1.5px solid #8a94a6; padding: 8px 10px; }
   .totalbox h4 { margin: 0 0 8px; text-align: center; font-size: 13px; color: #13355f; letter-spacing: .3px; }
   .totalbox div { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; color: #13355f; }
+  .totalbox p { margin: 6px 0 0; text-align: right; font-size: 10.5px; color: #24364f; }
   .internal { margin: 4px 0 0; text-align: center; color: #5b6576; font-size: 9px; }
   .void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
 </style></head><body>
@@ -193,7 +196,7 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
     <tr><th>Dirección</th><td colspan="3">${esc(cliente.direccion || '—')}</td></tr>
   </table>
   <table class="band"><tr><th>Moneda</th><th>F. pago</th><th>Guía(s)</th><th>O/C</th></tr>
-    <tr><td>Soles</td><td>${esc(doc.pago || '—')}</td><td>${esc(doc.guias || '—')}</td><td>${esc(doc.orden_compra || '—')}</td></tr></table>
+    <tr><td>Soles</td><td>${esc(pago || '—')}</td><td>${esc(doc.guias || '—')}</td><td>${esc(doc.orden_compra || '—')}</td></tr></table>
   <div class="items">
     <table>
       <thead><tr><th style="width:34px">ITEM</th><th>DESCRIPCIÓN</th><th style="width:40px">UM</th><th style="width:56px">CANT.</th><th style="width:70px">P/U</th><th style="width:80px">IMPORTE</th></tr></thead>
@@ -202,7 +205,7 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
     <div class="fill"></div>
   </div>
   <table class="son"><tr><th>Son</th><td>${esc(GR.importeEnLetras(total))}</td></tr></table>
-  <div class="bottom">${bankRows() || '<div></div>'}<div class="totalbox"><h4>TOTAL A PAGAR:</h4><div><span>S/</span><span>${num(total)}</span></div></div></div>
+  <div class="bottom">${bankRows() || '<div></div>'}<div class="totalbox"><h4>TOTAL A PAGAR:</h4><div><span>S/</span><span>${num(total)}</span></div>${usd ? `<p>Equivale a ${esc(usd)}</p>` : ''}</div></div>
   <p class="internal">Documento interno de ${esc(EMISOR.nombreComercial)}. No es un comprobante de pago electrónico.</p>
 </div>
 ${opts.pdf ? '' : `<script>

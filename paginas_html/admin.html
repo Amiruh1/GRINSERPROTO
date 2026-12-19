@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261218-compatible-2">
+  <link rel="stylesheet" href="../css/styles.css?v=20261218-moneda-2">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -147,6 +147,8 @@
               <label>Fecha de emisión<input name="fecha" type="date" required></label>
               <label data-b-sale>Tipo de pago<select name="pago" id="b-pago"></select></label>
               <label>Pedido de la tienda (opcional)<input name="pedido" maxlength="40" list="b-orders" placeholder="Código del pedido" autocomplete="off"><datalist id="b-orders"></datalist></label>
+              <label data-b-sale>Precios en<select name="precios_en"><option value="PEN">Soles</option><option value="USD">Dólares</option></select><small class="bill-hint" hidden>El documento se emite en soles</small></label>
+              <label data-b-sale>Tipo de cambio<input name="tipo_cambio" type="number" min="0.001" step="0.001" autocomplete="off"><small class="bill-hint"></small></label>
               <label data-b-credit hidden>Días de crédito<input name="dias" type="number" min="1" max="365" step="1" value="30"></label>
               <label data-b-credit hidden>Vencimiento<input name="vencimiento" type="date"></label>
               <div class="bill-pending span-2" data-b-credit hidden><small>Neto pendiente de pago</small><b id="b-pending">S/ 0.00</b><span id="b-pending-note"></span></div>
@@ -254,6 +256,8 @@
               <label>Fecha<input name="fecha" type="date"></label>
               <label>Condición de pago<select name="condicion"><option>CONTADO</option><option>CRÉDITO</option></select></label>
               <label>Medio de pago<select name="medio"><option>Efectivo</option><option>Transferencia</option><option>Depósito</option><option>Yape</option><option>Plin</option><option>Tarjeta</option><option>Cheque</option></select></label>
+              <label>Precios en<select name="precios_en"><option value="PEN">Soles</option><option value="USD">Dólares</option></select><small class="bill-hint" hidden>El documento se emite en soles</small></label>
+              <label>Tipo de cambio<input name="tipo_cambio" type="number" min="0.001" step="0.001" autocomplete="off"><small class="bill-hint"></small></label>
             </div>
             <h3 class="bill-section">Cliente</h3>
             <div class="bill-grid">
@@ -308,6 +312,7 @@
             <div class="bill-grid">
               <label>Fecha<input name="fecha" type="date"></label>
               <label>Moneda<select name="moneda"><option value="PEN">Soles</option><option value="USD">Dólares</option></select></label>
+              <label>Tipo de cambio<input name="tipo_cambio" type="number" min="0.001" step="0.001" autocomplete="off"><small class="bill-hint"></small></label>
               <label>Validez de oferta<input name="validez" maxlength="50" value="5 días"></label>
               <label>Tiempo de entrega<input name="entrega" maxlength="80" value="Inmediato"></label>
               <label>Condición de pago<input name="pago" maxlength="80" value="Depósito"></label>
@@ -741,14 +746,14 @@
   <script src="../js/auth.js?v=20261217-recuperar-1"></script>
   <script src="../js/toner-compatible.js?v=20261218-compatible-1"></script>
   <script src="../js/admin.js?v=20261218-compatible-1"></script>
-  <script src="../js/tipo-cambio.js?v=20261218-cambio-2"></script>
+  <script src="../js/tipo-cambio.js?v=20261218-moneda-1"></script>
   <script src="../js/migrar-imagenes.js?v=20261217-plotter-3"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="../js/comprobante-print.js?v=20261218-cotizacion-1"></script>
+  <script src="../js/comprobante-print.js?v=20261218-moneda-1"></script>
   <script src="../js/kit-toner.js?v=20261218-kit-3"></script>
-  <script src="../js/boleta-simple.js?v=20261218-kit-3"></script>
-  <script src="../js/cotizacion.js?v=20261218-cotizacion-1"></script>
-  <script src="../js/facturacion.js?v=20261218-kit-3"></script>
+  <script src="../js/boleta-simple.js?v=20261218-moneda-1"></script>
+  <script src="../js/cotizacion.js?v=20261218-moneda-1"></script>
+  <script src="../js/facturacion.js?v=20261218-moneda-1"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
 </body>
 </html>

@@ -33,6 +33,9 @@
     GR.toast(`${prefix}: ${error.message}`, 'error');
   }
 
+  // ── Precios en dólares (el documento se emite en soles) ──
+  let usd; // se crea al cargar la página
+
   // ── Precio según el rol (C, T, D) ──
   // Misma regla que la tienda: se cobra el precio especial solo si es menor que el precio público.
   function priceFor(product, role = priceRole) {
@@ -64,6 +67,7 @@
       if (!product) return true;
       if (line.precio !== '' && Number(line.precio) !== Number(priceFor(product))) return false;
       line.precio = priceFor(product, next);
+      delete line.usd;
       return true;
     };
     lines.forEach((line) => { if (!kit.reprice(line, change)) kept += 1; });
@@ -84,14 +88,14 @@
           <td><textarea class="bill-cell bill-desc" data-line-k="descripcion" rows="4" maxlength="1500" placeholder="Producto, marca, modelo, serie, garantía… (puedes escribir varias líneas)" aria-label="Descripción del producto ${i + 1}">${GR.esc(line.descripcion)}</textarea></td>
           <td><select class="bill-cell" data-line-k="unidad" aria-label="Unidad del producto ${i + 1}">${UNITS.map(([value, label]) => `<option value="${value}"${line.unidad === value ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
           <td class="num"><input class="bill-cell bill-num" data-line-k="cantidad" type="number" min="0.01" step="any" value="${GR.esc(line.cantidad)}" aria-label="Cantidad del producto ${i + 1}"></td>
-          <td class="num"><input class="bill-cell bill-num" data-line-k="precio" type="number" min="0" step="0.01" value="${GR.esc(line.precio)}" aria-label="Precio unitario del producto ${i + 1}"></td>
-          <td class="num" data-line-total>${GR.money(lineTotal(line))}</td>
+          <td class="num"><input class="bill-cell bill-num" data-line-k="precio" type="number" min="0" step="0.01" value="${GR.esc(usd.mostrar(line))}" aria-label="Precio unitario del producto ${i + 1}"></td>
+          <td class="num" data-line-total>${usd.importe(line)}</td>
           <td class="actions"><button type="button" class="icon-btn danger" data-line-remove="${line.key}" aria-label="Quitar producto ${i + 1}" ${lines.length === 1 ? 'disabled' : ''}>${GR.icon('trash', 16)}</button></td>
         </tr>`).join('')}</tbody>`;
     renderTotal();
   }
   function renderTotal() {
-    $('#bs-total').innerHTML = `<div class="grand"><dt>Total a pagar</dt><dd>${GR.money(grandTotal())}</dd></div>`;
+    $('#bs-total').innerHTML = `${usd.fila()}<div class="grand"><dt>Total a pagar</dt><dd>${GR.money(grandTotal())}</dd></div>`;
   }
 
   function searchProducts(query) {
@@ -110,7 +114,7 @@
     list.innerHTML = results.length
       ? results.map((p) => `<li><button type="button" role="option" data-bs-prod-add="${GR.esc(p.id)}">
           <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
-          <em>${GR.money(priceFor(p))}</em></button></li>`).join('')
+          <em>${usd.money(priceFor(p))}</em></button></li>`).join('')
       : '<li class="muted bill-prod-empty">No se encontraron productos. Usa «Línea libre / servicio» para escribir una descripción.</li>';
   }
 
@@ -177,6 +181,7 @@
     kit.reset();
     priceRole = 'cliente';
     syncPriceRole();
+    usd.reset();
     $('#bs-err').hidden = true;
     $('#bs-issued').hidden = true;
     form().hidden = false;
@@ -214,7 +219,8 @@
       cliente: { tipo: docTipo, numero: docNumero, nombre: field('nombre').value.trim(), direccion: field('direccion').value.trim() },
       guias: field('guias').value.trim(),
       orden_compra: field('oc').value.trim(),
-      pago: `${field('condicion').value} | ${field('medio').value}`,
+      // El equivalente en dólares se guarda junto al pago; comprobante-print.js lo muestra debajo del total.
+      pago: [field('condicion').value, field('medio').value, usd.nota()].filter(Boolean).join(' | '),
       items: lines.map((line) => ({ productId: line.productId || '', descripcion: line.descripcion, unidad: line.unidad, cantidad: Number(line.cantidad), precio: Number(line.precio) })),
     };
     busy = true;
@@ -330,6 +336,7 @@
     await GR.authReady;
     await GR.dataReady;
     if (!$('#bs-form')) return;
+    usd = GR.preciosEnDolares({ form: form(), getLines: () => lines, render: renderLines });
     clearForm();
     renderHistory();
 
@@ -363,9 +370,10 @@
       const row = e.target.closest('[data-line]');
       const line = row && lines.find((item) => item.key === row.dataset.line);
       if (!line || !e.target.dataset.lineK) return;
-      line[e.target.dataset.lineK] = e.target.value;
+      if (e.target.dataset.lineK === 'precio') usd.escribir(line, e.target.value);
+      else line[e.target.dataset.lineK] = e.target.value;
       const cell = row.querySelector('[data-line-total]');
-      if (cell) cell.textContent = GR.money(lineTotal(line));
+      if (cell) cell.textContent = usd.importe(line);
       kit.render();
       renderTotal();
     });

@@ -24,7 +24,8 @@
   const value = (name) => field(name).value.trim();
   const isUsd = () => field('moneda').value === 'USD';
   const money = (amount, usd = isUsd()) => (usd ? GR.money(amount).replace('S/', 'US$') : GR.money(amount));
-  const newLine = () => ({ key: GR.uid('ln'), productId: '', descripcion: '', unidad: 'NIU', cantidad: 1, precio: '', precio_lista: 0, descuento: 0, imagenes: [] });
+  // soles: en una cotización en dólares, precio en soles (sin descuento) del que sale el de la línea; null si se escribió en dólares.
+  const newLine = () => ({ key: GR.uid('ln'), productId: '', descripcion: '', unidad: 'NIU', cantidad: 1, precio: '', precio_lista: 0, descuento: 0, soles: null, imagenes: [] });
   const lineTotal = (line) => round2(Number(line.cantidad || 0) * Number(line.precio || 0));
   const hasDiscount = (line) => Number(line.descuento) > 0;
   const beforeText = (line) => (hasDiscount(line) ? `Antes ${money(line.precio_lista)}` : '');
@@ -33,6 +34,27 @@
     if (!hasDiscount(line)) line.precio_lista = Number(line.precio) || 0;
     line.descuento = Math.min(99.99, Math.max(0, round2(percent || 0)));
     line.precio = hasDiscount(line) ? round2(line.precio_lista * (1 - line.descuento / 100)) : line.precio_lista;
+  }
+  // ── Moneda: al cambiarla, o al corregir el tipo de cambio, los precios se convierten y conservan su descuento. ──
+  let cambio; // se crea al cargar la página
+  const basePrice = (line) => (hasDiscount(line) ? line.precio_lista : line.precio);
+  function setBasePrice(line, price) {
+    line.precio = hasDiscount(line) ? round2(price * (1 - line.descuento / 100)) : price;
+    if (hasDiscount(line)) line.precio_lista = price;
+  }
+  function convertPrices(reason) {
+    lines.forEach((line) => {
+      if (line.precio === '') return;
+      if (!isUsd()) {
+        if (reason === 'moneda') setBasePrice(line, line.soles ?? cambio.aSoles(basePrice(line)));
+        line.soles = null;
+        return;
+      }
+      if (reason === 'moneda') line.soles = Number(basePrice(line));
+      if (line.soles != null) setBasePrice(line, cambio.aDolares(line.soles)); // lo escrito en dólares no cambia
+    });
+    renderLines();
+    if (!$('#ct-prod-results').hidden) renderResults();
   }
   const newEnvio = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -85,18 +107,21 @@
     const results = searchProducts(query);
     list.hidden = !query.trim();
     list.innerHTML = results.length
-      ? results.map((p) => `<li><button type="button" data-ct-add="${GR.esc(p.id)}"><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span><em>${GR.money(GR.precioPublico(p))}</em></button></li>`).join('')
+      ? results.map((p) => `<li><button type="button" data-ct-add="${GR.esc(p.id)}"><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span><em>${isUsd() && cambio.valor() ? money(cambio.aDolares(GR.precioPublico(p))) : GR.money(GR.precioPublico(p))}</em></button></li>`).join('')
       : '<li class="muted bill-prod-empty">No se encontraron productos. Usa «Agregar línea» para escribirlo a mano.</li>';
   }
   function addProduct(id) {
     const product = GR.getProducts().find((p) => p.id === id);
     if (!product) return;
     const specs = GR.specsOf(product).map((spec) => `- ${spec.nombre}: ${spec.valor}`);
+    const soles = GR.precioPublico(product); // el catálogo está en soles
+    const converts = isUsd() && cambio.valor() > 0;
     const line = {
       ...newLine(),
       productId: product.id,
       descripcion: [product.nombre, String(product.descripcion || '').trim(), ...specs, product.garantia ? `- Garantía: ${product.garantia}` : ''].filter(Boolean).join('\n').slice(0, 3000),
-      precio: isUsd() ? '' : GR.precioPublico(product), // el catálogo está en soles
+      precio: converts ? cambio.aDolares(soles) : isUsd() ? '' : soles,
+      soles: converts ? soles : null,
       imagenes: product.imagen ? [product.imagen] : [],
     };
     const only = lines[0];
@@ -105,7 +130,7 @@
     $('#ct-prod-q').value = '';
     $('#ct-prod-results').hidden = true;
     renderLines();
-    if (isUsd()) GR.toast('El catálogo está en soles: escribe el precio en dólares.');
+    if (isUsd() && !converts) GR.toast('Falta el tipo de cambio: escribe el precio en dólares.');
   }
 
   // ── Fotos ──
@@ -157,7 +182,6 @@
   }
 
   // ── Formulario ──
-  let currency = 'PEN';
   function clearForm() {
     form().reset();
     const user = GR.currentUser() || {};
@@ -166,7 +190,7 @@
     field('vendedorEmail').value = seller.email || '';
     field('vendedorTelefono').value = seller.telefono || '';
     field('fecha').value = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
-    currency = 'PEN';
+    cambio.reset();
     lines = [newLine()];
     envio = newEnvio();
     $('#ct-err').hidden = true;
@@ -185,7 +209,7 @@
       email: cliente.email, atencion: cliente.atencion, vendedor: vendedor.nombre, vendedorEmail: vendedor.email, vendedorTelefono: vendedor.telefono,
       entrega: quote.entrega, lugar: quote.lugar, validez: quote.validez, pago: quote.pago, moneda: quote.moneda, nota: quote.nota,
     }).forEach(([name, text]) => { field(name).value = text || ''; });
-    currency = quote.moneda;
+    cambio.poner(quote.moneda);
     lines = quote.items.map((item) => ({ ...newLine(), ...item, imagenes: [...(item.imagenes || [])] }));
     renderLines();
     form().scrollIntoView({ behavior: 'smooth' });
@@ -310,6 +334,7 @@
     await GR.authReady;
     await GR.dataReady;
     if (!form()) return;
+    cambio = GR.campoMoneda({ select: field('moneda'), input: field('tipo_cambio'), onChange: convertPrices });
     clearForm();
     renderHistory();
 
@@ -318,13 +343,6 @@
     form().addEventListener('submit', (e) => { e.preventDefault(); submit(); });
     field('docNumero').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
     field('docNumero').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchClient(); } });
-    field('moneda').addEventListener('change', (e) => {
-      // Un mismo número no vale lo mismo en soles y en dólares: los precios se vuelven a escribir.
-      if (lines.some((line) => line.precio !== '') && !confirm('Al cambiar la moneda se borrarán los precios. ¿Continuar?')) { e.target.value = currency; return; }
-      currency = e.target.value;
-      lines.forEach((line) => { Object.assign(line, { precio: '', precio_lista: 0, descuento: 0, discountOpen: false }); });
-      renderLines();
-    });
     $('#ct-doc-search').addEventListener('click', searchClient);
     $('#ct-line-add').addEventListener('click', () => {
       lines.push(newLine());
@@ -355,7 +373,7 @@
         line[e.target.dataset.ctK] = e.target.value;
         // Un precio escrito a mano es el precio final: se quita el descuento.
         if (e.target.dataset.ctK === 'precio') {
-          Object.assign(line, { precio_lista: 0, descuento: 0 });
+          Object.assign(line, { precio_lista: 0, descuento: 0, soles: null });
           const percent = row.querySelector('[data-ct-discount]');
           if (percent) percent.value = '';
         }
