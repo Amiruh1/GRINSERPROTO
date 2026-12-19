@@ -2,7 +2,7 @@
 // Grinser · pasa a la carpeta img/ las imágenes de productos que estaban enlazadas desde otras webs.
 // Las imágenes ya están descargadas y convertidas a WebP en img/<categoría>/<marca>/<modelo>/.
 // En el panel aparece el botón «Pasar imágenes a img/» mientras algún producto siga usando el enlace antiguo;
-// al pulsarlo se cambia la ruta en Google Sheets. Cuando ya no aparezca, este archivo se puede borrar.
+// al pulsarlo se cambia la ruta en Google Sheets. Para traer fotos nuevas: npm run traer-imagenes.
 (function () {
   // id del producto: [ruta nueva en img/, enlace antiguo]
   const IMAGENES = {
@@ -98,6 +98,11 @@
     "https://www.amatteroffax.com/assets/images/defaultproducts/L082-032.png": "img/plotter/hp/designjet-t2530-2.webp", // HP DesignJet T2530
     "https://www.perfectcolours.com/assets/components/phpthumbof/cache/T2500_Usability_Front_Panel_01.f7fec8a01989ec871c36bd06dee786da.webp": "img/plotter/hp/designjet-t2530-3.webp", // HP DesignJet T2530
   };
+
+  // Fotos traídas con «npm run traer-imagenes» (js/migrar-imagenes-datos.js).
+  const nuevas = window.GRINSER_IMAGENES_MIGRAR || {};
+  Object.assign(IMAGENES, nuevas.principales);
+  Object.assign(GALERIA, nuevas.galeria);
 
   const mainPending = (p) => IMAGENES[p.id] && p.imagen === IMAGENES[p.id][1];
   const galleryPending = (p) => (Array.isArray(p.imagenes) ? p.imagenes : []).filter((url) => GALERIA[url]).length;

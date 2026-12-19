@@ -2219,3 +2219,15 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .lr-data dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .lr-grid, .lr-data div { grid-template-columns: 1fr; } .legal fieldset { padding: 14px; } }
 @media print { body:has(#lr-ok:not([hidden])) > :not(main), .lr-intro, .lr-print { display: none !important; } }
+
+/* Panel: stock en lote */
+.sl-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+.sl-filters label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; min-width: 0; }
+.sl-filters input, .sl-filters select, .sl-fill input, .sl-input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+.sl-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.sl-check input { width: 18px; height: 18px; accent-color: var(--blue); }
+.sl-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; }
+.sl-fill label { font-weight: 600; }
+.sl-fill input { width: 100px; }
+.table .sl-input { width: 96px; text-align: right; }
+@media (max-width: 640px) { .sl-filters { grid-template-columns: 1fr; } }
