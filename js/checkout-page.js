@@ -43,6 +43,8 @@
     }
     if (step === 2 && !busy && paysUsd()) render();
   }
+  /** Fecha y hora (de Lima) en que se consultó el tipo de cambio: «18/12/2026, 3:45 p. m.». */
+  const rateTime = () => new Date(rateAt).toLocaleString('es-PE', { timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
   const paysUsd = () => step === 2 && methodById(f.metodo).moneda === 'USD';
   const usdMoney = (amount) => GR.money(amount).replace('S/', 'US$');
   /** { monto, valor, fecha } si se paga en dólares y hay tipo de cambio; si no, null. */
@@ -141,7 +143,7 @@
         <div class="co-row co-discount"><span>Envío</span><span>Gratis</span></div>
         ${fee ? `<div class="co-row co-fee"><span>Recargo pago con tarjeta (${pct})</span><span>${GR.money(fee)}</span></div>` : ''}
         <div class="co-total"><span>Total</span><strong>${usd ? usdMoney(usd.monto) : GR.money(subtotal + fee)}</strong></div>
-        ${usd ? `<p class="co-usd">Equivale a ${GR.money(subtotal + fee)} · T.C. ${usd.valor.toFixed(3)} (SUNAT venta, ${usd.fecha})</p>` : ''}
+        ${usd ? `<p class="co-usd">${rateTime()}</p>` : ''}
         <ul class="co-trust">
           <li>${GR.icon('card', 16)} Paga con ${methodsFor(subtotal).some((m) => m.tipo === 'billetera') ? 'Yape, Plin, ' : ''}transferencia o tarjeta</li>
           <li>${GR.icon('truck', 16)} Envío gratis a domicilio a todo el Perú</li>

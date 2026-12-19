@@ -512,7 +512,7 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
 .as-link:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .as-link.on { background: #fff; color: var(--navy); font-weight: 600; }
 .as-side > * { flex: none; }
-.tc-card { margin: 4px 0 10px; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: rgba(255, 255, 255, .1); font-size: 12px; line-height: 1.35; }
+.tc-card { margin: clamp(8px, calc(100vh - 738px), 120px) 0 10px; padding: 7px 10px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: rgba(255, 255, 255, .1); font-size: 12px; line-height: 1.35; }
 .tc-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
 .tc-head span { color: rgba(255, 255, 255, .8); font-size: 11px; }
 .tc-card dl { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin: 3px 0 0; }
@@ -530,7 +530,7 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
   .as-section-title { margin: 6px 10px 1px; font-size: 10px; }
   .as-nav { gap: 0; }
   .as-link, .as-logout { padding-block: 5px; font-size: 13px; }
-  .tc-card { margin: 3px 0 6px; padding-block: 5px; }
+  .tc-card { margin: clamp(6px, calc(100vh - 590px), 40px) 0 6px; padding-block: 5px; }
 }
 .as-backdrop { display: none; }
 .as-main { min-width: 0; }
