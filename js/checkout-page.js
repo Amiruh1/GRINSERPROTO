@@ -26,6 +26,27 @@
   /** Si el método elegido ya no está disponible para este monto, queda sin método para que el cliente elija otro. */
   const syncMetodo = (subtotal) => { if (f.metodo && !methodsFor(subtotal).some((m) => m.id === f.metodo)) f.metodo = ''; };
   const feeFor = (subtotal) => (step === 2 && f.metodo === 'culqi' ? cardFee(subtotal) : 0);
+  // Transferencia en dólares: el total se convierte con el tipo de cambio VENTA de SUNAT (el más conveniente para el cliente).
+  // Si no se pudo obtener, o es de hace más de 4 días, el total sigue en soles y se coordina por WhatsApp.
+  let rate = null;
+  let rateAt = 0;
+  async function loadRate() {
+    if (!GR.sheetsConfigured || Date.now() - rateAt < 30 * 60 * 1000) return;
+    rateAt = Date.now();
+    try {
+      const { data } = await GR.consultarTipoCambio();
+      const age = Date.now() - Date.parse(`${data?.fecha}T00:00:00-05:00`);
+      rate = Number(data?.venta) > 0 && age < 5 * 864e5 ? { valor: Number(data.venta), fecha: data.fecha.split('-').reverse().join('/') } : null;
+    } catch {
+      rate = null;
+      rateAt = 0; // se reintenta al volver a elegir el método
+    }
+    if (step === 2 && !busy && paysUsd()) render();
+  }
+  const paysUsd = () => step === 2 && methodById(f.metodo).moneda === 'USD';
+  const usdMoney = (amount) => GR.money(amount).replace('S/', 'US$');
+  /** { monto, valor, fecha } si se paga en dólares y hay tipo de cambio; si no, null. */
+  const inUsd = (total) => (paysUsd() && rate ? { monto: Math.round((total / rate.valor) * 100) / 100, ...rate } : null);
   const digits = (s, max) => String(s || '').replace(/\D/g, '').slice(0, max);
   const onlyWords = (v) => String(v || '').replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]/g, '').replace(/\s{2,}/g, ' ').slice(0, 120);
   const NAME_RE = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s'-]+$/;
@@ -104,6 +125,7 @@
     const totals = GR.cartTotals(items);
     const igv = subtotal - subtotal / 1.18; // los precios incluyen IGV (18 %)
     const fee = feeFor(subtotal);
+    const usd = inUsd(subtotal + fee);
     return `
       <aside class="ck-card co-sum" aria-labelledby="co-sum-title">
         <h2 id="co-sum-title">Resumen del pedido</h2>
@@ -118,7 +140,8 @@
         <div class="co-row"><span>IGV (18 %)</span><span>${GR.money(igv)}</span></div>
         <div class="co-row co-discount"><span>Envío</span><span>Gratis</span></div>
         ${fee ? `<div class="co-row co-fee"><span>Recargo pago con tarjeta (${pct})</span><span>${GR.money(fee)}</span></div>` : ''}
-        <div class="co-total"><span>Total</span><strong>${GR.money(subtotal + fee)}</strong></div>
+        <div class="co-total"><span>Total</span><strong>${usd ? usdMoney(usd.monto) : GR.money(subtotal + fee)}</strong></div>
+        ${usd ? `<p class="co-usd">Equivale a ${GR.money(subtotal + fee)} · T.C. ${usd.valor.toFixed(3)} (SUNAT venta, ${usd.fecha})</p>` : ''}
         <ul class="co-trust">
           <li>${GR.icon('card', 16)} Paga con ${methodsFor(subtotal).some((m) => m.tipo === 'billetera') ? 'Yape, Plin, ' : ''}transferencia o tarjeta</li>
           <li>${GR.icon('truck', 16)} Envío gratis a domicilio a todo el Perú</li>
@@ -222,7 +245,8 @@
         <div class="pay-panel-body">
           ${body}
           ${holder}
-          ${m.nota ? `<p class="pay-info warn">${GR.icon('info', 16)} <span>${GR.esc(m.nota)}</span></p>` : ''}
+          ${inUsd(subtotal) ? `<p class="pay-info">${GR.icon('info', 16)} <span>Transfiere <b>${usdMoney(inUsd(subtotal).monto)}</b>. Tipo de cambio: S/ ${rate.valor.toFixed(3)} por dólar (SUNAT venta, ${rate.fecha}).</span></p>`
+            : m.nota ? `<p class="pay-info warn">${GR.icon('info', 16)} <span>${GR.esc(m.nota)}</span></p>` : ''}
           ${voucherNote()}
         </div>
       </div>`;
@@ -326,7 +350,7 @@
         ${err ? `<p class="err" role="alert">${GR.esc(err)}</p>` : ''}
         <div class="co-actions">
           <button type="button" class="btn co-back" data-go-step="1">${GR.icon('chevron-left', 16)} Volver</button>
-          <button type="submit" class="btn co-next" ${busy ? 'disabled' : ''}>${busy ? `<span class="spinner" aria-hidden="true"></span> ${busy === 'cobrando' ? 'Procesando pago…' : busy === 'preparando' ? 'Preparando pago…' : busy === 'registrando' ? 'Registrando pedido…' : 'Abriendo Culqi…'}` : f.metodo === 'culqi' ? `${GR.icon('lock', 16)} Pagar con tarjeta · ${GR.money(total)}` : `${GR.icon('check', 16)} Confirmar pedido · ${GR.money(total)}`}</button>
+          <button type="submit" class="btn co-next" ${busy ? 'disabled' : ''}>${busy ? `<span class="spinner" aria-hidden="true"></span> ${busy === 'cobrando' ? 'Procesando pago…' : busy === 'preparando' ? 'Preparando pago…' : busy === 'registrando' ? 'Registrando pedido…' : 'Abriendo Culqi…'}` : f.metodo === 'culqi' ? `${GR.icon('lock', 16)} Pagar con tarjeta · ${GR.money(total)}` : `${GR.icon('check', 16)} Confirmar pedido · ${inUsd(total) ? usdMoney(inUsd(total).monto) : GR.money(total)}`}</button>
         </div>
       </form>`;
   }
@@ -335,6 +359,7 @@
   function stepOk() {
     const v = done;
     const manual = v.pago.proveedor === 'directo';
+    const { usd } = v.pago;
     const pagoTexto = manual ? `${v.pago.metodo} · pendiente de verificación`
       : v.pago.demo ? 'Tarjeta vía Culqi (pago de prueba)' : `${v.pago.metodo} vía Culqi${v.pago.recargo ? ` (incluye recargo de ${GR.money(v.pago.recargo)})` : ''}`;
     return `
@@ -350,11 +375,11 @@
         <dl class="ok-info">
           <div>${GR.icon('clock', 20)}<span><dt>Fecha</dt><dd>${new Date(v.fecha).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}</dd></span></div>
           <div>${GR.icon('card', 20)}<span><dt>Método de pago</dt><dd>${GR.esc(pagoTexto)}</dd></span></div>
-          <div>${GR.icon('tag', 20)}<span><dt>Total del pedido</dt><dd class="ok-total">${GR.money(v.total)}</dd></span></div>
+          <div>${GR.icon('tag', 20)}<span><dt>Total del pedido</dt><dd class="ok-total">${usd ? `${usdMoney(usd.monto)} <small>(${GR.money(v.total)} · T.C. ${usd.valor.toFixed(3)})</small>` : GR.money(v.total)}</dd></span></div>
         </dl>
         <div class="ok-actions">
           ${manual
-            ? `<a class="btn ok-primary" href="${GR.waLink(`Hola Grinser, hice el pedido ${v.id} por ${GR.money(v.total)} y pagué con ${v.pago.metodo}. Te adjunto mi voucher de pago.`)}" target="_blank" rel="noopener">${GR.waIcon(17)} Enviar voucher por WhatsApp</a>`
+            ? `<a class="btn ok-primary" href="${GR.waLink(`Hola Grinser, hice el pedido ${v.id} por ${usd ? `${usdMoney(usd.monto)} (${GR.money(v.total)}, T.C. ${usd.valor.toFixed(3)})` : GR.money(v.total)} y pagué con ${v.pago.metodo}. Te adjunto mi voucher de pago.`)}" target="_blank" rel="noopener">${GR.waIcon(17)} Enviar voucher por WhatsApp</a>`
             : `<a class="btn ok-primary" href="${GR.waLink(`Hola Grinser, acabo de hacer el pedido ${v.id} por ${GR.money(v.total)}. Quisiera coordinar la entrega.`)}" target="_blank" rel="noopener">${GR.waIcon(17)} Coordinar entrega por WhatsApp</a>`}
           <a href="${GR.pagePath('productos.html')}" class="btn ok-secondary">${GR.icon('cart', 17)} Seguir comprando</a>
         </div>
@@ -536,7 +561,8 @@
       direccion: addr ? { ...addr } : null,
       envio: 'gratuito',
       comprobante: { tipo: f.tipo_comprobante, ruc: f.tipo_comprobante === 'factura' ? f.ruc : '', razon_social: f.tipo_comprobante === 'factura' ? f.razon_social.trim() : '' },
-      notas: f.notas.trim(),
+      // Primero el monto en dólares: así queda en la hoja Pedidos aunque el comentario sea largo.
+      notas: [pago.usd ? `Paga ${usdMoney(pago.usd.monto)} (T.C. ${pago.usd.valor.toFixed(3)} del ${pago.usd.fecha})` : '', f.notas.trim()].filter(Boolean).join(' · '),
       pago,
     };
     if (!charged) {
@@ -621,7 +647,7 @@
       // Billetera digital / transferencia: el pedido queda pendiente hasta verificar el comprobante.
       const m = methodById(f.metodo);
       busy = 'registrando'; render();
-      await createOrder({ proveedor: 'directo', metodo: m.titulo, estado: 'pendiente' });
+      await createOrder({ proveedor: 'directo', metodo: m.titulo, estado: 'pendiente', usd: inUsd(subtotal) });
       busy = false;
       if (step !== 3) render();
       return;
@@ -741,6 +767,7 @@
       if (user) loadAccountAddrs();
     };
     init();
+    loadRate();
     GR.dataReady.then(() => { if (step < 3) render(); });
     window.addEventListener('gr:session', init);
     window.addEventListener('gr:cart', () => { if (step < 3) render(); });
@@ -767,6 +794,7 @@
       if (t.dataset.doc) { f.tipo_comprobante = t.dataset.doc; render(); }
       if (t.dataset.pay && t.dataset.pay !== f.metodo) {
         f.metodo = t.dataset.pay; err = ''; render();
+        if (paysUsd()) loadRate();
         focusPayMethod();
       }
       if (t.dataset.copy) {

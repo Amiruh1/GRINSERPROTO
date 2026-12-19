@@ -1,4 +1,4 @@
-// Grinser · tipo de cambio oficial del dólar (SUNAT) para el panel de empresa.
+// Grinser · tipo de cambio oficial del dólar (SUNAT) para el panel de empresa y el pago en dólares de la tienda.
 // Usa Decolecta con el mismo CONSULTA_TOKEN de la consulta de RUC / DNI.
 //
 // INSTALACIÓN (se agrega al lado de Code.gs, no lo reemplaza):
@@ -20,17 +20,17 @@ function hoyLima_() {
 }
 
 function tipoCambio_(parameters, nonce) {
-  // Basta la sesión de administrador (sin la clave): solo se lee un dato público.
-  if (sessionRole_(parameters.adminSession).role !== 'admin') throw new Error('Tu sesión de administrador venció o no es válida.');
+  // Sin sesión: es un dato público y sale de la caché, así que las visitas no gastan consultas.
   return registrationResult_(nonce, true, 'Tipo de cambio.', tipoCambioActual_());
 }
 
-/** Se consulta pocas veces al día: el resultado queda en caché para todos los administradores. */
+/** Se consulta pocas veces al día: el resultado queda en caché para todos. */
 function tipoCambioActual_() {
   const today = hoyLima_();
   const cache = CacheService.getScriptCache();
   const key = 'tipo-cambio:' + today;
   const cached = cache.get(key);
+  if (cached === 'error') throw new Error('El tipo de cambio no está disponible por ahora.');
   if (cached) return JSON.parse(cached);
   const properties = PropertiesService.getScriptProperties();
   try {
@@ -42,7 +42,10 @@ function tipoCambioActual_() {
   } catch (error) {
     console.error(error);
     const last = properties.getProperty(TIPO_CAMBIO_ULTIMO);
-    if (!last) throw error;
+    if (!last) {
+      cache.put(key, 'error', 600); // no insistir en cada visita
+      throw error;
+    }
     cache.put(key, last, 1800); // el panel muestra su fecha, así se nota que no es de hoy
     return JSON.parse(last);
   }

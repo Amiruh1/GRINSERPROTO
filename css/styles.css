@@ -503,11 +503,12 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
 .guard-card h1 { margin: 8px 0 0; font-size: 22px; color: var(--navy); }
 .guard-card p { margin: 0 0 8px; }
 .admin-shell { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
-.as-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 6px; height: 100vh; overflow-y: auto; padding: 20px 14px; background: linear-gradient(180deg, var(--blue), var(--navy)); color: #fff; }
-.as-brand img { display: block; width: 100%; height: auto; }
-.as-section-title { margin: 22px 10px 6px; color: rgba(255, 255, 255, .6); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-.as-nav { display: flex; flex-direction: column; gap: 4px; }
-.as-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; border-radius: 12px; background: none; color: rgba(255, 255, 255, .85); font-size: 14px; font-weight: 500; text-align: left; text-decoration: none; }
+.as-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; height: 100vh; overflow-y: auto; scrollbar-width: none; padding: 12px 14px; background: linear-gradient(180deg, var(--blue), var(--navy)); color: #fff; }
+.as-side::-webkit-scrollbar { display: none; }
+.as-brand img { display: block; width: 84%; height: auto; margin: 0 auto; }
+.as-section-title { margin: 10px 10px 3px; color: rgba(255, 255, 255, .6); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.as-nav { display: flex; flex-direction: column; gap: 2px; }
+.as-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px; border: 0; border-radius: 12px; background: none; color: rgba(255, 255, 255, .85); font-size: 14px; font-weight: 500; text-align: left; text-decoration: none; }
 .as-link:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .as-link.on { background: #fff; color: var(--navy); font-weight: 600; }
 .as-side > * { flex: none; }
@@ -520,8 +521,17 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
 .tc-card dd { margin: 0; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .tc-card p { margin: 3px 0 0; overflow-wrap: anywhere; }
 .tc-card button { margin-top: 4px; padding: 4px 0; border: 0; background: none; color: #fff; font-weight: 600; text-decoration: underline; }
-.as-logout { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 11px 12px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 12px; background: none; color: #fff; }
+.as-logout { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 7px 12px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 12px; background: none; color: #fff; }
 .as-logout:hover { background: rgba(255, 255, 255, .1); }
+/* Pantallas bajas (portátiles): menú aún más junto para que entre sin desplazarse. */
+@media (max-height: 740px) {
+  .as-side { padding-block: 8px; gap: 0; }
+  .as-brand img { width: 64%; }
+  .as-section-title { margin: 6px 10px 1px; font-size: 10px; }
+  .as-nav { gap: 0; }
+  .as-link, .as-logout { padding-block: 5px; font-size: 13px; }
+  .tc-card { margin: 3px 0 6px; padding-block: 5px; }
+}
 .as-backdrop { display: none; }
 .as-main { min-width: 0; }
 .as-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 0 24px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, .92); backdrop-filter: blur(8px); }
@@ -1604,6 +1614,8 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .co-total { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; padding-top: 12px; border-top: 2px solid #e8ebf2; }
 .co-total span { font-size: 17px; font-weight: 800; }
 .co-total strong { color: var(--blue); font-size: 24px; }
+.co-usd { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; text-align: right; }
+.ok-total small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
 .co-trust { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .co-trust li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: #f5f7fa; color: #4b5263; font-size: 13px; }
 .co-trust .ic { color: var(--ok); }

@@ -1509,7 +1509,7 @@
     action: 'consultar-documento', adminKey, numero,
   }, null, 30000);
 
-  /** Tipo de cambio oficial (SUNAT): { compra, venta, fecha }. Solo pide la sesión de administrador, no la clave. */
+  /** Tipo de cambio oficial (SUNAT): { compra, venta, fecha }. Lo usan el panel y el pago en dólares del checkout. */
   GR.consultarTipoCambio = () => postToSheets({ action: 'consultar-tipo-cambio', adminSession: GR.sessionToken() }, null, 30000);
 
   GR.emitirComprobante = (adminKey, comprobante) => postToSheets({
