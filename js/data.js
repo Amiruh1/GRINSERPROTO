@@ -1509,6 +1509,9 @@
     action: 'consultar-documento', adminKey, numero,
   }, null, 30000);
 
+  /** Tipo de cambio oficial (SUNAT): { compra, venta, fecha }. Solo pide la sesión de administrador, no la clave. */
+  GR.consultarTipoCambio = () => postToSheets({ action: 'consultar-tipo-cambio', adminSession: GR.sessionToken() }, null, 30000);
+
   GR.emitirComprobante = (adminKey, comprobante) => postToSheets({
     action: 'emitir-comprobante', adminKey, comprobante: JSON.stringify(comprobante),
   }, null, 60000);
