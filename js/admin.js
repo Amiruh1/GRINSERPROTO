@@ -195,6 +195,10 @@
     return value != null ? `<br><small class="muted role-prices">Téc./Dist. ${GR.money(value)}</small>` : '';
   };
 
+  // La tabla se muestra por páginas: dibujar todo el catálogo con sus fotos hacía lento el panel.
+  const PRODUCTS_PER_PAGE = 50;
+  let productPage = 1;
+
   function renderProducts() {
     const q = $('#p-q').value.trim().toLowerCase();
     const model = $('#p-compat').value.trim();
@@ -214,11 +218,16 @@
           : !compat.exacto ? `No hay coincidencia exacta con «${model}». Se muestran modelos parecidos: revisa el modelo antes de vender.`
             : `${list.length} ${list.length === 1 ? 'tóner compatible' : 'tóneres compatibles'} con «${model}».`;
     }
+    const pages = Math.max(1, Math.ceil(list.length / PRODUCTS_PER_PAGE));
+    productPage = Math.min(Math.max(1, productPage), pages);
+    const start = (productPage - 1) * PRODUCTS_PER_PAGE;
+    const visible = list.slice(start, start + PRODUCTS_PER_PAGE);
+    renderProductPager(list.length, pages, start, visible.length);
     $('#p-table').innerHTML = `
       <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th class="actions"><span class="sr-only">Acciones</span></th></tr></thead>
-      <tbody>${list.length ? list.map((p) => `
+      <tbody>${visible.length ? visible.map((p) => `
         <tr>
-          <td><div class="t-prod"><span class="t-thumb">${p.imagen ? `<img src="${GR.esc(GR.assetPath(p.imagen))}" alt="">` : GR.icon(GR.cat(p.categoria).icon, 20)}</span><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || 'sin SKU')} · ${GR.esc(p.marca || 'sin marca')}</small>${compatCell(p)}</span></div></td>
+          <td><div class="t-prod"><span class="t-thumb">${p.imagen ? `<img src="${GR.esc(GR.assetPath(p.imagen, { width: 120 }))}" alt="" width="44" height="44" loading="lazy" decoding="async">` : GR.icon(GR.cat(p.categoria).icon, 20)}</span><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || 'sin SKU')} · ${GR.esc(p.marca || 'sin marca')}</small>${compatCell(p)}</span></div></td>
           <td>${GR.esc(GR.cat(p.categoria).nombre)}</td>
           <td class="num">${GR.money(GR.precioFinal(p))}${GR.enOferta(p) ? `<br><s class="muted">${GR.money(p.precio)}</s>` : ''}${roleCell(p)}</td>
           <td class="num"><span class="stock ${p.stock <= 0 ? 'out' : p.stock <= 5 ? 'low' : ''}">${p.stock}</span></td>
@@ -229,6 +238,30 @@
             <button type="button" class="icon-btn danger" data-del="${p.id}" aria-label="Eliminar ${GR.esc(p.nombre)}">${GR.icon('trash', 16)}</button>
           `}</td>
         </tr>`).join('') : '<tr><td colspan="6" class="muted center">Sin productos.</td></tr>'}</tbody>`;
+  }
+
+  function renderProductPager(total, pages, start, shown) {
+    const pager = $('#p-pager');
+    pager.hidden = pages < 2;
+    if (pager.hidden) { pager.innerHTML = ''; return; }
+    pager.innerHTML = `
+      <button type="button" class="btn" data-product-page="-1"${productPage === 1 ? ' disabled' : ''}>Anterior</button>
+      <span role="status">${start + 1}–${start + shown} de ${total} productos</span>
+      <label>Página <select id="p-page">${Array.from({ length: pages }, (_, i) => `<option${i + 1 === productPage ? ' selected' : ''}>${i + 1}</option>`).join('')}</select> de ${pages}</label>
+      <button type="button" class="btn" data-product-page="1"${productPage === pages ? ' disabled' : ''}>Siguiente</button>`;
+  }
+
+  function goToProductPage(page) {
+    productPage = page;
+    renderProducts();
+    $('#p-table').closest('.table-wrap').scrollIntoView({ block: 'start' });
+  }
+
+  // Al escribir se espera un instante para no redibujar la tabla con cada letra.
+  let productSearchTimer = 0;
+  function searchProducts() {
+    window.clearTimeout(productSearchTimer);
+    productSearchTimer = window.setTimeout(() => { productPage = 1; renderProducts(); }, 150);
   }
 
   const dateKey = (value) => {
@@ -1401,8 +1434,15 @@
       if (document.visibilityState === 'visible') refreshCatalogFromSheets();
     });
 
-    $('#p-q').addEventListener('input', renderProducts);
-    $('#p-compat').addEventListener('input', renderProducts);
+    $('#p-q').addEventListener('input', searchProducts);
+    $('#p-compat').addEventListener('input', searchProducts);
+    $('#p-pager').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-product-page]');
+      if (button) goToProductPage(productPage + Number(button.dataset.productPage));
+    });
+    $('#p-pager').addEventListener('change', (event) => {
+      if (event.target.id === 'p-page') goToProductPage(Number(event.target.value));
+    });
     $('#event-mode').addEventListener('change', () => {
       saveEventConfiguration(GR.EVENTS, $('#event-mode').value, GR.MANUAL_EVENT_ID);
     });

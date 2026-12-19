@@ -2231,3 +2231,8 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .sl-fill input { width: 100px; }
 .table .sl-input { width: 96px; text-align: right; }
 @media (max-width: 640px) { .sl-filters { grid-template-columns: 1fr; } }
+
+/* Páginas de la tabla de productos del panel */
+.table-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+.table-pager[hidden] { display: none; }
+.table-pager select { height: 36px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
