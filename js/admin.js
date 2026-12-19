@@ -197,12 +197,28 @@
 
   function renderProducts() {
     const q = $('#p-q').value.trim().toLowerCase();
-    const list = products.filter((p) => !q || `${p.nombre} ${p.marca} ${GR.cat(p.categoria).nombre}`.toLowerCase().includes(q));
+    const model = $('#p-compat').value.trim();
+    const compat = model ? GR.tonersCompatibles(products, model) : null;
+    const list = products.filter((p) => (!compat || compat.modelos.has(p.id))
+      && (!q || `${p.nombre} ${p.marca} ${GR.cat(p.categoria).nombre}`.toLowerCase().includes(q)));
+    const compatCell = (p) => {
+      const names = compat ? compat.modelos.get(p.id) : [];
+      return names.length ? `<small class="compat-models">Compatible con ${GR.esc(names.join(', '))}</small>` : '';
+    };
+    const note = $('#p-compat-note');
+    note.hidden = !compat;
+    note.classList.toggle('is-warn', Boolean(compat) && (!list.length || !compat.exacto));
+    if (compat) {
+      note.textContent = !compat.modelos.size ? `Ningún tóner tiene registrado el modelo «${model}». Si tienes uno compatible, edítalo y agrégalo en «Modelos compatibles».`
+        : !list.length ? `Hay tóneres compatibles con «${model}», pero ninguno coincide con «${$('#p-q').value.trim()}» en Buscar producto.`
+          : !compat.exacto ? `No hay coincidencia exacta con «${model}». Se muestran modelos parecidos: revisa el modelo antes de vender.`
+            : `${list.length} ${list.length === 1 ? 'tóner compatible' : 'tóneres compatibles'} con «${model}».`;
+    }
     $('#p-table').innerHTML = `
       <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th class="actions"><span class="sr-only">Acciones</span></th></tr></thead>
       <tbody>${list.length ? list.map((p) => `
         <tr>
-          <td><div class="t-prod"><span class="t-thumb">${p.imagen ? `<img src="${GR.esc(GR.assetPath(p.imagen))}" alt="">` : GR.icon(GR.cat(p.categoria).icon, 20)}</span><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || 'sin SKU')} · ${GR.esc(p.marca || 'sin marca')}</small></span></div></td>
+          <td><div class="t-prod"><span class="t-thumb">${p.imagen ? `<img src="${GR.esc(GR.assetPath(p.imagen))}" alt="">` : GR.icon(GR.cat(p.categoria).icon, 20)}</span><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || 'sin SKU')} · ${GR.esc(p.marca || 'sin marca')}</small>${compatCell(p)}</span></div></td>
           <td>${GR.esc(GR.cat(p.categoria).nombre)}</td>
           <td class="num">${GR.money(GR.precioFinal(p))}${GR.enOferta(p) ? `<br><s class="muted">${GR.money(p.precio)}</s>` : ''}${roleCell(p)}</td>
           <td class="num"><span class="stock ${p.stock <= 0 ? 'out' : p.stock <= 5 ? 'low' : ''}">${p.stock}</span></td>
@@ -1395,6 +1411,7 @@
     });
 
     $('#p-q').addEventListener('input', renderProducts);
+    $('#p-compat').addEventListener('input', renderProducts);
     $('#event-mode').addEventListener('change', () => {
       saveEventConfiguration(GR.EVENTS, $('#event-mode').value, GR.MANUAL_EVENT_ID);
     });

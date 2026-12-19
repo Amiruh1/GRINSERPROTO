@@ -403,6 +403,7 @@
     'Categorías': 'Categories',
     'Elige si mostrar una temporada según el calendario; al seleccionar un evento, se activa el modo manual.': 'Choose whether to show a seasonal theme by calendar; selecting an event activates manual mode.',
     'Buscar producto…': 'Search products…',
+    'Buscar tóner compatible…': 'Search compatible toner…',
     'Exportar productos.js': 'Export products.js',
     'Restablecer': 'Reset',
     'Nuevo producto': 'New product',
