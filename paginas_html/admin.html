@@ -69,7 +69,6 @@
               <label class="search search-sm" title="Escribe el modelo de la copiadora, por ejemplo IMC 2000"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar tóner compatible por modelo de copiadora</span><input id="p-compat" type="search" placeholder="Buscar tóner compatible…" autocomplete="off" aria-controls="p-table"></label>
             </div>
             <div class="toolbar-actions">
-              <button type="button" class="btn" id="p-export" title="Descarga js/productos.js con el catálogo actual"><i data-icon="download" data-size="16"></i> Exportar productos.js</button>
               <button type="button" class="btn" id="p-reset"><i data-icon="refresh" data-size="16"></i> Restablecer</button>
               <button type="button" class="btn" id="p-template" title="Descarga el catálogo actual en Excel para editar precios y stock"><i data-icon="download" data-size="16"></i> Descargar Excel</button>
               <button type="button" class="btn" id="p-import" title="Actualiza precios y stock desde un archivo Excel"><i data-icon="upload" data-size="16"></i> Importar Excel</button>
@@ -77,7 +76,7 @@
               <button type="button" class="btn btn-primary" id="p-new"><i data-icon="plus" data-size="16"></i> Nuevo producto</button>
             </div>
           </div>
-          <p class="note" id="p-source-note">Los cambios se guardan en este navegador. Para publicarlos en GitHub Pages, exporta <b>productos.js</b> y reemplaza el archivo <code>js/productos.js</code> del repositorio.</p>
+          <p class="note" id="p-source-note">Los cambios se guardan en este navegador. Para publicarlos, conecta Google Sheets.</p>
           <p class="compat-note" id="p-compat-note" role="status" hidden></p>
           <div class="table-wrap"><table class="table" id="p-table"></table></div>
         </section>
@@ -742,10 +741,10 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261218-compatible-1"></script>
+  <script src="../js/data.js?v=20261219-botones-1"></script>
   <script src="../js/auth.js?v=20261217-recuperar-1"></script>
   <script src="../js/toner-compatible.js?v=20261218-compatible-1"></script>
-  <script src="../js/admin.js?v=20261218-compatible-1"></script>
+  <script src="../js/admin.js?v=20261219-botones-1"></script>
   <script src="../js/tipo-cambio.js?v=20261218-moneda-1"></script>
   <script src="../js/migrar-imagenes-datos.js?v=20261219-fotos-1"></script>
   <script src="../js/migrar-imagenes.js?v=20261219-fotos-1"></script>
@@ -756,7 +755,6 @@
   <script src="../js/cotizacion.js?v=20261218-moneda-1"></script>
   <script src="../js/facturacion.js?v=20261218-moneda-1"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
-  <script src="../js/import-repuestos.js?v=20261219-repuestos-1"></script>
   <script src="../js/stock-lote.js?v=20261219-stock-1"></script>
 </body>
 </html>

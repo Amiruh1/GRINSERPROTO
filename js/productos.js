@@ -1,5 +1,5 @@
 // Catálogo inicial de Grinser.
-// Si editas productos desde el panel de empresa, usa «Exportar productos.js» y reemplaza este archivo
+// Con Google Sheets conectado se usa el catálogo de la hoja. Sin conexión, edita este archivo
 // para que los cambios los vean todos los visitantes de la página.
 window.GRINSER_PRODUCTOS = [
   { id: 'p-005', nombre: 'Ricoh imc 2000', categoria: 'fotocopiadoras', marca: 'Ricoh', precio: 2500, precio_oferta: null, stock: 2, descripcion: 'Color A3, 25 ppm, panel táctil y seguridad empresarial.', imagen: '', activo: true },

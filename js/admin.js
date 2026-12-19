@@ -55,13 +55,13 @@
 
   function updateCatalogSourceNote() {
     if (GR.sheetsConnected) {
-      ['#p-reset', '#p-export', '#c-export'].forEach((selector) => { $(selector).disabled = true; });
+      ['#p-reset', '#c-export'].forEach((selector) => { $(selector).disabled = true; });
       $('#p-new').disabled = false;
       $('#c-new').disabled = false;
       $('#p-source-note').textContent = 'Catálogo conectado a Sheets. Los cambios se guardan en la hoja al confirmarlos; la primera vez se solicitará la clave de administración.';
       $('#c-source-note').textContent = 'Categorías sincronizadas con Sheets. Los cambios se guardan al confirmarlos; la primera vez se solicitará la clave de administración.';
     } else if (GR.sheetsConfigured) {
-      ['#p-new', '#p-reset', '#p-export', '#c-new', '#c-export'].forEach((selector) => { $(selector).disabled = true; });
+      ['#p-new', '#p-reset', '#c-new', '#c-export'].forEach((selector) => { $(selector).disabled = true; });
       $('#p-source-note').textContent = 'Google Sheets está configurado, pero no se pudo conectar. No se permiten cambios hasta recuperar la conexión.';
       $('#c-source-note').textContent = 'Google Sheets está configurado, pero no se pudo conectar. No se permiten cambios hasta recuperar la conexión.';
     }
@@ -770,15 +770,6 @@
     renderStats(); renderProducts();
   }
 
-  function exportProducts() {
-    const js = `// Catálogo de Grinser exportado el ${new Date().toLocaleString('es-PE')}.\n// Reemplaza js/productos.js del repositorio con este archivo.\nwindow.GRINSER_PRODUCTOS = ${JSON.stringify(products, null, 2)};\n`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
-    a.download = 'productos.js';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
   function exportCategories() {
     const js = `// Categorías de Grinser exportadas el ${new Date().toLocaleString('es-PE')}.\n// Reemplaza js/categorias.js del repositorio con este archivo.\nwindow.GRINSER_CATEGORIAS = ${JSON.stringify(GR.CATEGORIAS, null, 2)};\n`;
     const a = document.createElement('a');
@@ -1455,7 +1446,6 @@
     $('#p-new').addEventListener('click', () => openProduct(null));
     $('#u-new').addEventListener('click', () => { $('#u-form').reset(); $('#u-err').hidden = true; $('#u-dialog').showModal(); });
     $('#c-new').addEventListener('click', () => openCategory(null));
-    $('#p-export').addEventListener('click', exportProducts);
     $('#c-export').addEventListener('click', exportCategories);
     $('#p-reset').addEventListener('click', () => {
       if (!confirm('¿Restablecer el catálogo al de js/productos.js? Se perderán los cambios hechos en este navegador.')) return;

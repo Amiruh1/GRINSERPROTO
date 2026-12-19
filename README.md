@@ -8,7 +8,7 @@ Sitio estático de **Grinser SAC – Grupo Innova Service**. Tiene catálogo, ca
 index.html        Página principal (se mantiene en la raíz para GitHub Pages)
 paginas_html/     Páginas de empresa, servicio técnico, productos, carrito, checkout y administración
 css/styles.css    Estilos
-js/productos.js   Catálogo inicial (edítalo o reemplázalo con el que exporta el panel)
+js/productos.js   Catálogo inicial (se usa si no hay Google Sheets)
 js/categorias.js  Categorías iniciales (edítalo o reemplázalo con el que exporta el panel)
 js/sheets-config.js URL pública de la aplicación web de Google Apps Script
 google-apps-script/Code.gs  API de lectura del catálogo y registro de clientes
@@ -54,7 +54,7 @@ Un cliente que abre `paginas_html/admin.html` vuelve a la tienda. Un administrad
 
 Sin conectar Google Sheets, las cuentas, el carrito, los pedidos y los cambios del catálogo se guardan en el `localStorage` de **cada navegador**:
 
-- Si no conectaste Google Sheets y el administrador edita productos, esos cambios solo los ve él. Para publicarlos: en el panel pulsa **Exportar productos.js**, reemplaza `js/productos.js` en el repositorio y sube el cambio.
+- Si no conectaste Google Sheets y el administrador edita productos, esos cambios solo los ve él. Para publicarlos: conecta Google Sheets, o edita `js/productos.js` en el repositorio y sube el cambio.
 - Si no conectaste Google Sheets y administras categorías, pulsa **Exportar categorías.js**, reemplaza `js/categorias.js` y sube el cambio para publicarlas en la tienda.
 - Las cuentas y contraseñas no están protegidas como en un sistema real. Sirve como demo o prototipo. No guardes datos sensibles.
 
