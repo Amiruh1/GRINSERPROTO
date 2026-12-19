@@ -440,7 +440,7 @@
         numero: f.docNumero.value.trim(),
         nombre: f.nombre.value.trim(),
         direccion: f.direccion.value.trim(),
-        email: f.email.value.trim(), // si hay correo, Nubefact le envía el PDF y el XML al cliente
+        email: f.email.value.trim(), // solo se imprime en el comprobante; Nubefact no le escribe al cliente
       },
       items: lines.map((line) => ({
         productId: String(line.productId || '').trim(),
