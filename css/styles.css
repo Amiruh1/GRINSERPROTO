@@ -2194,6 +2194,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 
 /* ── Páginas legales y Libro de Reclamaciones ── */
 .footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding-bottom: 28px; }
+@media (min-width: 981px) { .footer-legal { justify-content: center; } }
 .footer-legal a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
 .footer-legal .footer-libro { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--navy); font-weight: 700; text-decoration: none; }
 .co-legal { margin: 14px 0; color: var(--muted); font-size: 13px; }

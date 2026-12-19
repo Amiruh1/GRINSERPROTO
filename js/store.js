@@ -58,7 +58,7 @@
             <span class="store-num">0${n + 1}</span>
             <h3>${GR.esc(t.nombre)}</h3>
             <p class="store-addr">${GR.icon('pin', 18)}<span><b>${GR.esc(t.direccion)}</b><small>${GR.esc(t.referencia)}</small></span></p>
-            <p class="store-line">${GR.icon('phone', 16)} <a href="tel:+51${t.telefono.replace(/\D/g, '')}">${GR.esc(t.telefono)}</a></p>
+            <p class="store-line">${GR.icon('phone', 16)} <a href="${GR.waLink(`Hola Grinser, quisiera información de la ${t.nombre} (${t.direccion}).`)}" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp al ${GR.esc(t.telefono)}">${GR.esc(t.telefono)}</a></p>
             <div class="store-actions">
               <a class="btn btn-primary" href="https://www.google.com/maps/dir/?api=1&destination=${mapQ}" target="_blank" rel="noopener">${GR.icon('route', 16)} Cómo llegar</a>
               <a class="btn btn-wa" href="${GR.waLink(`Hola Grinser, quisiera información de la ${t.nombre} (${t.direccion}).`)}" target="_blank" rel="noopener">${GR.waIcon(16)} WhatsApp</a>
@@ -370,7 +370,7 @@
     $('#year').textContent = new Date().getFullYear();
     $('#f-dir').textContent = E.direccion;
     $('#f-dir').href = E.mapa;
-    $('#f-tel').textContent = E.telefono; $('#f-tel').href = `tel:+${E.whatsapp}`;
+    $('#f-tel').textContent = E.telefono; Object.assign($('#f-tel'), { href: GR.waLink(), target: '_blank', rel: 'noopener' });
     $('#f-mail').textContent = E.correo; $('#f-mail').href = `mailto:${E.correo}`;
     document.querySelectorAll('.wa-text-link').forEach((a) => { a.href = GR.waLink(); });
   }
