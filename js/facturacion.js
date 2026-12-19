@@ -11,7 +11,7 @@
     guia: { label: 'Guía de remisión', serie: 'T001', docs: [['RUC', 'RUC'], ['DNI', 'DNI'], ['CE', 'Carnet de extranjería']] },
   };
   const UNITS = [['NIU', 'Unidad'], ['ZZ', 'Servicio'], ['KGM', 'Kg'], ['PK', 'Paquete'], ['BX', 'Caja']];
-  const STATUS = { aceptada: 'Aceptada', observada: 'Observada', pendiente: 'Pendiente', por_enviar: 'Por enviar', rechazada: 'Rechazada por SUNAT', anulada: 'Anulada' };
+  const STATUS = { aceptada: 'Aceptada', observada: 'Observada', pendiente: 'Pendiente', por_enviar: 'Por enviar', rechazada: 'Rechazada por SUNAT', anulada: 'Anulada', anulando: 'Baja en proceso' };
   const DOC_LABELS = { boleta: 'Boleta', factura: 'Factura', guia: 'Guía de remisión', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito', baja: 'Comunicación de baja' };
   const docLabel = (tipo) => DOC_LABELS[tipo] || tipo;
   // Tipos de pago: [clave, texto, parte que queda pendiente (0 = contado, 1 = todo a plazo)].
@@ -32,6 +32,7 @@
   let docFilter = ''; // RUC o DNI buscado en «Buscar comprobantes» ('' = todos)
   let historyLoading = false;
   let busy = false;
+  let arrival = null; // punto de llegada de la guía: dirección, departamento, provincia, distrito y ubigeo
   let prefs = GR.read('facturacion_prefs', {}) || {};
 
   const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -298,8 +299,7 @@
       field('nombre').value = data.nombre;
       if (data.direccion) { field('direccion').value = data.direccion; field('direccion').dataset.auto = '1'; }
       if (type === 'guia' && data.direccion && !field('llegada_direccion').value) {
-        field('llegada_direccion').value = data.direccion;
-        if (data.ubigeo && !field('llegada_ubigeo').value) field('llegada_ubigeo').value = data.ubigeo;
+        arrival.llenar(data.direccion, data.ubigeo);
       }
       const text = statusText(data);
       status.hidden = !text;
@@ -416,8 +416,7 @@
     if (/yape/i.test(order.pago?.metodo || '')) field('pago').value = 'yape';
     syncPago();
     if (type === 'guia') {
-      field('llegada_direccion').value = address;
-      field('llegada_ubigeo').value = '';
+      arrival.llenar(address);
     }
     renderLines();
     if (isInvoice && type === 'factura') GR.toast('Busca el RUC para completar la dirección fiscal.');
@@ -494,7 +493,7 @@
       if (!(g.peso > 0)) return ['Indica el peso bruto total en kg.', 'peso'];
       if (!/^\d{6}$/.test(g.partida_ubigeo)) return ['El ubigeo de partida debe tener 6 dígitos.', 'partida_ubigeo'];
       if (g.llegada_direccion.length < 5) return ['Indica el punto de llegada.', 'llegada_direccion'];
-      if (!/^\d{6}$/.test(g.llegada_ubigeo)) return ['El ubigeo de llegada debe tener 6 dígitos.', 'llegada_ubigeo'];
+      if (!/^\d{6}$/.test(g.llegada_ubigeo)) return ['Elige el departamento, la provincia y el distrito de llegada.', 'llegada_departamento'];
       if (g.transporte === 'publico' && !/^(10|15|16|17|20)\d{9}$/.test(g.transportista_ruc)) return ['Indica el RUC del transportista.', 'transportista_ruc'];
       if (g.transporte === 'publico' && g.transportista_nombre.length < 3) return ['Indica la razón social del transportista.', 'transportista_nombre'];
       if (g.transporte === 'privado' && g.placa.replace(/[^A-Za-z0-9]/g, '').length < 5) return ['Indica la placa del vehículo.', 'placa'];
@@ -527,7 +526,7 @@
     }
     const who = data.cliente.tipo === 'VARIOS' ? 'clientes varios' : `${data.cliente.nombre} (${data.cliente.tipo} ${data.cliente.numero})`;
     const amount = type === 'guia' ? `${data.items.length} producto(s)` : `${GR.money(totals().total)}${usd.texto()} (${payment(data.pago)[1]})`;
-    if (!confirm(`¿Emitir ${TYPES[type].label.toLowerCase()} serie ${data.serie} por ${amount} a nombre de ${who}?\n\nSe enviará a SUNAT y ya no se podrá borrar; solo anular con una nota de crédito o una comunicación de baja.`)) return;
+    if (!confirm(`¿Emitir ${TYPES[type].label.toLowerCase()} serie ${data.serie} por ${amount} a nombre de ${who}?${type === 'guia' && data.guia.transporte === 'm1l' ? '\n\nTransporte: se declara a SUNAT que la mercadería va en auto o moto.' : ''}\n\nSe enviará a SUNAT y ya no se podrá borrar; solo anular con una nota de crédito o una comunicación de baja.`)) return;
 
     let key;
     try { key = adminKey('emitir comprobantes'); } catch (error) { return GR.toast(error.message, 'error'); }
@@ -568,7 +567,7 @@
   }
 
   // ── Enviar el comprobante por WhatsApp ──
-  // WhatsApp no deja adjuntar archivos desde un enlace: el mensaje lleva el enlace al PDF de Nubefact.
+  // WhatsApp no deja adjuntar archivos desde un enlace: se descarga el PDF de Grinser para adjuntarlo en el chat.
   const orderPhone = (order) => String(order.cliente?.telefono || order.telefono || order.direccion?.telefono_contacto || '');
   /** Número para wa.me (51 + 9 dígitos) o '' si no es un celular peruano válido. */
   function waNumber(value) {
@@ -578,13 +577,11 @@
     return '';
   }
   function waMessage(invoice) {
-    const pdf = safeUrl(invoice.pdf);
     const label = TYPES[invoice.tipo]?.label || docLabel(invoice.tipo);
     return [
       `Hola${invoice.cliente?.nombre ? ` ${invoice.cliente.nombre}` : ''}, te saludamos de Grinser.`,
       `Te enviamos tu ${label.toLowerCase()} ${invoice.id}${invoice.tipo === 'guia' ? '' : ` por ${GR.money(invoice.total)}`}.`,
-      // Sin PDF de Nubefact (p. ej. pendiente de SUNAT) el mensaje va sin enlace y el PDF se adjunta a mano.
-      pdf ? `Puedes verla y descargarla en PDF aquí:\n${pdf}` : `Te adjunto tu ${label.toLowerCase()} en PDF.`,
+      `Te adjunto tu ${label.toLowerCase()} en PDF.`,
       '¡Gracias por tu compra!',
     ].join('\n\n');
   }
@@ -593,12 +590,7 @@
     const number = phone == null ? '' : waNumber(phone);
     if (phone && !number) { GR.toast('Escribe un celular de 9 dígitos que empiece con 9.', 'error'); return false; }
     const waUrl = `https://wa.me/${number}?text=${encodeURIComponent(waMessage(invoice))}`;
-    if (safeUrl(invoice.pdf)) {
-      window.open(waUrl, '_blank', 'noopener');
-      return true;
-    }
-    // Sin PDF de Nubefact: se descarga el PDF de Grinser para adjuntarlo. La pestaña de WhatsApp se abre
-    // ya (si se abriera después de generar el PDF, el navegador la bloquearía) y se dirige al chat al terminar.
+    // La pestaña de WhatsApp se abre ya (si se abriera después de generar el PDF, el navegador la bloquearía) y se dirige al chat al terminar.
     const tab = window.open('', '_blank');
     downloadPdf(invoice).finally(() => {
       if (tab && !tab.closed) tab.location.href = waUrl;
@@ -628,7 +620,6 @@
   let lastIssued = null;
   function showIssued(invoice, data) {
     lastIssued = { invoice, data, whatsapp: clientPhone };
-    const pdf = safeUrl(invoice.pdf);
     const xml = safeUrl(invoice.xml);
     const box = $('#b-issued');
     box.hidden = false;
@@ -644,14 +635,11 @@
       ${invoice.tipo !== 'baja' ? `<form class="bill-wa" id="b-wa-form" novalidate>
         <label>Número de WhatsApp del cliente<input id="b-wa-num" type="tel" inputmode="numeric" maxlength="15" placeholder="Ej. 987 654 321" value="${GR.esc(lastIssued.whatsapp)}" autocomplete="off"></label>
         <button type="submit" class="btn btn-wa btn-sm">${GR.waIcon(16)} Enviar por WhatsApp</button>
-        <small class="muted">${pdf
-          ? 'Se abre WhatsApp con el mensaje y el enlace al PDF del comprobante.'
-          : `Este comprobante aún no tiene el PDF de Nubefact: el mensaje irá sin enlace y se descargará ${GR.esc(GR.nombreArchivoComprobante(invoice))} para que lo adjuntes en el chat.`}</small>
+        <small class="muted">Se abre WhatsApp con el mensaje y se descarga ${GR.esc(GR.nombreArchivoComprobante(invoice))} para que lo adjuntes en el chat.</small>
       </form>` : ''}
       <div class="bill-person-actions">
         <button type="button" class="btn btn-primary btn-sm" data-print-issued>${GR.icon('printer', 15)} Imprimir comprobante</button>
         ${invoice.tipo !== 'baja' ? `<button type="button" class="btn btn-sm" data-pdf-issued>${GR.icon('download', 15)} Descargar PDF</button>` : ''}
-        ${pdf ? `<a class="btn btn-sm" href="${GR.esc(pdf)}" target="_blank" rel="noopener">${GR.icon('download', 15)} PDF Nubefact</a>` : ''}
         ${xml ? `<a class="btn btn-sm" href="${GR.esc(xml)}" target="_blank" rel="noopener">${GR.icon('download', 15)} XML</a>` : ''}
         ${invoice.tipo !== 'guia' ? `<button type="button" class="btn btn-sm" data-issued-guide>${GR.icon('truck', 15)} Emitir guía para esta venta</button>` : ''}
         <button type="button" class="btn btn-sm" data-issued-new>${GR.icon('plus', 15)} Nuevo comprobante</button>
@@ -667,7 +655,7 @@
     setClient({ ...data.cliente, tipo: data.cliente.tipo === 'VARIOS' ? 'DNI' : data.cliente.tipo, whatsapp: lastIssued.whatsapp });
     field('pedido').value = data.pedido || '';
     field('observaciones').value = `Comprobante relacionado: ${invoice.id}`;
-    if (data.cliente.direccion) field('llegada_direccion').value = data.cliente.direccion;
+    if (data.cliente.direccion) arrival.llenar(data.cliente.direccion);
     // La guía solo traslada bienes: los servicios (unidad ZZ) no viajan.
     lines = data.items.filter((item) => item.unidad !== 'ZZ').map((item) => ({ key: GR.uid('ln'), productId: '', ...item }));
     renderLines();
@@ -687,6 +675,7 @@
     const fecha = field('fecha').value;
     const guide = ['partida_direccion', 'partida_ubigeo', 'transportista_ruc', 'transportista_nombre'].map((name) => [name, field(name).value]);
     form().reset();
+    arrival.set('');
     clientPhone = '';
     delete field('direccion').dataset.auto;
     if (keepHeader) {
@@ -728,7 +717,23 @@
     }
   }
 
+  // Un comprobante con baja registrada se muestra anulado aunque su fila en la hoja aún no lo diga:
+  // «anulada» si SUNAT ya aceptó la baja, «anulando» si la baja sigue en proceso.
+  const isVoid = (item) => item.estado === 'anulada' || item.estado === 'anulando';
+  function markVoided() {
+    const bajas = new Map(history.filter((item) => item.tipo === 'baja').map((item) => [item.ref, item.estado]));
+    history.forEach((item) => {
+      if (item.tipo === 'baja') return;
+      const real = item.estadoReal || item.estado;
+      const baja = bajas.get(item.id);
+      item.estadoReal = real;
+      if (real === 'anulada' || baja === 'aceptada' || baja === 'observada') item.estado = 'anulada';
+      else item.estado = baja === 'pendiente' ? 'anulando' : real;
+    });
+  }
+
   function renderHistory() {
+    markVoided();
     const q = ($('#b-h-q').value || '').trim().toLowerCase();
     const tipo = $('#b-h-tipo').value;
     const list = history.filter((item) => (!tipo || item.tipo === tipo)
@@ -738,23 +743,21 @@
     $('#b-history').innerHTML = `
       <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th>SUNAT</th><th></th></tr></thead>
       <tbody>${list.length ? list.map((item) => {
-        const pdf = safeUrl(item.pdf);
         const xml = safeUrl(item.xml);
         const date = item.fecha ? new Date(item.fecha) : null;
-        return `<tr>
+        return `<tr class="${isVoid(item) ? 'bill-void' : ''}">
           <td><b>${GR.esc(item.id)}</b><br><small class="muted">${GR.esc(docLabel(item.tipo))}${item.ref ? ` · modifica ${GR.esc(item.ref)}` : ''}${item.pedido ? ` · Pedido ${GR.esc(item.pedido)}` : ''}</small></td>
           <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
           <td><b>${GR.esc(item.cliente?.nombre || '—')}</b><br><small class="muted">${GR.esc(item.cliente?.tipo === 'VARIOS' ? 'Sin documento' : `${item.cliente?.tipo || ''} ${item.cliente?.numero || ''}`)}</small></td>
           <td class="num">${item.tipo === 'guia' ? '—' : GR.money(item.total)}</td>
           <td><span class="bill-badge ${GR.esc(item.estado)}" title="${GR.esc(item.descripcion || '')}">${GR.esc(STATUS[item.estado] || item.estado)}</span></td>
-          <td class="actions">
+          <td class="actions">${isVoid(item) ? '' : `
             ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-print="${GR.esc(item.id)}" aria-label="Imprimir ${GR.esc(item.id)}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button>` : ''}
             ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-pdf-download="${GR.esc(item.id)}" aria-label="Descargar ${GR.esc(item.id)} en PDF" title="Descargar PDF (diseño Grinser)">${GR.icon('file', 16)}</button>` : ''}
-            ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-wa-send="${GR.esc(item.id)}" aria-label="Enviar ${GR.esc(item.id)} por WhatsApp" title="${safeUrl(item.pdf) ? 'Enviar por WhatsApp' : 'Enviar por WhatsApp (sin PDF de Nubefact: adjúntalo a mano)'}">${GR.waIcon(16)}</button>` : ''}
-            ${pdf ? `<a class="icon-btn" href="${GR.esc(pdf)}" target="_blank" rel="noopener" aria-label="PDF de Nubefact de ${GR.esc(item.id)}" title="PDF de Nubefact">${GR.icon('download', 16)}</a>` : ''}
+            ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-wa-send="${GR.esc(item.id)}" aria-label="Enviar ${GR.esc(item.id)} por WhatsApp" title="Enviar por WhatsApp (descarga el PDF para adjuntarlo)">${GR.waIcon(16)}</button>` : ''}
             ${xml ? `<a class="icon-btn" href="${GR.esc(xml)}" target="_blank" rel="noopener" aria-label="XML de ${GR.esc(item.id)}" title="XML">${GR.icon('download', 16)}</a>` : ''}
-            ${item.estado !== 'aceptada' && item.estado !== 'anulada' ? `<button type="button" class="icon-btn" data-bill-status="${GR.esc(item.id)}" aria-label="Consultar estado de ${GR.esc(item.id)} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
-            ${historyActions(item)}
+            ${item.estado !== 'aceptada' ? `<button type="button" class="icon-btn" data-bill-status="${GR.esc(item.id)}" aria-label="Consultar estado de ${GR.esc(item.id)} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
+            ${historyActions(item)}`}
           </td></tr>`;
       }).join('') : `<tr><td colspan="6" class="muted center">${!GR.sheetsConfigured ? 'Conecta Google Sheets para ver los comprobantes.' : historyLoaded ? 'No hay comprobantes para estos filtros.' : 'Cargando comprobantes…'}</td></tr>`}</tbody>`;
     renderSunat();
@@ -928,9 +931,17 @@
       if (doc.estado === 'por_enviar') GR.toast(`${doc.id} se guardó, pero no llegó a Nubefact. Reenvíalo desde SUNAT → Enviar comprobantes.`, 'error');
       else if (doc.estado === 'rechazada') GR.toast(`SUNAT rechazó ${doc.id}: ${doc.descripcion || 'revisa el detalle'}.`, 'error');
       else GR.toast(kind === 'baja' ? `Baja de ${ref.id} enviada (${STATUS[doc.estado] || doc.estado}).` : `${docLabel(kind)} ${doc.id} emitida.`);
-      if (safeUrl(doc.pdf) && kind !== 'baja') window.open(safeUrl(doc.pdf), '_blank', 'noopener');
       loadHistory(true);
     } catch (error) {
+      if (kind === 'baja' && /ya (fue|est[aá]) anulad/i.test(error.message)) {
+        // Nubefact (o la hoja) confirma que ya estaba anulado: se marca en la lista.
+        const voided = history.find((item) => item.id === ref.id);
+        if (voided) { voided.estado = 'anulada'; voided.estadoReal = 'anulada'; }
+        $('#n-dialog').close();
+        renderHistory();
+        GR.toast(`${ref.id} ya estaba anulado.`);
+        return;
+      }
       fail(error.message);
       if (/clave de administración/i.test(error.message)) GR.forgetAdminKey();
     } finally {
@@ -944,7 +955,7 @@
   // Crédito: anula o corrige una factura/boleta ya emitida. Débito: aumenta su valor.
   const NOTE_TABS = { 'notas-credito': 'nota_credito', 'notas-debito': 'nota_debito' };
   const REF_DOC_NAMES = { 1: 'Factura', 2: 'Boleta' };
-  const SUNAT_COLUMN = { aceptada: 'Procesado', anulada: 'Procesado', pendiente: 'En proceso', observada: 'Observada', rechazada: 'Rechazada', por_enviar: 'Por enviar' };
+  const SUNAT_COLUMN = { aceptada: 'Procesado', anulada: 'Anulada', anulando: 'Baja en proceso', pendiente: 'En proceso', observada: 'Observada', rechazada: 'Rechazada', por_enviar: 'Por enviar' };
   const plain = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const padNumber = (n) => String(n || '').padStart(6, '0');
   const noteDocNumber = (item) => (item.serie && item.numero ? `${item.serie}-${padNumber(item.numero)}` : item.id);
@@ -962,7 +973,7 @@
     const estado = box.querySelector('[data-note-estado]').value;
     const list = history.filter((item) => item.tipo === kind)
       .filter((item) => !estado
-        || (estado === 'activo' ? item.estado !== 'anulada' : estado === 'anulado' ? item.estado === 'anulada' : item.estado === estado))
+        || (estado === 'activo' ? !isVoid(item) : estado === 'anulado' ? isVoid(item) : item.estado === estado))
       .filter((item) => !q || plain(`${item.id} ${noteDocNumber(item)} ${item.cliente?.nombre} ${item.cliente?.numero} ${noteRef(item).numero}`).includes(q));
     const emptyText = !GR.sheetsConfigured ? 'Conecta Google Sheets para ver las notas.'
       : !historyLoaded ? 'Cargando notas…'
@@ -972,16 +983,15 @@
       <tbody>${list.length ? list.map((item) => {
         const ref = noteRef(item);
         const id = GR.esc(item.id);
-        const void_ = item.estado === 'anulada';
+        const void_ = isVoid(item);
         const date = item.fecha ? new Date(item.fecha) : null;
-        const pdf = safeUrl(item.pdf);
         const xml = safeUrl(item.xml);
         const detail = (item.items || []).length
           ? `<ul>${item.items.map((line) => `<li><span>${GR.esc(line.descripcion)} <small>× ${Number(line.cantidad) || 0}</small></span><b>${GR.money(Number(line.precio || 0) * Number(line.cantidad || 0))}</b></li>`).join('')}</ul>`
           : '<p class="muted">Sin detalle de líneas.</p>';
-        return `<tr>
+        return `<tr class="${void_ ? 'bill-void' : ''}">
           <td><button type="button" class="icon-btn order-expand" data-note-toggle="${id}" aria-expanded="false" aria-label="Ver detalle de ${id}">${GR.icon('chevron-down', 16)}</button></td>
-          <td><button type="button" class="icon-btn" data-print="${id}" aria-label="Imprimir ${id}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button></td>
+          <td>${void_ ? '' : `<button type="button" class="icon-btn" data-print="${id}" aria-label="Imprimir ${id}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button>`}</td>
           <td><b class="${void_ ? 'doc-void' : ''}">${GR.esc(noteDocNumber(item))}</b></td>
           <td>${GR.esc(noteReason(item))}</td>
           <td><b>${GR.esc(item.cliente?.nombre || '—')}</b><br><small class="muted">${GR.esc(item.cliente?.tipo === 'VARIOS' ? 'Sin documento' : `${item.cliente?.tipo || ''} ${item.cliente?.numero || ''}`)}</small></td>
@@ -990,17 +1000,16 @@
           <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
           <td><span class="bill-badge ${void_ ? 'anulada' : 'aceptada'}">${void_ ? 'Anulado' : 'Activo'}</span></td>
           <td><span class="bill-badge ${GR.esc(item.estado)}" title="${GR.esc(item.descripcion || '')}">${GR.esc(SUNAT_COLUMN[item.estado] || item.estado)}</span></td>
-          <td class="actions">
+          <td class="actions">${void_ ? '' : `
             <button type="button" class="icon-btn" data-pdf-download="${id}" aria-label="Descargar ${id} en PDF" title="Descargar PDF (diseño Grinser)">${GR.icon('download', 16)}</button>
-            ${item.estado !== 'aceptada' && !void_ ? `<button type="button" class="icon-btn" data-bill-status="${id}" aria-label="Consultar estado de ${id} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
-            ${historyActions(item)}
+            ${item.estado !== 'aceptada' ? `<button type="button" class="icon-btn" data-bill-status="${id}" aria-label="Consultar estado de ${id} en SUNAT" title="Consultar estado en SUNAT">${GR.icon('refresh', 16)}</button>` : ''}
+            ${historyActions(item)}`}
           </td></tr>
           <tr class="order-detail-row" id="note-detail-${id}" hidden><td colspan="11"><div class="order-detail">
             <b>Detalle de la nota</b>${detail}
             ${item.motivo ? `<p class="muted"><b>Sustento:</b> ${GR.esc(item.motivo)}</p>` : ''}
             <div class="label-actions">
-              ${pdf ? `<a class="btn btn-sm" href="${GR.esc(pdf)}" target="_blank" rel="noopener">${GR.icon('download', 15)} PDF Nubefact</a>` : ''}
-              ${xml ? `<a class="btn btn-sm" href="${GR.esc(xml)}" target="_blank" rel="noopener">${GR.icon('download', 15)} XML</a>` : ''}
+              ${xml && !void_ ? `<a class="btn btn-sm" href="${GR.esc(xml)}" target="_blank" rel="noopener">${GR.icon('download', 15)} XML</a>` : ''}
             </div>
           </div></td></tr>`;
       }).join('') : `<tr><td colspan="11" class="muted center">${emptyText}</td></tr>`}</tbody>`;
@@ -1079,7 +1088,6 @@
         <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="num">Total</th><th>Detalle</th><th></th></tr></thead>
         <tbody>${list.length ? list.map((item) => {
           const date = item.fecha ? new Date(item.fecha) : null;
-          const pdf = safeUrl(item.pdf);
           return `<tr>
             <td><b>${GR.esc(item.id)}</b><br><small class="muted">${GR.esc(docLabel(item.tipo))}</small></td>
             <td>${date && !isNaN(date) ? date.toLocaleDateString('es-PE', { timeZone: 'America/Lima' }) : '—'}</td>
@@ -1088,7 +1096,6 @@
             <td><span class="bill-badge ${GR.esc(item.estado)}">${GR.esc(STATUS[item.estado] || item.estado)}</span>${item.descripcion ? `<br><small class="muted">${GR.esc(item.descripcion)}</small>` : ''}</td>
             <td class="actions">
               ${item.tipo !== 'baja' ? `<button type="button" class="icon-btn" data-print="${GR.esc(item.id)}" aria-label="Imprimir ${GR.esc(item.id)}" title="Imprimir con el diseño de Grinser">${GR.icon('printer', 16)}</button>` : ''}
-            ${pdf ? `<a class="icon-btn" href="${GR.esc(pdf)}" target="_blank" rel="noopener" aria-label="PDF de Nubefact de ${GR.esc(item.id)}" title="PDF de Nubefact">${GR.icon('download', 16)}</a>` : ''}
               <button type="button" class="btn btn-sm" data-sunat-send="${GR.esc(item.id)}">${action}</button>
             </td></tr>`;
         }).join('') : `<tr><td colspan="6" class="muted center">${!GR.sheetsConfigured ? 'Conecta Google Sheets para ver los comprobantes.' : historyLoaded ? SUNAT_EMPTY[key] : 'Cargando…'}</td></tr>`}</tbody>`;
@@ -1200,6 +1207,10 @@
     });
     $('#b-doc-search').addEventListener('click', lookupClient);
     $('#b-carrier-search').addEventListener('click', lookupCarrier);
+    arrival = GR.ubigeos.enlazar({
+      direccion: field('llegada_direccion'), departamento: field('llegada_departamento'), provincia: field('llegada_provincia'),
+      distrito: field('llegada_distrito'), ubigeo: field('llegada_ubigeo'),
+    });
     field('docNumero').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupClient(); } });
     form().addEventListener('change', (e) => { if (e.target.name === 'transporte') syncTransport(); });
     field('pedido').addEventListener('change', () => {

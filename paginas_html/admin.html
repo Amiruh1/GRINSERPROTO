@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261219-paginas-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261219-anulados-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -195,15 +195,19 @@
                 <label>Número de bultos<input name="bultos" type="number" min="1" step="1" value="1"></label>
                 <label class="span-3">Punto de partida<input name="partida_direccion" maxlength="150"></label>
                 <label>Ubigeo partida<input name="partida_ubigeo" inputmode="numeric" maxlength="6" placeholder="150101"></label>
-                <label class="span-3">Punto de llegada<input name="llegada_direccion" maxlength="150"></label>
+                <label class="span-4">Punto de llegada<input name="llegada_direccion" maxlength="150" placeholder="Ej. Av. Larco 123, Miraflores, Lima"></label>
+                <label>Departamento<select name="llegada_departamento"></select></label>
+                <label>Provincia<select name="llegada_provincia"></select></label>
+                <label>Distrito<select name="llegada_distrito"></select></label>
                 <label>Ubigeo llegada<input name="llegada_ubigeo" inputmode="numeric" maxlength="6" placeholder="6 dígitos"></label>
               </div>
               <fieldset class="bill-choice">
-                <legend>Transporte</legend>
-                <label><input type="radio" name="transporte" value="publico" checked> Público (empresa de transporte o agencia)</label>
+                <legend>Transporte (opcional)</legend>
+                <label><input type="radio" name="transporte" value="m1l" checked> Sin datos (va en auto o moto)</label>
+                <label><input type="radio" name="transporte" value="publico"> Público (empresa de transporte o agencia)</label>
                 <label><input type="radio" name="transporte" value="privado"> Privado (vehículo propio)</label>
               </fieldset>
-              <div class="bill-grid" data-b-transport="publico">
+              <div class="bill-grid" data-b-transport="publico" hidden>
                 <label class="bill-doc">RUC del transportista
                   <span class="bill-inline"><input name="transportista_ruc" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="b-carrier-search"><i data-icon="search" data-size="15"></i> Buscar</button></span>
                 </label>
@@ -750,11 +754,12 @@
   <script src="../js/migrar-imagenes-datos.js?v=20261219-fotos-2"></script>
   <script src="../js/migrar-imagenes.js?v=20261219-fotos-1"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="../js/comprobante-print.js?v=20261218-moneda-1"></script>
+  <script src="../js/comprobante-print.js?v=20261219-guia-1"></script>
   <script src="../js/kit-toner.js?v=20261218-kit-3"></script>
   <script src="../js/boleta-simple.js?v=20261218-moneda-1"></script>
   <script src="../js/cotizacion.js?v=20261218-moneda-1"></script>
-  <script src="../js/facturacion.js?v=20261218-moneda-1"></script>
+  <script src="../js/ubigeos.js?v=20261219-guia-1"></script>
+  <script src="../js/facturacion.js?v=20261219-guia-1"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
   <script src="../js/stock-lote.js?v=20261219-stock-1"></script>
 </body>

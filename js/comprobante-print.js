@@ -346,7 +346,7 @@ ${opts.pdf ? '' : `<script>
       const image = product && product.imagen ? `<img src="${esc(abs(product.imagen))}" alt="">` : '';
       return `<tr>
         <td class="c">${index + 1}</td>
-        <td><b>${esc(item.descripcion)}</b>${item.codigo ? `<small>Cód. ${esc(item.codigo)}</small>` : ''}</td>
+        <td><b>${esc(item.descripcion)}</b></td>
         <td class="img">${image}</td>
         <td class="c">${esc((product && product.marca) || '')}</td>
         <td class="c">${esc(UNITS[item.unidad] || item.unidad || 'UN')}</td>
@@ -359,7 +359,9 @@ ${opts.pdf ? '' : `<script>
       <div class="pts">
         <div><h4>Punto de partida</h4><p>${esc(g.punto_de_partida_direccion || '—')}</p><small>Ubigeo ${esc(g.punto_de_partida_ubigeo || '—')}</small></div>
         <div><h4>Punto de llegada</h4><p>${esc(g.punto_de_llegada_direccion || '—')}</p><small>Ubigeo ${esc(g.punto_de_llegada_ubigeo || '—')}</small></div>
-        <div><h4>Transporte</h4>${g.tipo_de_transporte === '02'
+        <div><h4>Transporte</h4>${g.tipo_de_transporte === '02' && !g.transportista_placa_numero
+          ? '<p>Vehículo menor (auto o moto)</p><small>Categoría M1 o L</small>'
+          : g.tipo_de_transporte === '02'
           ? `<p>Vehículo: <b>${esc(g.transportista_placa_numero || '—')}</b></p><small>Conductor: ${esc([g.conductor_nombre, g.conductor_apellidos].filter(Boolean).join(' ') || '—')} · DNI ${esc(g.conductor_documento_numero || '—')} · Lic. ${esc(g.conductor_numero_licencia || '—')}</small>`
           : `<p>${esc(g.transportista_denominacion || '—')}</p><small>RUC ${esc(g.transportista_documento_numero || '—')}</small>`}</div>
       </div>` : '';
@@ -375,7 +377,6 @@ ${opts.pdf ? '' : `<script>
 
     const cuotas = (p.cuotas || []).length ? `<tr><th>Cuotas</th><td colspan="3">${p.cuotas.map((c) => `Cuota ${esc(c.cuota)}: S/ ${num(c.importe)} — vence ${esc(dmy(c.fecha_de_pago))}`).join(' · ')}</td></tr>` : '';
     const qr = qrImage(doc.qr);
-    const pending = !doc.qr && doc.estado === 'por_enviar';
 
     return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>${esc(EMISOR.ruc)}-${SUNAT_CODES[tipo] || ''}-${esc(numero)}</title>
@@ -418,7 +419,6 @@ ${opts.pdf ? '' : `<script>
   .items th { background: #2a62a0; color: #fff; padding: 6px 5px; font-size: 10px; text-align: center; }
   .items th:nth-child(2) { text-align: left; }
   .items td { padding: 5px 5px; border-bottom: 1px solid #c9d0db; vertical-align: top; }
-  .items td small { color: #5b6576; margin-left: 6px; white-space: nowrap; }
   .items .c { text-align: center; } .items .r { text-align: right; white-space: nowrap; }
   .items .img { width: 64px; text-align: center; } .items .img img { max-width: 50px; max-height: 34px; object-fit: contain; display: block; margin: 0 auto; }
   .items .fill { flex: 1; }
@@ -439,9 +439,10 @@ ${opts.pdf ? '' : `<script>
   .totals .grand th, .totals .grand td { background: #13355f; color: #fff; font-size: 12.5px; }
   .totals .due td:last-child { color: #b45309; }
   .legal { display: flex; gap: 12px; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #b9c1ce; color: #3b4556; font-size: 9.5px; }
-  .legal .qr { width: 26mm; height: 26mm; flex: 0 0 auto; } .legal .qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .legal .qr { width: 52mm; flex: 0 0 auto; text-align: center; } .legal .qr img { display: block; width: 26mm; height: 26mm; margin: 0 auto; image-rendering: pixelated; }
+  .legal .qr small { display: block; margin-top: 2px; font-size: 7px; overflow-wrap: anywhere; }
+  .legal-text { flex: 1; text-align: center; }
   .legal p { margin: 0 0 2px; } .legal b { color: #1d2433; }
-  .warn { margin: 8px 0 0; padding: 6px 8px; border: 1px solid #f0b429; background: #fff8e6; color: #7a4b00; font-weight: 700; text-align: center; }
   .void { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
 </style></head><body>
 ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; min-height: 278mm; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
@@ -476,14 +477,10 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
     ${cuotas}
   </table>
   ${isGuide ? '' : `<div class="bottom">${bankRows() || '<div></div>'}${totals}</div>`}
-  ${pending ? '<p class="warn">Comprobante aún no enviado a SUNAT: esta impresión no tiene validez hasta que se envíe.</p>' : ''}
   <div class="legal">
-    ${qr ? `<div class="qr">${qr}</div>` : ''}
-    <div>
+    ${qr || doc.hash ? `<div class="qr">${qr}${doc.hash ? `<small>${esc(doc.hash)}</small>` : ''}</div>` : ''}
+    <div class="legal-text">
       <p><b>Representación impresa de la ${esc((TITLES[tipo] || 'COMPROBANTE ELECTRÓNICO').toLowerCase())}</b>. ${esc(EMISOR.razonSocial)} — RUC ${esc(EMISOR.ruc)}.</p>
-      ${doc.hash ? `<p>Resumen (hash): <b>${esc(doc.hash)}</b></p>` : ''}
-      ${doc.enlace ? `<p>Consulte su comprobante en: ${esc(doc.enlace)}</p>` : ''}
-      <p>Estado en SUNAT al imprimir: ${esc({ aceptada: 'Aceptado', pendiente: 'Enviado, en proceso', observada: 'Observado', rechazada: 'Rechazado por SUNAT', por_enviar: 'Por enviar', anulada: 'Anulado' }[doc.estado] || doc.estado || '—')}.</p>
     </div>
   </div>
 </div>
@@ -556,6 +553,7 @@ ${opts.pdf ? '' : `<script>
 
   /** Genera el PDF y lo descarga. Devuelve el nombre del archivo. */
   GR.descargarComprobantePdf = async (doc) => {
+    warnUnsent(doc);
     const frame = await renderPdfFrame(doc);
     try {
       const win = frame.contentWindow;
@@ -580,7 +578,12 @@ ${opts.pdf ? '' : `<script>
       frame.remove();
     }
   };
+  // La hoja no lleva avisos: si aún no se envió a SUNAT, se avisa solo en el panel.
+  function warnUnsent(doc) {
+    if (doc.estado === 'por_enviar') GR.toast(`${doc.id} aún no se envió a SUNAT: no tiene validez hasta que se envíe.`, 'error');
+  }
   GR.imprimirComprobante = (doc) => {
+    warnUnsent(doc);
     const win = window.open('', '_blank');
     if (!win) { GR.toast('Permite las ventanas emergentes para imprimir el comprobante.', 'error'); return; }
     win.document.open();

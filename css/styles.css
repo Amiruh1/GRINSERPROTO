@@ -2074,7 +2074,9 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .note-hint.warn { background: #fff1f2; color: var(--danger); }
 .note-dialog .bill-lines { min-width: 600px; }
 .btn.danger-text { color: var(--danger); }
-.bill-badge.anulada { background: #eef1f6; color: var(--muted); text-decoration: line-through; }
+.bill-badge.anulada, .bill-badge.anulando { background: #fff1f2; color: var(--danger); }
+.table tr.bill-void > td { background: #fff5f6; color: var(--danger); }
+.table tr.bill-void > td b, .table tr.bill-void > td small { color: var(--danger); }
 .table .actions .btn-sm { margin-left: 4px; }
 
 /* Boleta simple */
