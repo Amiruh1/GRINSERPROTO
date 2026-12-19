@@ -18,7 +18,7 @@
   function render() {
     const date = rate && rate.fecha.split('-').reverse().join('/');
     box.innerHTML = `
-      <div class="tc-head"><b>Dólar SUNAT</b>${rate ? `<span>${rate.fecha === today() ? 'Hoy' : 'Del'} ${date}</span>` : ''}</div>
+      <div class="tc-head"><b>T.C. Dólar</b>${rate ? `<span>${rate.fecha === today() ? 'Hoy' : 'Del'} ${date}</span>` : ''}</div>
       ${rate ? `<dl><div><dt>Compra</dt><dd>${price(rate.compra)}</dd></div><div><dt>Venta</dt><dd>${price(rate.venta)}</dd></div></dl>` : ''}
       ${problem ? `<p>${GR.esc(problem)}</p><button type="button" data-tc-retry>Reintentar</button>` : rate ? '' : '<p>Cargando…</p>'}`;
   }
