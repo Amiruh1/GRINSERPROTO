@@ -322,6 +322,7 @@
             <textarea class="co-input" rows="3" data-f="notas" maxlength="500" placeholder="Referencias, instrucciones especiales, etc.">${GR.esc(f.notas)}</textarea>
           </label>
         </section>
+        <p class="co-legal">Al confirmar tu pedido aceptas los <a href="${GR.pagePath('terminos-condiciones.html')}" target="_blank">Términos y condiciones</a> y la <a href="${GR.pagePath('cambios-devoluciones.html')}" target="_blank">Política de cambios y devoluciones</a>.</p>
         ${err ? `<p class="err" role="alert">${GR.esc(err)}</p>` : ''}
         <div class="co-actions">
           <button type="button" class="btn co-back" data-go-step="1">${GR.icon('chevron-left', 16)} Volver</button>

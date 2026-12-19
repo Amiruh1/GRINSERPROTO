@@ -91,6 +91,9 @@
     'Pagos protegidos con Culqi': 'Payments protected by Culqi',
     'Productos originales': 'Original products',
     'Garantía de marca': 'Brand warranty',
+    'Términos y condiciones': 'Terms and conditions',
+    'Cambios y devoluciones': 'Exchanges and returns',
+    'Libro de Reclamaciones': 'Complaints Book',
     'Soporte experto': 'Expert support',
     'Te asesoramos siempre': 'We are always here to help',
     'Envíos a todo el Perú': 'Shipping throughout Peru',
@@ -1030,6 +1033,23 @@
     }))
     .filter((spec) => spec.nombre && spec.valor).slice(0, 40);
 
+  /** Descripción del producto; si el catálogo no la tiene, se arma con su categoría, marca y especificaciones. */
+  GR.descripcionDe = (product) => {
+    const own = String(product.descripcion || '').trim();
+    if (own) return own;
+    const specs = GR.specsOf(product);
+    const type = specs.find((spec) => /^tipo de producto$/i.test(spec.nombre));
+    const machine = { fotocopiadoras: 'Fotocopiadora', plotter: 'Plotter' }[product.categoria];
+    const supply = type?.valor || { toner: 'Tóner', repuestos: 'Repuesto' }[product.categoria];
+    const brand = product.marca || '';
+    const intro = machine ? `${machine} ${brand}`
+      : supply ? `${supply}${brand ? ` para equipos ${brand}` : ''}`
+        : `${GR.cat(product.categoria).nombre} ${brand}`;
+    const details = specs.filter((spec) => spec !== type && !/^marca$/i.test(spec.nombre)).slice(0, 5)
+      .map((spec) => `${spec.nombre}: ${spec.valor}.`);
+    return [`${product.nombre}.`, `${intro.trim()}.`, ...details].join(' ');
+  };
+
   // ── Promoción: 4 colores de tóner para copiadora a color = S/ 15 de descuento por juego ──
   // Vale para recargas y para cartuchos (cada tipo arma su propio juego: no se mezclan).
   // Debe coincidir con tonerKitDiscount_ de google-apps-script/Code.gs (el servidor cobra con esa regla).
@@ -1398,6 +1418,11 @@
     return result.data || {};
   };
 
+  /** Libro de Reclamaciones: «envio» identifica el formulario para no duplicar la hoja si se reintenta. */
+  GR.registrarReclamo = (reclamo, envio, website = '') => postToSheets({
+    action: 'registrar-reclamo', reclamo: JSON.stringify(reclamo), envio, website,
+  }, null, 45000);
+
   GR.saveClientToSheets = ({ nombre, email, telefono = '' }) => postToSheets({
     action: 'register-client', nombre, email, telefono, website: '',
   });
@@ -1497,6 +1522,13 @@
   GR.listarBoletasSimples = (adminKey) => postToSheets({ action: 'listar-boletas-simples', adminKey }, null, 30000);
 
   GR.anularBoletaSimple = (adminKey, id) => postToSheets({ action: 'anular-boleta-simple', adminKey, id }, null, 30000);
+
+  /** Cotizaciones: «envio» identifica el formulario para no duplicarla si se reintenta. */
+  GR.emitirCotizacion = (adminKey, cotizacion, envio) => postToSheets({
+    action: 'emitir-cotizacion', adminKey, cotizacion: JSON.stringify(cotizacion), envio,
+  }, null, 45000);
+
+  GR.listarCotizaciones = (adminKey) => postToSheets({ action: 'listar-cotizaciones', adminKey }, null, 30000);
 
   GR.emitirNota = (adminKey, nota) => postToSheets({
     action: 'emitir-nota', adminKey, nota: JSON.stringify(nota),
@@ -1635,6 +1667,8 @@
 
   // Datos de contacto de la empresa.
   GR.EMPRESA = {
+    razonSocial: 'GRUPO INNOVA SERVICE S.A.C.',
+    ruc: '20601873223',
     whatsapp: '51986385044',
     telefono: '(51) 986 385 044',
     correo: 'ventas@grinsersac.com',

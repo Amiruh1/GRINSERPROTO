@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261218-kit-2">
+  <link rel="stylesheet" href="../css/styles.css?v=20261218-legal-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -30,6 +30,7 @@
         <button type="button" class="as-link" data-tab="ventas"><i data-icon="cart" data-size="19"></i> Ventas</button>
         <button type="button" class="as-link" data-tab="facturacion"><i data-icon="file" data-size="19"></i> Facturación</button>
         <button type="button" class="as-link" data-tab="boleta-simple"><i data-icon="tag" data-size="19"></i> Boleta simple</button>
+        <button type="button" class="as-link" data-tab="cotizacion"><i data-icon="file" data-size="19"></i> Cotización</button>
         <button type="button" class="as-link on" data-tab="productos"><i data-icon="box" data-size="19"></i> Catálogo admin</button>
         <button type="button" class="as-link" data-tab="categorias"><i data-icon="grid" data-size="19"></i> Categorías</button>
         <button type="button" class="as-link" data-tab="eventos"><i data-icon="calendar" data-size="19"></i> Eventos</button>
@@ -211,7 +212,7 @@
             </div>
 
             <h3 class="bill-section">Observaciones</h3>
-            <div class="bill-grid"><label class="span-4"><span class="sr-only">Observaciones</span><textarea name="observaciones" rows="2" maxlength="500" placeholder="Opcional: se imprime en el comprobante."></textarea></label></div>
+            <div class="bill-grid"><label class="span-4"><span class="sr-only">Observaciones</span><textarea name="observaciones" rows="2" maxlength="500" placeholder=""></textarea></label></div>
 
             <div class="bill-foot">
               <dl class="bill-totals" id="b-totals"></dl>
@@ -288,6 +289,65 @@
             <div class="sales-panel-head"><div><h3>Boletas simples emitidas</h3><p>Imprime o descarga el PDF de cada boleta.</p></div></div>
             <div class="sales-filters bs-filters"><label>Buscar<input id="bs-q" type="search" placeholder="Número, cliente o documento" autocomplete="off"></label></div>
             <div class="table-wrap"><table class="table" id="bs-history"></table></div>
+          </div>
+        </section>
+
+        <!-- Cotización -->
+        <section id="tab-cotizacion" class="tab" hidden>
+          <div class="toolbar">
+            <div><h2 class="tab-heading">Cotización</h2><p class="muted">Numeración automática: COT-001, COT-002… No descuenta stock ni se envía a SUNAT.</p></div>
+            <div class="toolbar-actions"><button type="button" class="btn" id="ct-refresh"><i data-icon="refresh" data-size="16"></i> Actualizar historial</button></div>
+          </div>
+          <form class="bill-card" id="ct-form" novalidate>
+            <h3 class="bill-section first">Documento</h3>
+            <div class="bill-grid">
+              <label>Fecha<input name="fecha" type="date"></label>
+              <label>Moneda<select name="moneda"><option value="PEN">Soles</option><option value="USD">Dólares</option></select></label>
+              <label>Validez de oferta<input name="validez" maxlength="50" value="5 días"></label>
+              <label>Tiempo de entrega<input name="entrega" maxlength="80" value="Inmediato"></label>
+              <label>Condición de pago<input name="pago" maxlength="80" value="Depósito"></label>
+              <label class="span-2">Lugar de entrega<input name="lugar" maxlength="100" value="En nuestros almacenes"></label>
+            </div>
+            <h3 class="bill-section">Cliente</h3>
+            <div class="bill-grid">
+              <label class="bill-doc">RUC o DNI (opcional)
+                <span class="bill-inline"><input name="docNumero" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="ct-doc-search" title="Buscar en SUNAT / RENIEC"><i data-icon="search" data-size="15"></i> Buscar</button></span>
+              </label>
+              <label class="span-3">Empresa o nombre<input name="nombre" maxlength="200" placeholder="CLIENTE OCASIONAL" autocomplete="off"></label>
+              <label class="span-2">Dirección fiscal<input name="direccion" maxlength="250" autocomplete="off"></label>
+              <label>Teléfono<input name="telefono" type="tel" maxlength="30" autocomplete="off"></label>
+              <label>Correo<input name="email" type="email" maxlength="150" autocomplete="off"></label>
+              <label class="span-2">Atención (persona de contacto)<input name="atencion" maxlength="100" autocomplete="off"></label>
+            </div>
+            <h3 class="bill-section">Vendedor</h3>
+            <div class="bill-grid">
+              <label class="span-2">Nombre<input name="vendedor" maxlength="100" autocomplete="off"></label>
+              <label>Correo<input name="vendedorEmail" type="email" maxlength="150" autocomplete="off"></label>
+              <label>Teléfono<input name="vendedorTelefono" type="tel" maxlength="30" autocomplete="off"></label>
+            </div>
+            <h3 class="bill-section">Productos</h3>
+            <div class="bill-product-search">
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="ct-prod-q" type="search" placeholder="Busca por nombre, SKU o marca…" autocomplete="off" aria-controls="ct-prod-results"></label>
+              <button type="button" class="btn btn-sm" id="ct-line-add"><i data-icon="plus" data-size="15"></i> Agregar línea</button>
+              <ul class="bill-prod-results" id="ct-prod-results" hidden></ul>
+            </div>
+            <div class="table-wrap"><table class="table bill-lines" id="ct-lines"></table></div>
+            <h3 class="bill-section">Nota</h3>
+            <div class="bill-grid"><label class="span-4"><span class="sr-only">Nota</span><input name="nota" maxlength="500" value="Los precios están sujetos a variaciones"></label></div>
+            <div class="bill-foot">
+              <dl class="bill-totals" id="ct-total"></dl>
+              <p class="err" id="ct-err" role="alert" hidden></p>
+              <div class="bill-actions">
+                <button type="button" class="btn" id="ct-clear">Limpiar</button>
+                <button type="submit" class="btn btn-primary" id="ct-submit"><i data-icon="check" data-size="17"></i> <span>Guardar cotización</span></button>
+              </div>
+            </div>
+          </form>
+          <div class="bill-card bill-issued" id="ct-issued" hidden></div>
+          <div class="sales-panel bill-history">
+            <div class="sales-panel-head"><div><h3>Cotizaciones guardadas</h3><p>Imprime, descarga el PDF o duplica una cotización para cambiarla.</p></div></div>
+            <div class="sales-filters bs-filters"><label>Buscar<input id="ct-q" type="search" placeholder="Número, cliente, documento o vendedor" autocomplete="off"></label></div>
+            <div class="table-wrap"><table class="table" id="ct-history"></table></div>
           </div>
         </section>
 
@@ -672,14 +732,15 @@
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261217-recuperar-1"></script>
+  <script src="../js/data.js?v=20261218-legal-1"></script>
   <script src="../js/auth.js?v=20261217-recuperar-1"></script>
-  <script src="../js/admin.js?v=20261217-plotter-1"></script>
+  <script src="../js/admin.js?v=20261218-cotizacion-1"></script>
   <script src="../js/migrar-imagenes.js?v=20261217-plotter-3"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="../js/comprobante-print.js?v=20261217-qr-1"></script>
+  <script src="../js/comprobante-print.js?v=20261218-cotizacion-1"></script>
   <script src="../js/kit-toner.js?v=20261218-kit-3"></script>
   <script src="../js/boleta-simple.js?v=20261218-kit-3"></script>
+  <script src="../js/cotizacion.js?v=20261218-cotizacion-1"></script>
   <script src="../js/facturacion.js?v=20261218-kit-3"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
 </body>

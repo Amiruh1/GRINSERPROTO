@@ -144,7 +144,7 @@
         <div class="card-body">
           <span class="card-cat">${GR.esc(GR.cat(p.categoria).nombre)}${p.marca ? ` · ${GR.esc(p.marca)}` : ''}</span>
           <h3 class="card-title"><a href="${GR.pagePath('producto.html')}?id=${encodeURIComponent(p.id)}">${GR.esc(p.nombre)}</a></h3>
-          <p class="card-desc">${GR.esc(p.descripcion)}</p>
+          <p class="card-desc">${GR.esc(GR.descripcionDe(p))}</p>
           <div class="card-price"><strong>${GR.money(final)}</strong>${off ? `<s>${GR.money(p.precio)}</s>` : ''}</div>
           <span class="stock ${agotado ? 'out' : p.stock <= 5 ? 'low' : ''}">${agotado ? 'Agotado' : p.stock <= 5 ? `¡Quedan ${p.stock}!` : `${p.stock} en stock`}</span>
           <button type="button" class="btn btn-primary btn-add" data-add="${p.id}" ${agotado ? 'disabled' : ''}>

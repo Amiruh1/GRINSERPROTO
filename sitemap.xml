@@ -7,4 +7,7 @@
   <url><loc>https://grinsersac.com/paginas_html/repuestos-insumos</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://grinsersac.com/paginas_html/copia-express</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://grinsersac.com/paginas_html/empresa</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://grinsersac.com/paginas_html/terminos-condiciones</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://grinsersac.com/paginas_html/cambios-devoluciones</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://grinsersac.com/paginas_html/libro-reclamaciones</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>

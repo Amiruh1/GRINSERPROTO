@@ -70,7 +70,12 @@
         </ul>
       </div>
     </div>
-    <div class="footer-bottom"><div class="wrap">© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.</div></div>`;
+    <nav class="wrap footer-legal" aria-label="Información legal">
+      <a href="${GR.pagePath('terminos-condiciones.html')}">Términos y condiciones</a>
+      <a href="${GR.pagePath('cambios-devoluciones.html')}">Cambios y devoluciones</a>
+      <a class="footer-libro" href="${GR.pagePath('libro-reclamaciones.html')}">${GR.icon('file', 20)}<span>Libro de Reclamaciones</span></a>
+    </nav>
+    <div class="footer-bottom"><div class="wrap">© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.<br>GRUPO INNOVA SERVICE S.A.C. · RUC 20601873223</div></div>`;
   GR.setLanguage(GR.getLanguage());
 
   const userArea = document.querySelector('#user-area');

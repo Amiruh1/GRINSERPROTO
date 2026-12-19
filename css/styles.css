@@ -2051,6 +2051,19 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .bs-filters { grid-template-columns: 1fr; }
 .bs-filters label:last-child { grid-column: auto; }
 
+#ct-lines { min-width: 900px; }
+#ct-lines .bill-desc { min-width: 300px; resize: vertical; white-space: pre-wrap; }
+.ct-discount { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 6px; color: var(--navy-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ct-discount input.bill-cell { width: 68px; min-height: 34px; padding: 4px 8px; text-align: right; }
+.ct-discount-btn { display: flex; margin: 6px 0 0 auto; white-space: nowrap; }
+.ct-before { display: block; margin-top: 4px; color: var(--muted); text-decoration: line-through; }
+#ct-lines .link-btn { margin-top: 4px; font-size: 12px; }
+.ct-photos { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 112px; }
+.ct-photos span { position: relative; }
+.ct-photos img { display: block; width: 84px; height: 70px; border: 1px solid var(--line); border-radius: 8px; background: #fff; object-fit: contain; }
+.ct-photos button { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--danger); }
+.ct-photos label { position: relative; cursor: pointer; white-space: nowrap; }
+.ct-photos label:focus-within { outline: 3px solid var(--cyan); outline-offset: 2px; }
 #bs-lines .bill-desc { min-width: 280px; resize: vertical; white-space: pre-wrap; }
 
 /* ── Guía ilustrada para llegar a la tienda ─────────────────────────── */
@@ -2148,3 +2161,30 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .mp-route, .mp-pulse { animation: none; } }
 @media (max-width: 980px) { .store-map:has(.mapa-propio) { min-height: 0; } .mapa-propio { height: auto; min-height: 0; aspect-ratio: 1085 / 580; } }
 @media (max-width: 560px) { .mapa-propio { aspect-ratio: 77 / 58; } }
+
+/* ── Páginas legales y Libro de Reclamaciones ── */
+.footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding-bottom: 28px; }
+.footer-legal a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
+.footer-legal .footer-libro { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--navy); font-weight: 700; text-decoration: none; }
+.co-legal { margin: 14px 0; color: var(--muted); font-size: 13px; }
+.co-legal a { color: var(--blue); }
+.legal { max-width: 860px; padding-top: 40px; padding-bottom: 48px; line-height: 1.7; }
+.legal h1 { margin: 0 0 8px; color: var(--navy); font-size: clamp(28px, 4vw, 40px); }
+.legal h2 { margin: 32px 0 8px; color: var(--navy); font-size: 20px; }
+.legal a:not(.btn) { color: var(--blue); }
+.legal li { margin-bottom: 6px; }
+.legal fieldset { min-width: 0; margin: 24px 0 0; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.legal legend { padding: 0 8px; color: var(--navy); font-size: 17px; font-weight: 700; }
+.lr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.lr-grid .full { grid-column: 1 / -1; }
+.legal textarea.pm-input { padding: 12px 14px; resize: vertical; }
+.lr-check { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 14px; }
+.lr-check input { flex: 0 0 auto; width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--blue); }
+.lr-hp { position: absolute; left: -9999px; }
+.lr-note { padding: 14px 16px; border-radius: 12px; background: var(--soft); }
+.lr-data { margin: 20px 0; }
+.lr-data div { display: grid; grid-template-columns: 200px 1fr; gap: 4px 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lr-data dt { font-weight: 700; }
+.lr-data dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .lr-grid, .lr-data div { grid-template-columns: 1fr; } .legal fieldset { padding: 14px; } }
+@media print { body:has(#lr-ok:not([hidden])) > :not(main), .lr-intro, .lr-print { display: none !important; } }

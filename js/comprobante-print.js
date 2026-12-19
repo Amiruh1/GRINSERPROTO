@@ -173,7 +173,6 @@
   .totalbox { border: 1.5px solid #8a94a6; padding: 8px 10px; }
   .totalbox h4 { margin: 0 0 8px; text-align: center; font-size: 13px; color: #13355f; letter-spacing: .3px; }
   .totalbox div { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; color: #13355f; }
-  .claim { margin: 10px 0 0; text-align: center; color: #a21c1c; font-weight: 700; font-size: 12px; letter-spacing: .2px; }
   .internal { margin: 4px 0 0; text-align: center; color: #5b6576; font-size: 9px; }
   .void { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font: 700 90px Arial; color: rgba(200,30,30,.16); transform: rotate(-24deg); pointer-events: none; }
 </style></head><body>
@@ -204,8 +203,95 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
   </div>
   <table class="son"><tr><th>Son</th><td>${esc(GR.importeEnLetras(total))}</td></tr></table>
   <div class="bottom">${bankRows() || '<div></div>'}<div class="totalbox"><h4>TOTAL A PAGAR:</h4><div><span>S/</span><span>${num(total)}</span></div></div></div>
-  <p class="claim">UNA VEZ SALIDA LA MERCADERIA NO HAY LUGAR A RECLAMOS NI DEVOLUCION</p>
   <p class="internal">Documento interno de ${esc(EMISOR.nombreComercial)}. No es un comprobante de pago electrónico.</p>
+</div>
+${opts.pdf ? '' : `<script>
+  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
+</script>`}
+</body></html>`;
+  }
+
+  // ── Cotización: propuesta de precios (no es comprobante, no va a SUNAT) ──
+  function buildQuote(doc, opts = {}) {
+    const cliente = doc.cliente || {};
+    const vendedor = doc.vendedor || {};
+    const usd = doc.moneda === 'USD';
+    const symbol = usd ? 'US$' : 'S/';
+    const rows = (doc.items || []).map((item, index) => {
+      const [title, ...details] = String(item.descripcion || '').split('\n');
+      const photos = (item.imagenes || []).map((src) => `<img src="${esc(abs(src))}" alt="" crossorigin="anonymous">`).join('');
+      return `<tr>
+        <td class="c">${index + 1}</td>
+        <td><div class="item"><div class="text"><b>${esc(title)}</b>${details.length ? `<p>${esc(details.join('\n'))}</p>` : ''}</div>${photos ? `<div class="photos">${photos}</div>` : ''}</div></td>
+        <td class="c">${esc(UNITS[item.unidad] || item.unidad || 'UN')}</td>
+        <td class="r">${num(item.cantidad)}</td><td class="r">${Number(item.descuento) > 0 ? `<s>${num(item.precio_lista)}</s><em>Dscto. ${Number(item.descuento)} %</em>` : ''}${num(item.precio)}</td><td class="r">${num(item.total)}</td>
+      </tr>`;
+    }).join('');
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8">
+<title>${esc(GR.nombreArchivoComprobante(doc).replace(/\.pdf$/, ''))}</title>
+<style>
+  @page { size: A4; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9edf3; font: 11px/1.4 Arial, Helvetica, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #2e3192; }
+  .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #2e3192; }
+  .page { width: 194mm; min-height: 281mm; margin: 12px auto; background: #fff; display: flex; flex-direction: column; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; min-height: 276mm; } }
+  .items tr, .bottom { break-inside: avoid; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 10px; }
+  .brand img { display: block; width: 235px; }
+  .brand h1 { margin: 6px 0 4px; font-size: 18px; } .brand p { margin: 0; font-size: 12px; }
+  .rucbox { width: 200px; border: 1px solid #777; padding: 12px 6px; text-align: center; font-size: 15px; }
+  .rucbox b { display: block; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  .info td, .info th { border: 1px solid #777; padding: 5px 7px; text-align: left; overflow-wrap: anywhere; }
+  .info th { white-space: nowrap; width: 1%; }
+  .info + .info { margin-top: -1px; }
+  .band { margin: 10px 0; table-layout: fixed; }
+  .band th, .items th { background: #2e3192; color: #fff; padding: 6px; border: 1px solid #777; }
+  .band td { border: 1px solid #777; padding: 7px; text-align: center; }
+  .items { flex: 1; border: 1px solid #777; }
+  .items th { font-size: 10px; border-width: 0 1px 0 0; }
+  .items td { padding: 7px 6px; vertical-align: top; border-bottom: 1px solid #d5d8de; }
+  .items .c { text-align: center; } .items .r { text-align: right; white-space: nowrap; }
+  .items s, .items em { display: block; color: #666; font-size: 10px; font-style: normal; } .items em { color: #b3261e; }
+  .item { display: flex; gap: 10px; } .item .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item p { margin: 3px 0 0; white-space: pre-line; }
+  .photos { flex: 0 0 150px; text-align: center; } .photos img { display: block; max-width: 150px; max-height: 170px; margin: 0 auto 8px; }
+  .son { margin-top: -1px; } .son .tax { color: #b3261e; text-align: right; white-space: nowrap; border-left: 0; } .son .words { border-right: 0; }
+  .bottom { display: grid; grid-template-columns: 1fr 200px; gap: 12px; margin-top: 8px; align-items: start; }
+  .banks { display: grid; gap: 6px; }
+  .bank { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+  .bank-logo { flex: 0 0 96px; text-align: center; } .bank-logo img { max-height: 24px; max-width: 96px; }
+  .bank-lines { display: grid; gap: 2px; flex: 1; }
+  .bank-lines div { display: grid; grid-template-columns: 62px 1fr 1.3fr; gap: 8px; } .bank-lines em { font-style: normal; font-weight: 700; }
+  .totals th, .totals td { border: 1px solid #777; padding: 6px 8px; text-align: right; font-weight: 700; } .totals th { text-align: left; border-right: 0; } .totals td { border-left: 0; }
+</style></head><body>
+${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; min-height: 278mm; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
+<div class="page">
+  <div class="top">
+    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}"><h1>${esc(EMISOR.razonSocial)}</h1><p>${esc(EMISOR.direccion)}</p><p>${esc(GR.EMPRESA.correo)} | ${esc(EMISOR.web)} | 986 385 044</p></div>
+    <div class="rucbox">${esc(EMISOR.ruc)}<b>COTIZACIÓN</b>${esc(doc.id)}</div>
+  </div>
+  <table class="info">
+    <tr><th>Empresa</th><td>${esc(cliente.nombre || 'CLIENTE OCASIONAL')}</td><th>Fecha</th><td>${esc(String(doc.fecha || '').split('-').reverse().join('/'))}</td></tr>
+    <tr><th>Dirección fiscal</th><td>${esc(cliente.direccion || '-')}</td><th>${String(cliente.numero || '').length === 8 ? 'DNI' : 'RUC'}</th><td>${esc(cliente.numero || '-')}</td></tr>
+  </table>
+  <table class="info">
+    <tr><th>Teléfono cliente</th><td>${esc(cliente.telefono)}</td><th>Email cliente</th><td>${esc(cliente.email)}</td><th>Atención</th><td>${esc(cliente.atencion)}</td></tr>
+    <tr><th>Vendedor</th><td>${esc(vendedor.nombre)}</td><th>Email vendedor</th><td>${esc(vendedor.email)}</td><th>Teléfono vendedor</th><td>${esc(vendedor.telefono)}</td></tr>
+  </table>
+  <table class="band"><tr><th>Tiempo de entrega</th><th>Lugar de entrega</th><th>Validez de oferta</th><th>Condición de pago</th><th>Moneda</th></tr>
+    <tr>${[doc.entrega, doc.lugar, doc.validez, doc.pago, usd ? 'Dólares' : 'Soles'].map((text) => `<td>${esc(text || '-')}</td>`).join('')}</tr></table>
+  <div class="items"><table>
+    <thead><tr><th style="width:36px">ITEM</th><th>DESCRIPCIÓN</th><th style="width:42px">UM</th><th style="width:54px">CANT.</th><th style="width:76px">PRECIO</th><th style="width:80px">TOTAL</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+  <div class="bottom-info">
+    <table class="info son">${doc.nota ? `<tr><th>Nota</th><td colspan="2">${esc(doc.nota)}</td></tr>` : ''}
+      <tr><th>Son</th><td class="words">${esc(GR.importeEnLetras(doc.total).replace(/SOLES$/, usd ? 'DÓLARES AMERICANOS' : 'SOLES'))}</td><td class="tax">Los precios unitarios de los productos INCLUYEN IGV</td></tr></table>
+  </div>
+  <div class="bottom">${bankRows() || '<div></div>'}
+    <table class="totals"><tr><th>SUB TOTAL ${symbol}</th><td>${num(doc.subtotal)}</td></tr><tr><th>IGV 18 % ${symbol}</th><td>${num(doc.igv)}</td></tr><tr><th>TOTAL ${symbol}</th><td>${num(doc.total)}</td></tr></table></div>
 </div>
 ${opts.pdf ? '' : `<script>
   window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
@@ -216,6 +302,7 @@ ${opts.pdf ? '' : `<script>
   // opts.pdf: versión para generar el PDF (sin barra de botones ni diálogo de impresión).
   function build(doc, opts = {}) {
     if (doc.tipo === 'boleta_simple') return buildSimple(doc, opts);
+    if (doc.tipo === 'cotizacion') return buildQuote(doc, opts);
     const p = doc.impresion || {};
     const tipo = doc.tipo;
     const isGuide = tipo === 'guia';
@@ -423,6 +510,8 @@ ${opts.pdf ? '' : `<script>
     nota_credito: 'NotadeCredito_GRINSER', nota_debito: 'NotadeDebito_GRINSER', boleta_simple: 'BoletaSimple_GRINSER',
   };
   GR.nombreArchivoComprobante = (doc) => {
+    // «COT-001-CLIENTE OCASIONAL.pdf»
+    if (doc.tipo === 'cotizacion') return `${`${doc.id}-${doc.cliente.nombre}`.replace(/[\\/:*?"<>|\s]+/g, ' ').trim().replace(/\.+$/, '').slice(0, 100)}.pdf`;
     const id = String(doc.id || `${doc.serie}-${doc.numero}`).replace(/[^A-Za-z0-9]/g, '');
     const cliente = doc.cliente || {};
     const numero = String(cliente.numero || '').replace(/\D/g, '');

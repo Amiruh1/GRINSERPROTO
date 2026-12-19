@@ -123,7 +123,7 @@
     const tabs = [['desc', 'Descripción'], ['specs', 'Especificaciones'], ['envio', 'Envío y garantía']];
     const groups = specs.reduce((acc, spec) => { (acc[spec.grupo || 'Información del producto'] ||= []).push(spec); return acc; }, {});
     let panel = '';
-    if (tab === 'desc') panel = `<p class="pd-desc">${GR.esc(product.descripcion || 'Este producto aún no tiene descripción.')}</p>`;
+    if (tab === 'desc') panel = `<p class="pd-desc">${GR.esc(GR.descripcionDe(product))}</p>`;
     if (tab === 'specs') panel = specs.length ? `<div class="spec-groups">${Object.entries(groups).map(([group, items]) => `
       <div class="spec-group"><h3>${GR.esc(group)}</h3><dl>${mergeSame(items).map((s) => `
         <div><dt>${GR.esc(s.nombre)}</dt><dd>${s.valores.length > 1 ? `<ul class="spec-values">${s.valores.map((v) => `<li>${GR.esc(v)}</li>`).join('')}</ul>` : GR.esc(s.valores[0])}</dd></div>`).join('')}
@@ -170,7 +170,7 @@
     document.title = `${product.nombre} | Grinser`;
     GR.setPageMeta({
       path: `/paginas_html/producto?id=${encodeURIComponent(product.id)}`,
-      description: product.descripcion || `${product.nombre} en Grinser: precio, stock y especificaciones. Envíos a todo el Perú.`,
+      description: GR.descripcionDe(product),
     });
     root.innerHTML = `
       <nav class="crumbs pd-crumbs" aria-label="Ruta">

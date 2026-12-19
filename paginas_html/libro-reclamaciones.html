@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+  <title>Libro de Reclamaciones | Grinser SAC</title>
+  <meta name="description" content="Libro de Reclamaciones virtual de Grinser. Registra tu reclamo o queja en línea.">
+  <link rel="canonical" href="https://grinsersac.com/paginas_html/libro-reclamaciones">
+  <meta name="theme-color" content="#215f9a">
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css?v=20261218-legal-1">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+  <main class="wrap legal">
+    <div class="lr-intro">
+      <h1>Libro de Reclamaciones</h1>
+      <p>Conforme a lo establecido en el Código de Protección y Defensa del Consumidor, este establecimiento cuenta con un Libro de Reclamaciones virtual a tu disposición.</p>
+    </div>
+    <form id="lr-form">
+      <p class="lr-note"><b>Proveedor:</b> GRUPO INNOVA SERVICE S.A.C. · RUC 20601873223<br><b>Dirección:</b> Jr. Lampa 960, Interior 105, Cercado de Lima, Lima<br>La fecha y el número de hoja se asignan al enviarla.</p>
+
+      <fieldset>
+        <legend>1. Consumidor que reclama</legend>
+        <div class="lr-grid">
+          <div class="pm-field full"><label for="lr-nombre">Nombre completo</label><input class="pm-input" id="lr-nombre" name="nombre" required minlength="3" maxlength="150" autocomplete="name"></div>
+          <div class="pm-field"><label for="lr-documento_tipo">Tipo de documento</label><select class="pm-input" id="lr-documento_tipo" name="documento_tipo" required><option value="DNI">DNI</option><option value="CE">Carnet de extranjería</option><option value="Pasaporte">Pasaporte</option><option value="RUC">RUC</option></select></div>
+          <div class="pm-field"><label for="lr-documento_numero">Número de documento</label><input class="pm-input" id="lr-documento_numero" name="documento_numero" required maxlength="12"></div>
+          <div class="pm-field full"><label for="lr-domicilio">Domicilio</label><input class="pm-input" id="lr-domicilio" name="domicilio" required minlength="5" maxlength="250" autocomplete="street-address"></div>
+          <div class="pm-field"><label for="lr-telefono">Teléfono</label><input class="pm-input" id="lr-telefono" name="telefono" type="tel" required pattern="\+?[0-9 ]{6,19}" title="Solo números y espacios" autocomplete="tel"></div>
+          <div class="pm-field"><label for="lr-email">Correo electrónico</label><input class="pm-input" id="lr-email" name="email" type="email" required maxlength="150" autocomplete="email"></div>
+        </div>
+        <label class="lr-check"><input type="checkbox" name="menor_edad"><span>Soy menor de edad</span></label>
+        <div class="lr-grid" id="lr-apoderado" hidden>
+          <div class="pm-field"><label for="lr-apoderado_nombre">Nombre del padre, madre o apoderado</label><input class="pm-input" id="lr-apoderado_nombre" name="apoderado" minlength="3" maxlength="150"></div>
+          <div class="pm-field"><label for="lr-apoderado_documento">Documento del padre, madre o apoderado</label><input class="pm-input" id="lr-apoderado_documento" name="apoderado_documento" minlength="6" maxlength="15"></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. Bien contratado</legend>
+        <div class="lr-grid">
+          <div class="pm-field"><label for="lr-bien_tipo">Tipo de bien</label><select class="pm-input" id="lr-bien_tipo" name="bien_tipo" required><option>Producto</option><option>Servicio</option></select></div>
+          <div class="pm-field"><label for="lr-monto">Monto reclamado en S/ (opcional)</label><input class="pm-input" id="lr-monto" name="monto" type="number" min="0" max="10000000" step="0.01" inputmode="decimal"></div>
+          <div class="pm-field full"><label for="lr-pedido">Número de pedido o comprobante (opcional)</label><input class="pm-input" id="lr-pedido" name="pedido" maxlength="40"></div>
+          <div class="pm-field full"><label for="lr-bien_descripcion">Descripción del producto o servicio</label><textarea class="pm-input" id="lr-bien_descripcion" name="bien_descripcion" rows="3" required minlength="3" maxlength="500"></textarea></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>3. Detalle de la reclamación</legend>
+        <label class="lr-check"><input type="radio" name="tipo" value="Reclamo" required><span><b>Reclamo:</b> disconformidad relacionada con los productos o servicios.</span></label>
+        <label class="lr-check"><input type="radio" name="tipo" value="Queja" required><span><b>Queja:</b> disconformidad no relacionada con los productos o servicios, o malestar o descontento respecto a la atención al público.</span></label>
+        <div class="lr-grid">
+          <div class="pm-field full"><label for="lr-detalle">Detalle del reclamo o queja</label><textarea class="pm-input" id="lr-detalle" name="detalle" rows="5" required minlength="10" maxlength="2000"></textarea></div>
+          <div class="pm-field full"><label for="lr-solicitud">Pedido: ¿qué solicitas?</label><textarea class="pm-input" id="lr-solicitud" name="solicitud" rows="3" required minlength="3" maxlength="1000"></textarea></div>
+        </div>
+      </fieldset>
+
+      <div class="lr-hp" aria-hidden="true"><label>No llenar <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <p>La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el INDECOPI.</p>
+      <p>El proveedor debe dar respuesta al reclamo o queja en un plazo no mayor a quince (15) días hábiles, el cual es improrrogable.</p>
+      <label class="lr-check"><input type="checkbox" name="conforme" required><span>Declaro que los datos consignados son verdaderos y acepto que se usen para atender esta hoja de reclamación.</span></label>
+      <p class="err" id="lr-error" role="alert" hidden></p>
+      <button type="submit" class="btn btn-primary btn-lg">Enviar hoja de reclamación</button>
+    </form>
+    <section id="lr-ok" hidden></section>
+  </main>
+  <footer id="site-footer" class="footer"></footer>
+  <script src="../js/productos.js"></script>
+  <script src="../js/categorias.js?v=category-name-1"></script>
+  <script src="../js/sheets-config.js?v=sheets-url-3"></script>
+  <script src="../js/data.js?v=20261218-legal-1"></script>
+  <script src="../js/whatsapp-widget.js"></script>
+  <script src="../js/auth.js?v=20261217-recuperar-1"></script>
+  <script src="../js/site-shell.js?v=20261218-legal-1"></script>
+  <script src="../js/libro-reclamaciones.js?v=1"></script>
+</body>
+</html>
