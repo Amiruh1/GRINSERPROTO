@@ -46,8 +46,16 @@
     GR.write('facturacion_prefs', prefs);
   }
 
+  // El contador solo ve y descarga: lee la lista con su sesión (sin clave) y no puede emitir ni enviar nada.
+  const isContador = () => GR.currentUser()?.rol === 'contador';
+  const LIST_PURPOSE = 'consultar los comprobantes';
+
   function adminKey(purpose) {
     if (!GR.sheetsConfigured) throw new Error('Conecta Google Sheets para usar la facturación electrónica.');
+    if (isContador()) {
+      if (purpose === LIST_PURPOSE) return '';
+      throw new Error('Tu cuenta de contador solo puede ver y descargar comprobantes.');
+    }
     return GR.adminKey(purpose);
   }
 
@@ -58,6 +66,7 @@
 
   // ── Tipo de documento ──
   function setType(next) {
+    if (isContador()) next = 'consulta';
     type = next;
     document.querySelectorAll('[data-bill-type]').forEach((button) => {
       const on = button.dataset.billType === next;
@@ -706,7 +715,7 @@
     if (!GR.sheetsConfigured || historyLoading || (historyLoaded && !force)) return;
     historyLoading = true;
     try {
-      const result = await GR.listarComprobantes(adminKey('consultar los comprobantes'));
+      const result = await GR.listarComprobantes(adminKey(LIST_PURPOSE));
       history = Array.isArray(result.data?.comprobantes) ? result.data.comprobantes : [];
       historyLoaded = true;
       renderHistory();

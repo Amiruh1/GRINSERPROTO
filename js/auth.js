@@ -6,7 +6,9 @@
   const GR = window.GR;
   // 'tecnico' y 'distribuidor' compran en la tienda con sus propios precios; solo el
   // administrador los asigna (el registro público siempre crea cuentas de cliente).
-  GR.ROLES = { admin: 'Administrador', cliente: 'Cliente', tecnico: 'Técnico', distribuidor: 'Distribuidor' };
+  GR.ROLES = { admin: 'Administrador', cliente: 'Cliente', tecnico: 'Técnico', distribuidor: 'Distribuidor', contador: 'Contador' };
+  // Cuentas que entran al panel de empresa. El contador solo ve y descarga lo relacionado con SUNAT.
+  GR.panelRole = (user) => Boolean(user && (user.rol === 'admin' || user.rol === 'contador'));
   const norm = (e) => String(e || '').trim().toLowerCase();
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   const REMOTE_PASSWORD_ITERATIONS = 120000;
@@ -116,7 +118,7 @@
     const user = GR.getUsers().find((item) => item.email === norm(email));
     if (!user || (await hash(user.salt, password || '')) !== user.pass) throw new Error('Correo o contraseña incorrectos.');
     if (!user.activo) throw new Error('Tu cuenta está desactivada. Comunícate con Grinser.');
-    if (modo === 'empresa' && user.rol !== 'admin') throw new Error('Esta cuenta no tiene acceso al panel de empresa.');
+    if (modo === 'empresa' && !GR.panelRole(user)) throw new Error('Esta cuenta no tiene acceso al panel de empresa.');
     return startSession(user);
   }
 
@@ -166,7 +168,7 @@
       if (!user) throw error;
     }
     if (!user) throw new Error('Correo o contraseña incorrectos.');
-    if (modo === 'empresa' && user.rol !== 'admin') throw new Error('Esta cuenta no tiene acceso al panel de empresa.');
+    if (modo === 'empresa' && !GR.panelRole(user)) throw new Error('Esta cuenta no tiene acceso al panel de empresa.');
     return startSession(rememberRemoteUser(user));
   };
 
@@ -214,7 +216,7 @@
     const result = await GR.confirmPasswordResetInSheets({ email: norm(email), code: String(code).trim(), ...verifier });
     if (!result.data || !result.data.user) throw new Error('No se pudo cambiar la contraseña.');
     const user = { ...result.data.user, sessionToken: result.data.sessionToken, ...(result.data.profile || {}) };
-    if (modo === 'empresa' && user.rol !== 'admin') {
+    if (modo === 'empresa' && !GR.panelRole(user)) {
       GR.revokeSessionInSheets(user.sessionToken).catch(() => {});
       throw new Error('Tu contraseña se cambió, pero esta cuenta no tiene acceso al panel de empresa.');
     }
@@ -605,8 +607,8 @@
     st.busy = false;
     close();
     GR.toast(message);
-    // El administrador va a su panel; el cliente se queda en la tienda.
-    if (u.rol === 'admin' && !/\/admin(\.html)?$/.test(location.pathname)) { location.href = GR.pagePath('admin.html'); return; }
+    // El administrador y el contador van al panel; el cliente se queda en la tienda.
+    if (GR.panelRole(u) && !/\/admin(\.html)?$/.test(location.pathname)) { location.href = GR.pagePath('admin.html'); return; }
     cb?.(u);
   }
 

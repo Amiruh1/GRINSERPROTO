@@ -11,7 +11,7 @@
   let userRoleFilter = '';
   const USER_ROLE_FILTERS = [
     ['', 'Todos los usuarios', 'users'], ['cliente', 'Clientes', 'user'],
-    ['tecnico', 'Técnicos', 'wrench'], ['distribuidor', 'Distribuidores', 'truck'],
+    ['tecnico', 'Técnicos', 'wrench'], ['distribuidor', 'Distribuidores', 'truck'], ['contador', 'Contadores', 'file'],
   ];
   let ordersLoaded = false;
   let editing = null; // id del producto que se edita (null = nuevo)
@@ -36,7 +36,7 @@
       GR.openAuth('login', { modo: 'empresa', onSuccess: guard });
       return false;
     }
-    if (u.rol !== 'admin') {
+    if (!GR.panelRole(u)) {
       GR.toast('No tienes permisos para ver el panel de empresa.', 'error');
       setTimeout(() => { location.href = GR.appPath('index.html'); }, 900);
       $('#guard').innerHTML = '<p class="muted">Redirigiendo a la tienda…</p>';
@@ -44,7 +44,11 @@
     }
     $('#guard').hidden = true;
     $('#admin').hidden = false;
-    $('#as-user').innerHTML = `<span class="avatar" aria-hidden="true">${GR.esc(u.nombre.trim()[0].toUpperCase())}</span><span class="um-copy"><b>${GR.esc(u.nombre.split(' ')[0])}</b><small>Administrador</small></span>`;
+    const contador = u.rol === 'contador';
+    document.body.classList.toggle('rol-contador', contador);
+    $('#as-user').innerHTML = `<span class="avatar" aria-hidden="true">${GR.esc(u.nombre.trim()[0].toUpperCase())}</span><span class="um-copy"><b>${GR.esc(u.nombre.split(' ')[0])}</b><small>${contador ? 'Contador' : 'Administrador'}</small></span>`;
+    // El contador entra directo a sus comprobantes: no carga productos, ventas ni usuarios.
+    if (contador) { showTab('facturacion'); return true; }
     products = GR.getProducts();
     renderProductCategoryOptions();
     renderAll();
@@ -1398,11 +1402,15 @@
     }
   }
 
+  // Pestañas que ve el contador (lo relacionado con SUNAT).
+  const CONTADOR_TABS = ['facturacion', 'notas-credito', 'notas-debito', 'sunat'];
   function showTab(tab) {
+    if (GR.currentUser()?.rol === 'contador' && !CONTADOR_TABS.includes(tab)) tab = 'facturacion';
     document.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
     document.querySelectorAll('.tab').forEach((section) => { section.hidden = section.id !== `tab-${tab}`; });
     $('#stats').hidden = tab !== 'productos';
     $('#as-title').textContent = ({ productos: 'Catálogo admin', ventas: 'Ventas', categorias: 'Categorías', eventos: 'Eventos', usuarios: 'Usuarios y roles', facturacion: 'Facturación', 'boleta-simple': 'Boleta simple', cotizacion: 'Cotización', 'notas-credito': 'Notas de crédito', 'notas-debito': 'Notas de débito', sunat: 'SUNAT · Enviar comprobantes' })[tab] || 'Panel de empresa';
+    if (tab === 'facturacion' && GR.currentUser()?.rol === 'contador') $('#as-title').textContent = 'Comprobantes emitidos';
     if (tab === 'ventas') {
       if (GR.sheetsConfigured) loadOrders();
       else renderSales();
@@ -1423,7 +1431,7 @@
     guard();
     // Al iniciar sesión, el catálogo se vuelve a pedir con el token y llegan los precios por rol.
     GR.subscribeCatalogUpdates(() => {
-      if (catalogSyncing || !GR.currentUser()) return;
+      if (catalogSyncing || !GR.panelRole(GR.currentUser()) || GR.currentUser().rol === 'contador') return;
       products = GR.getProducts();
       renderProductCategoryOptions();
       renderAll();
