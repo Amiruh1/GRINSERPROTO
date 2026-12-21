@@ -65,7 +65,7 @@
         <section id="tab-productos" class="tab">
           <div class="toolbar">
             <div class="toolbar-search">
-              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto</span><input id="p-q" type="search" placeholder="Buscar producto…"></label>
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto</span><input id="p-q" type="search" placeholder="Buscar producto o modelo (ej. imc2000)…"></label>
               <label class="search search-sm" title="Escribe el modelo de la copiadora, por ejemplo IMC 2000"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar tóner compatible por modelo de copiadora</span><input id="p-compat" type="search" placeholder="Buscar tóner compatible…" autocomplete="off" aria-controls="p-table"></label>
             </div>
             <div class="toolbar-actions">
@@ -279,7 +279,7 @@
             </div>
             <h3 class="bill-section">Productos</h3>
             <div class="bill-product-search">
-              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="bs-prod-q" type="search" placeholder="Busca por nombre, SKU o marca…" autocomplete="off" aria-controls="bs-prod-results"></label>
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="bs-prod-q" type="search" placeholder="Busca por modelo, nombre o SKU (ej. im c2000) y marca los que se lleva…" autocomplete="off" aria-controls="bs-prod-results"></label>
               <div class="bill-roles" role="group" aria-label="Precio según el rol">
                 <button type="button" data-bs-price-role="cliente" aria-pressed="true" aria-label="Precio de cliente" title="Cliente">C</button>
                 <button type="button" data-bs-price-role="tecnico" aria-pressed="false" aria-label="Precio de técnico" title="Técnico">T</button>
@@ -344,7 +344,7 @@
             </div>
             <h3 class="bill-section">Productos</h3>
             <div class="bill-product-search">
-              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="ct-prod-q" type="search" placeholder="Busca por nombre, SKU o marca…" autocomplete="off" aria-controls="ct-prod-results"></label>
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="ct-prod-q" type="search" placeholder="Busca por modelo, nombre o SKU (ej. im c2000) y marca los que cotizas…" autocomplete="off" aria-controls="ct-prod-results"></label>
               <button type="button" class="btn btn-sm" id="ct-line-add"><i data-icon="plus" data-size="15"></i> Agregar línea</button>
               <ul class="bill-prod-results" id="ct-prod-results" hidden></ul>
             </div>
@@ -751,8 +751,9 @@
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
   <script src="../js/data.js?v=20261221-byn-1"></script>
   <script src="../js/auth.js?v=20261220-contador-1"></script>
-  <script src="../js/toner-compatible.js?v=20261218-compatible-1"></script>
-  <script src="../js/admin.js?v=20261221-buscar-1"></script>
+  <script src="../js/toner-compatible.js?v=20261221-modelo-1"></script>
+  <script src="../js/busqueda-productos.js?v=20261221-modelo-1"></script>
+  <script src="../js/admin.js?v=20261221-modelo-1"></script>
   <script src="../js/tipo-cambio.js?v=20261218-moneda-1"></script>
   <script src="../js/migrar-imagenes-datos.js?v=20261219-fotos-2"></script>
   <script src="../js/migrar-imagenes.js?v=20261219-fotos-1"></script>
@@ -762,10 +763,10 @@
   <script src="../js/fichas-tecnicas.js?v=20261221-t3500-1"></script>
   <script src="../js/comprobante-print.js?v=20261221-canon-1"></script>
   <script src="../js/kit-toner.js?v=20261218-kit-3"></script>
-  <script src="../js/boleta-simple.js?v=20261221-buscar-1"></script>
-  <script src="../js/cotizacion.js?v=20261221-buscar-1"></script>
+  <script src="../js/boleta-simple.js?v=20261221-casillas-1"></script>
+  <script src="../js/cotizacion.js?v=20261221-casillas-1"></script>
   <script src="../js/ubigeos.js?v=20261219-guia-1"></script>
-  <script src="../js/facturacion.js?v=20261221-buscar-1"></script>
+  <script src="../js/facturacion.js?v=20261221-casillas-1"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
   <script src="../js/stock-lote.js?v=20261219-stock-1"></script>
 </body>

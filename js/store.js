@@ -119,17 +119,25 @@
 
   // ── Catálogo ───────────────────────────────────────────────────────────
   function filtered() {
-    const q = state.q.trim().toLowerCase();
+    // Búsqueda flexible (js/busqueda-productos.js): «imc2000» encuentra la copiadora, sus tóners y sus repuestos.
+    const q = state.q.trim();
+    const rank = q ? new Map(GR.buscarProductos(q, {
+      limit: Infinity,
+      extra: (p) => `${p.descripcion || ''} ${GR.specsOf(p).map((s) => `${s.nombre} ${s.valor}`).join(' ')}`,
+    }).map((p, i) => [p.id, i])) : null;
     const featuredView = state.cat === 'destacados';
     let list = visible().filter((p) =>
       (featuredView ? p.categoria === 'fotocopiadoras'
         : state.cat === 'todas' || (state.cat === 'ofertas' ? GR.enOferta(p) : p.categoria === state.cat)) &&
-      (!q || `${p.nombre} ${p.marca} ${GR.cat(p.categoria).nombre} ${p.descripcion}`.toLowerCase().includes(q)));
+      (!rank || rank.has(p.id)));
     if (featuredView) list = list.slice(-4);
     if (state.sort === 'precio-asc') list.sort((a, b) => GR.precioFinal(a) - GR.precioFinal(b));
     else if (state.sort === 'precio-desc') list.sort((a, b) => GR.precioFinal(b) - GR.precioFinal(a));
     else if (state.sort === 'nombre') list.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    else list.sort((a, b) => (b.stock > 0) - (a.stock > 0)); // relevancia: primero lo que tiene stock
+    else {
+      if (rank) list.sort((a, b) => rank.get(a.id) - rank.get(b.id)); // lo más parecido a lo buscado primero
+      list.sort((a, b) => (b.stock > 0) - (a.stock > 0)); // relevancia: primero lo que tiene stock
+    }
     return list;
   }
 

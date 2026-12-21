@@ -54,7 +54,7 @@
       if (line.soles != null) setBasePrice(line, cambio.aDolares(line.soles)); // lo escrito en dólares no cambia
     });
     renderLines();
-    if (!$('#ct-prod-results').hidden) renderResults();
+    picker?.refresh();
   }
   const newEnvio = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -97,19 +97,10 @@
     $('#ct-total').innerHTML = `<div><dt>Subtotal</dt><dd>${money(subtotal)}</dd></div><div><dt>IGV 18 %</dt><dd>${money(round2(total - subtotal))}</dd></div><div class="grand"><dt>Total</dt><dd>${money(total)}</dd></div>`;
   }
 
-  const searchProducts = (query) => GR.buscarProductos(query);
-  function renderResults() {
-    const list = $('#ct-prod-results');
-    const query = $('#ct-prod-q').value;
-    const results = searchProducts(query);
-    list.hidden = !query.trim();
-    list.innerHTML = results.length
-      ? results.map((p) => `<li><button type="button" data-ct-add="${GR.esc(p.id)}"><span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span><em>${isUsd() && cambio.valor() ? money(cambio.aDolares(GR.precioPublico(p))) : GR.money(GR.precioPublico(p))}</em></button></li>`).join('')
-      : '<li class="muted bill-prod-empty">No se encontraron productos. Usa «Agregar línea» para escribirlo a mano.</li>';
-  }
-  function addProduct(id) {
-    const product = GR.getProducts().find((p) => p.id === id);
-    if (!product) return;
+  // Búsqueda flexible con casillas (GR.selectorProductos en js/admin.js): se marcan varios y se agregan juntos.
+  let picker;
+  const listPrice = (p) => (isUsd() && cambio.valor() ? money(cambio.aDolares(GR.precioPublico(p))) : GR.money(GR.precioPublico(p)));
+  function lineFor(product) {
     // Ficha técnica: solo las especificaciones generales, en una sola lista (sin la marca, que ya va en el nombre).
     // La garantía no va en la cotización: solo en facturas, boletas y boletas simples.
     const specs = GR.specsOf(product).filter((spec) => !/^marca$/i.test(spec.nombre)).map((spec) => `- ${spec.nombre}: ${spec.valor}`);
@@ -123,13 +114,15 @@
       soles: converts ? soles : null,
       imagenes: product.imagen ? [product.imagen] : [],
     };
+    return line;
+  }
+  function addProducts(products) {
     const only = lines[0];
-    if (lines.length === 1 && !only.descripcion.trim() && only.precio === '' && !only.imagenes.length && !only.uploading) lines = [line];
-    else lines.push(line);
-    $('#ct-prod-q').value = '';
-    $('#ct-prod-results').hidden = true;
+    const replaceBlank = lines.length === 1 && !only.descripcion.trim() && only.precio === '' && !only.imagenes.length && !only.uploading;
+    const added = products.map(lineFor);
+    lines = replaceBlank ? added : [...lines, ...added];
     renderLines();
-    if (isUsd() && !converts) GR.toast('Falta el tipo de cambio: escribe el precio en dólares.');
+    if (isUsd() && !(cambio.valor() > 0)) GR.toast('Falta el tipo de cambio: escribe el precio en dólares.');
   }
 
   // ── Fotos ──
@@ -193,6 +186,7 @@
     field('fecha').value = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
     cambio.reset();
     lines = [newLine()];
+    picker?.reset();
     envio = newEnvio();
     $('#ct-err').hidden = true;
     $('#ct-issued').hidden = true;
@@ -350,14 +344,10 @@
       renderLines();
       [...document.querySelectorAll('#ct-lines .bill-desc')].pop().focus();
     });
-    $('#ct-prod-q').addEventListener('input', renderResults);
-    $('#ct-prod-q').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const [first] = searchProducts(e.target.value);
-        if (first) addProduct(first.id);
-      }
-      if (e.key === 'Escape') { e.target.value = ''; $('#ct-prod-results').hidden = true; }
+    picker = GR.selectorProductos({
+      input: $('#ct-prod-q'), list: $('#ct-prod-results'), add: addProducts, price: listPrice,
+      search: (query) => GR.buscarProductos(query, { limit: 15 }),
+      empty: 'No se encontraron productos. Usa «Agregar línea» para escribirlo a mano.',
     });
     $('#ct-clear').addEventListener('click', () => { if (confirm('¿Limpiar el formulario?')) clearForm(); });
     $('#ct-refresh').addEventListener('click', () => loadHistory(true));
@@ -387,12 +377,10 @@
     $('#ct-lines').addEventListener('change', (e) => { if (e.target.matches('[data-ct-photo]')) addPhoto(lineOf(e.target), e.target.files[0]); });
 
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.bill-product-search')) $('#ct-prod-results').hidden = true;
       const button = e.target.closest('button');
       if (!button) return;
       const data = button.dataset;
       const quote = (id) => history.find((item) => item.id === id);
-      if (data.ctAdd) addProduct(data.ctAdd);
       if (data.ctPhotoRemove) { lineOf(button).imagenes.splice(Number(data.ctPhotoRemove), 1); renderLines(); }
       if ('ctRemove' in data && lines.length > 1) { lines.splice(lines.indexOf(lineOf(button)), 1); renderLines(); }
       if ('ctDiscountOpen' in data) {

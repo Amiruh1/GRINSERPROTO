@@ -40,6 +40,9 @@
     return { models, brand, serie, color };
   }
 
+  /** Modelos con serie que aparecen en un texto, ya completos: «CHIP IMC 2000/2500» → ['IM C2000', 'IM C2500']. */
+  GR.modelosEnTexto = (text) => parse(text).models.filter((m) => m.serie).map((m) => label(m));
+
   const sameSerie = (wanted, model) => !wanted.serie || !model.serie || wanted.serie === model.serie;
   const label = (m) => `${m.serie ? `${m.serie === 'BIZHUB' ? 'Bizhub' : m.serie} ` : ''}${m.color ? 'C' : ''}${m.numero}${m.sufijo.replace(/I/g, 'i')}`;
 

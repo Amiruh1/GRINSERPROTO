@@ -9,7 +9,7 @@
       <a href="${GR.appPath('index.html')}" class="brand"><img src="${GR.assetPath('img/logo-grinser1-azul.webp')}" alt="Grinser SAC – Grupo Innova Service" width="168" height="53"></a>
       <form class="hdr-search" role="search" action="${GR.pagePath('productos.html')}" method="get">
         <label for="q" class="sr-only">Buscar productos</label>
-        <input id="q" name="q" type="search" placeholder="Buscar por producto o marca…" autocomplete="off">
+        <input id="q" name="q" type="search" placeholder="Buscar producto, marca o modelo (ej. imc 2000)…" autocomplete="off">
         <button type="submit" aria-label="Buscar">${GR.icon('search', 18)}</button>
       </form>
       <details class="lang-menu">

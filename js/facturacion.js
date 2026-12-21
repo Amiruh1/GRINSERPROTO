@@ -163,58 +163,24 @@
     priceRole = next;
     syncPriceRole();
     renderLines();
-    if ($('#b-prod-q').value.trim()) renderProductResults();
+    picker?.refresh();
     if (kept) GR.toast(`Se mantuvo el precio modificado de ${kept} producto${kept === 1 ? '' : 's'}.`);
   }
 
   // ── Productos que se lleva ──
-  // Búsqueda flexible: «im c6000», «c6000» o «ricoh imc 6000» encuentran «RICOH IM C6000».
-  const searchProducts = (query) => GR.buscarProductos(query, { limit: 15, soloActivos: false });
-  // Productos marcados con la casilla (se mantienen aunque cambies la búsqueda, hasta «Agregar»).
-  let picked = [];
-
-  function renderProductResults() {
-    const query = $('#b-prod-q').value;
-    const results = searchProducts(query);
-    const list = $('#b-prod-results');
-    list.hidden = !query.trim() && !picked.length;
-    const count = picked.length;
-    list.innerHTML = (results.length
-      ? results.map((p) => `<li><label class="bill-prod-opt${picked.includes(p.id) ? ' on' : ''}">
-          <input type="checkbox" data-bill-pick="${GR.esc(p.id)}"${picked.includes(p.id) ? ' checked' : ''} aria-label="Seleccionar ${GR.esc(p.nombre)}">
-          <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
-          <em>${usd.money(priceFor(p))}</em></label></li>`).join('')
-      : query.trim() ? '<li class="muted bill-prod-empty">No hay productos parecidos. Usa «Línea libre» para escribirlo.</li>' : '')
-      + `<li class="bill-prod-foot">
-          <span>${count ? `${count} seleccionado${count === 1 ? '' : 's'}` : 'Marca los productos que se lleva'}</span>
-          ${count ? '<button type="button" class="btn btn-sm" data-bill-pick-clear>Quitar selección</button>' : ''}
-          <button type="button" class="btn btn-sm btn-primary" data-bill-add-picked${count ? '' : ' disabled'}>Agregar${count ? ` ${count}` : ''}</button>
-        </li>`;
-  }
-
-  function togglePick(id, on) {
-    picked = on ? [...new Set([...picked, id])] : picked.filter((item) => item !== id);
-    renderProductResults();
-  }
-
-  function addProducts(ids) {
-    const catalog = GR.getProducts();
+  // Búsqueda flexible con casillas (GR.selectorProductos en js/admin.js): se marcan varios y se agregan juntos.
+  let picker;
+  function addProducts(products) {
     const noStock = [];
-    ids.forEach((id) => {
-      const p = catalog.find((item) => item.id === id);
-      if (!p) return;
-      const existing = lines.find((line) => line.productId === id);
+    products.forEach((p) => {
+      const existing = lines.find((line) => line.productId === p.id);
       if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
       else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, garantia: GR.garantiaDe(p), cantidad: 1, precio: priceFor(p), unidad: 'NIU' });
       if (Number(p.stock) <= 0) noStock.push(p.nombre);
     });
     if (noStock.length) GR.toast(noStock.length === 1 ? `«${noStock[0]}» figura sin stock en el catálogo.` : `${noStock.length} productos figuran sin stock en el catálogo.`, 'error');
-    picked = [];
-    $('#b-prod-q').value = '';
-    $('#b-prod-results').hidden = true;
     renderLines();
   }
-  const addProduct = (id) => addProducts([id]);
 
   function addFreeLine() {
     lines.push({ key: GR.uid('ln'), productId: '', codigo: '', descripcion: '', cantidad: 1, precio: '', unidad: type === 'boleta' || type === 'factura' ? 'ZZ' : 'NIU' });
@@ -779,7 +745,7 @@
       guide.forEach(([name, value]) => { field(name).value = value; });
     }
     lines = [];
-    picked = [];
+    picker?.reset();
     kit.reset();
     priceRole = 'cliente';
     syncPriceRole();
@@ -1353,22 +1319,11 @@
       if (order && (!lines.length || confirm('¿Reemplazar los productos y el cliente con los datos de este pedido?'))) fillFromOrder(order, type);
     });
 
-    $('#b-prod-q').addEventListener('input', renderProductResults);
-    $('#b-prod-q').addEventListener('focus', () => { if (picked.length || $('#b-prod-q').value.trim()) renderProductResults(); });
-    $('#b-prod-q').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        // Con productos marcados, Enter los agrega todos; sin marcar, agrega el primero de la lista.
-        if (picked.length) addProducts(picked);
-        else {
-          const first = searchProducts(e.target.value)[0];
-          if (first) addProduct(first.id);
-        }
-      }
-      if (e.key === 'Escape') { e.target.value = ''; $('#b-prod-results').hidden = true; }
-    });
-    $('#b-prod-results').addEventListener('change', (e) => {
-      if (e.target.dataset.billPick) togglePick(e.target.dataset.billPick, e.target.checked);
+    picker = GR.selectorProductos({
+      input: $('#b-prod-q'), list: $('#b-prod-results'), add: addProducts,
+      search: (query) => GR.buscarProductos(query, { limit: 15, soloActivos: false }),
+      price: (p) => usd.money(priceFor(p)),
+      empty: 'No hay productos parecidos. Usa «Línea libre» para escribirlo.',
     });
     $('#b-line-free').addEventListener('click', addFreeLine);
 
@@ -1403,14 +1358,9 @@
 
     document.addEventListener('click', (e) => {
       const t = e.target.closest('button');
-      if (!t) {
-        if (!e.target.closest('.bill-product-search')) $('#b-prod-results').hidden = true;
-        return;
-      }
+      if (!t) return;
       if (t.dataset.priceRole) setPriceRole(t.dataset.priceRole);
-      if (t.hasAttribute('data-bill-add-picked') && picked.length) addProducts(picked);
       if (t.dataset.clientPick) pickClient(t.dataset.clientPick);
-      if (t.hasAttribute('data-bill-pick-clear')) { picked = []; renderProductResults(); $('#b-prod-q').focus(); }
       if (t.dataset.lineRemove) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       if (t.dataset.billStatus) refreshStatus(t.dataset.billStatus, t);
       if (t.dataset.sunatSend) refreshStatus(t.dataset.sunatSend, t);

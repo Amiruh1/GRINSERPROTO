@@ -204,11 +204,12 @@
   let productPage = 1;
 
   function renderProducts() {
-    const q = $('#p-q').value.trim().toLowerCase();
+    const q = $('#p-q').value.trim();
     const model = $('#p-compat').value.trim();
     const compat = model ? GR.tonersCompatibles(products, model) : null;
-    const list = products.filter((p) => (!compat || compat.modelos.has(p.id))
-      && (!q || `${p.nombre} ${p.marca} ${GR.cat(p.categoria).nombre}`.toLowerCase().includes(q)));
+    // Búsqueda flexible: «imc2000» muestra la copiadora, sus tóners y luego los repuestos, en ese orden.
+    const found = q ? GR.buscarProductos(q, { limit: Infinity, soloActivos: false, productos: products }) : products;
+    const list = found.filter((p) => !compat || compat.modelos.has(p.id));
     const compatCell = (p) => {
       const names = compat ? compat.modelos.get(p.id) : [];
       return names.length ? `<small class="compat-models">Compatible con ${GR.esc(names.join(', '))}</small>` : '';
@@ -427,67 +428,76 @@
   /** Garantía del producto para una línea nueva. */
   GR.garantiaDe = (product) => String((product && product.garantia) || '').trim();
 
-  // ── Búsqueda flexible de productos (facturación, boleta simple, cotización) ──
-  // Encuentra «RICOH IM C6000» escribiendo «im c6000», «c6000», «imc 6000» o «ricoh imc6000»:
-  // se ignoran espacios, guiones, tildes y mayúsculas, y «IM C2000/6000» también cuenta como «C6000».
-  const STOP_WORDS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'para', 'y', 'con', 'en']);
-  const plainSearch = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const compact = (text) => text.replace(/[^a-z0-9]/g, '');
-  /** «im c2000/6000» → «c2000 c6000»; «mp c3003/6003» → «c3003 c6003». */
-  function expandModels(text) {
-    const extra = [];
-    text.replace(/([a-z]+)\s?(\d{3,})((?:\s?\/\s?[a-z]?\d{3,})+)/g, (_, prefix, first, rest) => {
-      extra.push(prefix + first);
-      rest.split('/').map((part) => part.trim()).filter(Boolean)
-        .forEach((part) => extra.push(/^\d/.test(part) ? prefix + part : part));
-      return '';
-    });
-    return extra.join(' ');
-  }
-  const searchIndex = new WeakMap();
-  function indexOf(product) {
-    let entry = searchIndex.get(product);
-    const source = [product.nombre, product.sku, product.marca, product.id].filter((value) => value != null && value !== '').join(' ');
-    if (!entry || entry.source !== source) {
-      const text = plainSearch(source);
-      const name = plainSearch(product.nombre);
-      entry = { source, words: text, all: compact(`${text} ${expandModels(text)}`), name: compact(name) };
-      searchIndex.set(product, entry);
-    }
-    return entry;
-  }
+  // La búsqueda flexible (GR.buscarProductos) está en js/busqueda-productos.js: la usan el panel y la tienda.
+
   /**
-   * Productos que coinciden con lo escrito, los mejores primero. Cada palabra buscada debe aparecer
-   * (sin importar espacios); si ninguno las tiene todas, se muestran los que tienen la mayoría.
+   * Buscador de productos con casillas: se marcan varios (aunque se cambie lo buscado) y se agregan juntos.
+   * Enter agrega los marcados o, si no hay ninguno, el primero de la lista.
+   * opts: input, list (ul), search(query) → productos, price(product) → texto, add(productos), empty (texto sin resultados).
    */
-  GR.buscarProductos = (query, { limit = 8, soloActivos = true } = {}) => {
-    const q = plainSearch(query).trim();
-    if (!q) return [];
-    let tokens = q.split(/[^a-z0-9]+/).filter(Boolean);
-    const meaningful = tokens.filter((token) => !STOP_WORDS.has(token));
-    if (meaningful.length) tokens = meaningful;
-    if (!tokens.length) return [];
-    const whole = compact(q);
-    const scored = [];
-    GR.getProducts().forEach((product) => {
-      if (soloActivos && product.activo === false) return;
-      const entry = indexOf(product);
-      const hits = tokens.filter((token) => entry.all.includes(token));
-      if (!hits.length) return;
-      // Los números de modelo (6000, c3000…) son lo que más distingue: deben estar sí o sí.
-      const missingNumber = tokens.some((token) => /\d/.test(token) && !hits.includes(token));
-      if (missingNumber && tokens.length > 1) return;
-      let score = hits.length * 10;
-      if (entry.name.includes(whole)) score += 25;
-      else if (entry.all.includes(whole)) score += 15;
-      if (entry.name.startsWith(whole)) score += 10;
-      hits.forEach((token) => { if (new RegExp(`(^|[^a-z0-9])${token}`).test(entry.words)) score += 2; });
-      scored.push({ product, hits: hits.length, score, length: entry.name.length });
+  GR.selectorProductos = ({ input, list, search, price, add, empty }) => {
+    let picked = [];
+    const box = input.closest('.bill-product-search') || list.parentElement;
+    function render() {
+      const query = input.value;
+      const results = query.trim() ? search(query) : [];
+      list.hidden = !query.trim() && !picked.length;
+      const count = picked.length;
+      list.innerHTML = (results.length
+        ? results.map((p) => {
+          const on = picked.includes(p.id);
+          return `<li><label class="bill-prod-opt${on ? ' on' : ''}">
+            <input type="checkbox" data-pick="${GR.esc(p.id)}"${on ? ' checked' : ''} aria-label="Seleccionar ${GR.esc(p.nombre)}">
+            <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
+            <em>${price(p)}</em></label></li>`;
+        }).join('')
+        : query.trim() ? `<li class="muted bill-prod-empty">${GR.esc(empty)}</li>` : '')
+        + `<li class="bill-prod-foot">
+            <span>${count ? `${count} seleccionado${count === 1 ? '' : 's'}` : 'Marca los productos y agrégalos juntos'}</span>
+            ${count ? '<button type="button" class="btn btn-sm" data-pick-clear>Quitar selección</button>' : ''}
+            <button type="button" class="btn btn-sm btn-primary" data-pick-add${count ? '' : ' disabled'}>Agregar${count ? ` ${count}` : ''}</button>
+          </li>`;
+    }
+    function addIds(ids) {
+      const catalog = GR.getProducts();
+      const products = ids.map((id) => catalog.find((p) => p.id === id)).filter(Boolean);
+      picked = [];
+      input.value = '';
+      list.hidden = true;
+      if (products.length) add(products);
+    }
+    input.addEventListener('input', render);
+    input.addEventListener('focus', () => { if (picked.length || input.value.trim()) render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (picked.length) addIds(picked);
+        else {
+          const [first] = search(input.value);
+          if (first) addIds([first.id]);
+        }
+      }
+      if (e.key === 'Escape') { input.value = ''; list.hidden = true; }
     });
-    const complete = scored.filter((item) => item.hits === tokens.length);
-    // Si nada tiene todas las palabras, se aceptan los que tienen al menos la mitad (p. ej. una palabra mal escrita).
-    const pool = complete.length ? complete : scored.filter((item) => item.hits >= Math.ceil(tokens.length / 2));
-    return pool.sort((a, b) => b.score - a.score || a.length - b.length).slice(0, limit).map((item) => item.product);
+    list.addEventListener('change', (e) => {
+      const id = e.target.dataset.pick;
+      if (!id) return;
+      picked = e.target.checked ? [...new Set([...picked, id])] : picked.filter((item) => item !== id);
+      render();
+    });
+    list.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      if (button.hasAttribute('data-pick-add') && picked.length) addIds(picked);
+      if (button.hasAttribute('data-pick-clear')) { picked = []; render(); input.focus(); }
+    });
+    // composedPath: el botón pulsado puede haberse redibujado ya y no estar dentro de la lista.
+    document.addEventListener('click', (e) => { if (!e.composedPath().includes(box)) list.hidden = true; });
+    return {
+      /** Vuelve a dibujar la lista si está abierta (p. ej. al cambiar la moneda o la lista de precios). */
+      refresh() { if (!list.hidden) render(); },
+      reset() { picked = []; input.value = ''; list.hidden = true; },
+    };
   };
   const SPEC_GROUPS = ['Información del producto', 'Impresión', 'Copiado', 'Escaneo', 'Conectividad', 'Consumibles', 'Papel', 'Características físicas', 'Compatibilidad'];
   const CATEGORY_DEFAULT_SPECS = {

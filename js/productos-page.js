@@ -20,9 +20,25 @@
     return list;
   };
 
+  // Búsqueda flexible (js/busqueda-productos.js): «imc2000», «im c 2000» o «Ricoh IMC 2000» encuentran la copiadora,
+  // sus tóners compatibles y sus repuestos, en ese orden. Se calcula una vez por texto buscado.
+  let searchCache = { q: null, total: -1, rank: null };
+  function searchRank() {
+    const q = state.q.trim();
+    const total = GR.getProducts().length; // si llega el catálogo de la hoja, se vuelve a buscar
+    if (searchCache.q !== q || searchCache.total !== total) {
+      const found = q ? GR.buscarProductos(q, {
+        limit: Infinity,
+        extra: (product) => `${product.descripcion || ''} ${GR.specsOf(product).map((s) => `${s.nombre} ${s.valor}`).join(' ')}`,
+      }) : [];
+      searchCache = { q, total, rank: q ? new Map(found.map((product, i) => [product.id, i])) : null };
+    }
+    return searchCache.rank;
+  }
+
   // Filtra todo menos la sección indicada (así cada sección muestra cuántos productos quedarían).
   function filtered(except = '') {
-    const q = norm(state.q.trim());
+    const rank = searchRank();
     const min = state.min === '' ? null : Number(state.min);
     const max = state.max === '' ? null : Number(state.max);
     return visibleProducts().filter((product) => {
@@ -39,10 +55,7 @@
         if (except === `spec:${name}` || !values.size) continue;
         if (!specs.some((spec) => norm(spec.nombre) === name && values.has(spec.valor))) return false;
       }
-      if (q) {
-        const text = norm(`${product.nombre} ${product.marca} ${product.sku || ''} ${GR.cat(product.categoria).nombre} ${product.descripcion} ${specs.map((s) => `${s.nombre} ${s.valor}`).join(' ')}`);
-        if (!q.split(/\s+/).every((word) => text.includes(word))) return false;
-      }
+      if (rank && !rank.has(product.id)) return false;
       return true;
     });
   }
@@ -53,6 +66,7 @@
     else if (state.sort === 'precio-desc') items.sort((a, b) => GR.precioFinal(b) - GR.precioFinal(a));
     else if (state.sort === 'nombre') items.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     else if (state.sort === 'descuento') items.sort((a, b) => (1 - GR.precioFinal(b) / b.precio) - (1 - GR.precioFinal(a) / a.precio));
+    else if (searchRank()) items.sort((a, b) => searchRank().get(a.id) - searchRank().get(b.id)); // lo más parecido a lo buscado primero
     else items.reverse(); // los últimos agregados en la hoja aparecen primero
     return items.sort((a, b) => (b.stock > 0) - (a.stock > 0));
   }

@@ -74,7 +74,7 @@
     priceRole = next;
     syncPriceRole();
     renderLines();
-    if ($('#bs-prod-q').value.trim()) renderProductResults();
+    picker?.refresh();
     if (kept) GR.toast(`Se mantuvo el precio modificado de ${kept} producto${kept === 1 ? '' : 's'}.`);
   }
 
@@ -99,37 +99,35 @@
     $('#bs-total').innerHTML = `${usd.fila()}<div class="grand"><dt>Total a pagar</dt><dd>${GR.money(grandTotal())}</dd></div>`;
   }
 
-  const searchProducts = (query) => GR.buscarProductos(query);
+  // Búsqueda flexible con casillas (GR.selectorProductos en js/admin.js): se marcan varios y se agregan juntos.
+  let picker;
 
-  function renderProductResults() {
-    const results = searchProducts($('#bs-prod-q').value);
-    const list = $('#bs-prod-results');
-    list.hidden = !$('#bs-prod-q').value.trim();
-    list.innerHTML = results.length
-      ? results.map((p) => `<li><button type="button" role="option" data-bs-prod-add="${GR.esc(p.id)}">
-          <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
-          <em>${usd.money(priceFor(p))}</em></button></li>`).join('')
-      : '<li class="muted bill-prod-empty">No se encontraron productos. Usa «Línea libre / servicio» para escribir una descripción.</li>';
-  }
-
-  function addProduct(id) {
-    const product = GR.getProducts().find((p) => p.id === id);
-    if (!product) return;
-    if (product.activo === false) return GR.toast('Este producto no está activo en el catálogo.', 'error');
-    const existing = lines.find((line) => line.productId === id);
-    if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
-    else lines.push({
-      key: GR.uid('ln'),
-      productId: product.id,
-      descripcion: product.nombre,
-      garantia: GR.garantiaDe(product),
-      unidad: 'NIU',
-      cantidad: 1,
-      precio: priceFor(product),
+  function addProducts(products) {
+    const noStock = [];
+    let inactive = 0;
+    products.forEach((product) => {
+      if (product.activo === false) { inactive += 1; return; }
+      const existing = lines.find((line) => line.productId === product.id);
+      if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
+      else {
+        const line = {
+          key: GR.uid('ln'),
+          productId: product.id,
+          descripcion: product.nombre,
+          garantia: GR.garantiaDe(product),
+          unidad: 'NIU',
+          cantidad: 1,
+          precio: priceFor(product),
+        };
+        // La primera línea vacía del formulario se reemplaza en vez de quedar en blanco.
+        const blank = lines.findIndex((item) => !item.productId && !String(item.descripcion || '').trim() && (item.precio === '' || item.precio == null));
+        if (blank >= 0) lines.splice(blank, 1, line);
+        else lines.push(line);
+      }
+      if (Number(product.stock) <= 0) noStock.push(product.nombre);
     });
-    if (Number(product.stock) <= 0) GR.toast(`«${product.nombre}» figura sin stock en el catálogo.`, 'error');
-    $('#bs-prod-q').value = '';
-    $('#bs-prod-results').hidden = true;
+    if (inactive) GR.toast(inactive === 1 ? 'Un producto no está activo en el catálogo y no se agregó.' : `${inactive} productos no están activos en el catálogo y no se agregaron.`, 'error');
+    else if (noStock.length) GR.toast(noStock.length === 1 ? `«${noStock[0]}» figura sin stock en el catálogo.` : `${noStock.length} productos figuran sin stock en el catálogo.`, 'error');
     renderLines();
   }
 
@@ -173,6 +171,7 @@
     field('serie').value = serie || 'BS';
     field('fecha').value = today();
     lines = [newLine()];
+    picker?.reset();
     kit.reset();
     priceRole = 'cliente';
     syncPriceRole();
@@ -349,14 +348,11 @@
     $('#bs-doc-search').addEventListener('click', searchClient);
     $('#bs-line-add').addEventListener('click', () => { lines.push(newLine()); renderLines(); });
     $('#bs-line-free').addEventListener('click', addFreeLine);
-    $('#bs-prod-q').addEventListener('input', renderProductResults);
-    $('#bs-prod-q').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const first = searchProducts(e.target.value)[0];
-        if (first) addProduct(first.id);
-      }
-      if (e.key === 'Escape') { e.target.value = ''; $('#bs-prod-results').hidden = true; }
+    picker = GR.selectorProductos({
+      input: $('#bs-prod-q'), list: $('#bs-prod-results'), add: addProducts,
+      search: (query) => GR.buscarProductos(query, { limit: 15 }),
+      price: (p) => usd.money(priceFor(p)),
+      empty: 'No se encontraron productos. Usa «Línea libre / servicio» para escribir una descripción.',
     });
     $('#bs-clear').addEventListener('click', () => { if (confirm('¿Limpiar el formulario?')) clearForm(); });
     $('#bs-refresh').addEventListener('click', () => loadHistory(true));
@@ -376,12 +372,8 @@
 
     document.addEventListener('click', (e) => {
       const t = e.target.closest('button');
-      if (!t) {
-        if (!e.target.closest('.bill-product-search')) $('#bs-prod-results').hidden = true;
-        return;
-      }
+      if (!t) return;
       if (t.dataset.bsPriceRole) setPriceRole(t.dataset.bsPriceRole);
-      if (t.dataset.bsProdAdd) addProduct(t.dataset.bsProdAdd);
       if (t.dataset.lineRemove && t.closest('#bs-lines')) {
         if (lines.length > 1) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       }
