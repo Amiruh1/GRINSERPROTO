@@ -2,7 +2,7 @@
    Grinser · representación impresa de boletas, facturas, notas y guías
    GR.imprimirComprobante(doc) abre el comprobante con el diseño de Grinser
    en una ventana nueva y lanza la impresión (desde ahí se guarda como PDF).
-   Datos de la empresa: EMISOR (abajo). Cuentas: js/pagos-config.js.
+   Datos de la empresa: EMISOR (abajo). La cotización usa las cuentas de js/pagos-config.js.
    ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -217,87 +217,217 @@ ${opts.pdf ? '' : `<script>
 </body></html>`;
   }
 
-  // ── Cotización: propuesta de precios (no es comprobante, no va a SUNAT) ──
+  /** Cuentas de la cotización: las mismas del checkout (js/pagos-config.js), agrupadas por banco y con su titular. */
+  function quoteBankRows() {
+    const methods = ((window.GRINSER_PAGOS || {}).metodos || []).filter((m) => m.tipo === 'banco');
+    const banks = new Map();
+    methods.forEach((m) => (m.cuentas || []).forEach((c) => {
+      if (!banks.has(c.banco)) banks.set(c.banco, { logo: c.logo, lineas: [] });
+      banks.get(c.banco).lineas.push({ moneda: m.moneda === 'USD' ? 'DÓLARES' : 'SOLES', cuenta: c.cuenta, cci: c.cci });
+    }));
+    if (!banks.size) return bankRows();
+    const holders = [...new Set(methods.map((m) => m.titular).filter(Boolean))].join(' / ');
+    return `<div class="banks">${holders ? `<div class="holder">Titular: <b>${esc(holders)}</b></div>` : ''}${[...banks].map(([banco, b]) => `
+      <div class="bank">
+        <div class="bank-logo">${b.logo ? `<img src="${esc(abs(b.logo))}" alt="${esc(banco)}">` : `<span>${esc(banco)}</span>`}</div>
+        <div class="bank-lines">${b.lineas.map((l) => `<div><em>${l.moneda}</em><span>Cta. Cte.: <b>${esc(l.cuenta)}</b></span><span>CCI: <b>${esc(l.cci)}</b></span></div>`).join('')}</div>
+      </div>`).join('')}</div>`;
+  }
+
+  /** Descripción de una línea: 1.ª línea = título; «- Nombre: valor» = especificación; el resto, texto. */
+  function quoteText(descripcion) {
+    const [title, ...rest] = String(descripcion || '').split('\n');
+    const specs = [];
+    const notes = [];
+    let heading = '';
+    rest.forEach((line) => {
+      const text = line.trim();
+      if (!text) return;
+      const spec = text.match(/^[-•*]\s*([^:]{1,60}):\s*(.+)$/);
+      if (spec) { if (!/^garant[ií]a$/i.test(spec[1].trim())) specs.push([spec[1].trim(), spec[2].trim()]); } // la garantía no se imprime en la cotización
+      else if (/:$/.test(text) && !specs.length) heading = text.slice(0, -1);
+      else notes.push(text.replace(/^[-•*]\s*/, ''));
+    });
+    return { title: title.trim(), heading: heading || 'Especificaciones generales', specs, notes };
+  }
+
+  // ── Cotización: propuesta comercial (no es comprobante, no va a SUNAT) ──
+  // Formato de propuesta de equipos: encabezado de la empresa, cliente y asesor, cada equipo con su foto y
+  // su ficha, resumen de importes, condiciones comerciales, cuentas para el depósito y aceptación del cliente.
   function buildQuote(doc, opts = {}) {
     const cliente = doc.cliente || {};
     const vendedor = doc.vendedor || {};
     const usd = doc.moneda === 'USD';
     const symbol = usd ? 'US$' : 'S/';
-    const rows = (doc.items || []).map((item, index) => {
-      const [title, ...details] = String(item.descripcion || '').split('\n');
-      const photos = (item.imagenes || []).map((src) => `<img src="${esc(abs(src))}" alt="" crossorigin="anonymous">`).join('');
-      return `<tr>
-        <td class="c">${index + 1}</td>
-        <td><div class="item"><div class="text"><b>${esc(title)}</b>${details.length ? `<p>${esc(details.join('\n'))}</p>` : ''}</div>${photos ? `<div class="photos">${photos}</div>` : ''}</div></td>
-        <td class="c">${esc(UNITS[item.unidad] || item.unidad || 'UN')}</td>
-        <td class="r">${num(item.cantidad)}</td><td class="r">${Number(item.descuento) > 0 ? `<s>${num(item.precio_lista)}</s><em>Dscto. ${Number(item.descuento)} %</em>` : ''}${num(item.precio)}</td><td class="r">${num(item.total)}</td>
-      </tr>`;
+    const money = (value) => `${symbol} ${num(value)}`;
+    const docLabel = String(cliente.numero || '').length === 8 ? 'DNI' : 'RUC';
+    const row = (label, value) => (value ? `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>` : '');
+    const products = typeof GR.getProducts === 'function' ? GR.getProducts() : [];
+    const renderItems = () => (doc.items || []).map((item, index) => {
+      const { title, heading, specs, notes } = quoteText(item.descripcion);
+      const [photo, ...more] = item.imagenes || [];
+      const discount = Number(item.descuento) > 0;
+      const toners = tonersFor(products.find((p) => p.id === item.productId));
+      return `<section class="qitem">
+        <header>
+          <span class="n">${String(index + 1).padStart(2, '0')}</span>
+          <h3>${esc(title)}</h3>
+          <div class="price">
+            <small>${num(item.cantidad)} ${esc(UNITS[item.unidad] || item.unidad || 'UN')} × ${discount ? `<s>${money(item.precio_lista)}</s> ` : ''}${money(item.precio)}${discount ? ` <em>-${Number(item.descuento)} %</em>` : ''}</small>
+            <b>${money(item.total)}</b>
+          </div>
+        </header>
+        <div class="body">
+          <div class="info">
+            ${notes.length ? `<p>${esc(notes.join('\n'))}</p>` : ''}
+            ${specs.length ? `<h4>${esc(heading)}</h4><table class="specs">${specs.map(([name, value]) => `<tr><th>${esc(name)}</th><td>${esc(value)}</td></tr>`).join('')}</table>` : ''}
+          </div>
+          ${photo || toners.length ? `<div class="visual">
+            ${photo ? `<div class="photo"><img src="${esc(abs(photo))}" alt="" crossorigin="anonymous">${more.map((src) => `<img class="more" src="${esc(abs(src))}" alt="" crossorigin="anonymous">`).join('')}</div>` : ''}
+            ${toners.length ? `<div class="toners">${tonerImages(toners).map((src) => `<img src="${esc(abs(src))}" alt="Tóner" crossorigin="anonymous">`).join('')}</div>` : ''}
+          </div>` : ''}
+        </div>
+      </section>`;
     }).join('');
+    // Tóner en cartucho del catálogo compatible con la copiadora (js/toner-compatible.js), en orden de color.
+    const COLOR_ORDER = ['negro', 'cyan', 'cian', 'magenta', 'amarillo'];
+    const colorRank = (p) => { const i = COLOR_ORDER.findIndex((c) => new RegExp(c, 'i').test(p.nombre)); return i < 0 ? 0 : i; };
+    const tonersFor = (product) => {
+      if (!product || product.categoria !== 'fotocopiadoras' || typeof GR.tonersCompatibles !== 'function') return [];
+      const found = GR.tonersCompatibles(products, product.nombre);
+      if (!found.exacto) return [];
+      return products.filter((p) => found.modelos.has(p.id) && p.activo !== false && p.imagen
+        && GR.specsOf(p).some((spec) => /^tipo de producto$/i.test(spec.nombre) && /cartucho/i.test(spec.valor)))
+        .sort((a, b) => colorRank(a) - colorRank(b)).slice(0, 4);
+    };
+    // Cartuchos acostados, uno debajo de otro (como en las listas de precios). Juego de 4 colores: una sola foto.
+    const TONER_HORIZONTAL = { 'img/toner/ricoh/6210d/6210d.webp': 'img/toner/ricoh/6210d/6210d-horizontal.webp' };
+    // Juegos de 4 colores de Canon, por carpeta del tóner (fotos de las listas de precios de la empresa).
+    const TONER_JUEGO = {
+      'img/toner/canon/gpr58/': 'img/toner/canon/gpr58/gpr58-juego.webp',
+      'img/toner/canon/gpr55/': 'img/toner/canon/gpr55/gpr55-juego.webp',
+      'img/toner/canon/gpr53/': 'img/toner/canon/gpr55/gpr55-juego.webp',
+    };
+    const tonerImages = (toners) => {
+      if (toners.length === 4 && /ricoh/i.test(toners[0].marca || '')) return ['img/toner/ricoh/juego-color-horizontal.webp'];
+      const juego = toners.length === 4 && TONER_JUEGO[String(toners[0].imagen).replace(/[^/]+$/, '')];
+      return juego ? [juego] : [...new Set(toners.map((t) => TONER_HORIZONTAL[t.imagen] || t.imagen))];
+    };
+    // Ficha técnica del fabricante (js/fichas-tecnicas.js): una página por hoja, después de la propuesta.
+    const seen = new Set();
+    const sheets = typeof GR.fichaTecnicaDe !== 'function' ? '' : (doc.items || []).map((item) => {
+      const title = quoteText(item.descripcion).title;
+      const product = products.find((p) => p.id === item.productId);
+      const pages = product ? GR.fichaTecnicaDe(product) : GR.fichaTecnicaDe(title);
+      if (!pages.length || seen.has(pages[0])) return '';
+      seen.add(pages[0]);
+      return pages.map((src, i) => `<section class="sheet">
+        <div class="sheet-head"><span><b>Ficha técnica del fabricante</b> · ${esc(product ? product.nombre : title)}${pages.length > 1 ? ` (${i + 1}/${pages.length})` : ''}</span><span>${esc(doc.id)}</span></div>
+        <img src="${esc(abs(src))}" alt="Ficha técnica de ${esc(title)}, página ${i + 1}" crossorigin="anonymous">
+      </section>`).join('');
+    }).join('');
+    const terms = [['Tiempo de entrega', doc.entrega], ['Lugar de entrega', doc.lugar], ['Forma de pago', doc.pago],
+      ['Validez de la oferta', doc.validez], ['Moneda', usd ? 'Dólares americanos (US$)' : 'Soles (S/)']];
     return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>${esc(GR.nombreArchivoComprobante(doc).replace(/\.pdf$/, ''))}</title>
 <style>
   @page { size: A4; margin: 8mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #e9edf3; font: 11px/1.4 Arial, Helvetica, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #e9edf3; font: 10.5px/1.45 Arial, Helvetica, sans-serif; color: #1f2937; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #2e3192; }
   .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #2e3192; }
-  .page { width: 194mm; min-height: 281mm; margin: 12px auto; background: #fff; display: flex; flex-direction: column; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
-  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; min-height: 276mm; } }
-  .items tr, .bottom { break-inside: avoid; }
-  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 10px; }
-  .brand img { display: block; width: 235px; }
-  .brand h1 { margin: 6px 0 4px; font-size: 18px; } .brand p { margin: 0; font-size: 12px; }
-  .rucbox { width: 200px; border: 1px solid #777; padding: 12px 6px; text-align: center; font-size: 15px; }
-  .rucbox b { display: block; margin: 12px 0; }
+  .page { width: 194mm; margin: 12px auto; padding: 0 0 4mm; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; } }
+  h2, h3, h4, p { margin: 0; }
   table { width: 100%; border-collapse: collapse; }
-  .info td, .info th { border: 1px solid #777; padding: 5px 7px; text-align: left; overflow-wrap: anywhere; }
-  .info th { white-space: nowrap; width: 1%; }
-  .info + .info { margin-top: -1px; }
-  .band { margin: 10px 0; table-layout: fixed; }
-  .band th, .items th { background: #2e3192; color: #fff; padding: 6px; border: 1px solid #777; }
-  .band td { border: 1px solid #777; padding: 7px; text-align: center; }
-  .items { flex: 1; border: 1px solid #777; }
-  .items th { font-size: 10px; border-width: 0 1px 0 0; }
-  .items td { padding: 7px 6px; vertical-align: top; border-bottom: 1px solid #d5d8de; }
-  .items .c { text-align: center; } .items .r { text-align: right; white-space: nowrap; }
-  .items s, .items em { display: block; color: #666; font-size: 10px; font-style: normal; } .items em { color: #b3261e; }
-  .item { display: flex; gap: 10px; } .item .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .item p { margin: 3px 0 0; white-space: pre-line; }
-  .photos { flex: 0 0 150px; text-align: center; } .photos img { display: block; max-width: 150px; max-height: 170px; margin: 0 auto 8px; }
-  .son { margin-top: -1px; } .son .tax { color: #b3261e; text-align: right; white-space: nowrap; border-left: 0; } .son .words { border-right: 0; }
-  .bottom { display: grid; grid-template-columns: 1fr 200px; gap: 12px; margin-top: 8px; align-items: start; }
-  .banks { display: grid; gap: 6px; }
-  .bank { display: flex; align-items: center; gap: 12px; font-size: 12px; }
-  .bank-logo { flex: 0 0 96px; text-align: center; } .bank-logo img { max-height: 24px; max-width: 96px; }
-  .bank-lines { display: grid; gap: 2px; flex: 1; }
-  .bank-lines div { display: grid; grid-template-columns: 62px 1fr 1.3fr; gap: 8px; } .bank-lines em { font-style: normal; font-weight: 700; }
-  .totals th, .totals td { border: 1px solid #777; padding: 6px 8px; text-align: right; font-weight: 700; } .totals th { text-align: left; border-right: 0; } .totals td { border-left: 0; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid #2e3192; }
+  .brand img { display: block; width: 210px; }
+  .brand p { margin-top: 6px; color: #4b5563; font-size: 9.5px; line-height: 1.5; }
+  .brand b { color: #111827; font-size: 11px; }
+  .title { text-align: right; }
+  .title h2 { color: #2e3192; font-size: 28px; letter-spacing: 2px; }
+  .title table { width: auto; margin: 6px 0 0 auto; }
+  .title th { padding: 2px 8px 2px 0; color: #6b7280; font-weight: 400; text-align: right; }
+  .title td { padding: 2px 0; font-weight: 700; text-align: right; }
+  .parties { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 12px; }
+  .card { border: 1px solid #dfe3ec; border-radius: 6px; padding: 8px 10px; }
+  .card h4 { margin-bottom: 4px; color: #2e3192; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
+  .card .name { font-size: 12px; font-weight: 700; color: #111827; }
+  .card th { width: 1%; padding: 1px 8px 1px 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
+  .card td { padding: 1px 0; overflow-wrap: anywhere; }
+  .intro { margin: 12px 0 8px; }
+  .qitem { margin-top: 8px; border: 1px solid #dfe3ec; border-radius: 6px; overflow: hidden; break-inside: avoid; }
+  .qitem header { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #eef0fb; }
+  .qitem .n { flex: 0 0 auto; padding: 2px 7px; border-radius: 4px; background: #2e3192; color: #fff; font-weight: 700; }
+  .qitem h3 { flex: 1; font-size: 12.5px; color: #111827; }
+  .qitem .price { text-align: right; white-space: nowrap; }
+  .qitem .price small { display: block; color: #4b5563; font-size: 9.5px; }
+  .qitem .price s { color: #9ca3af; } .qitem .price em { color: #b3261e; font-style: normal; font-weight: 700; }
+  .qitem .price b { font-size: 13px; color: #2e3192; }
+  .qitem .body { display: flex; gap: 12px; padding: 10px; }
+  .qitem .visual { flex: 0 0 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  .qitem .visual .photo { flex: none; width: 210px; }
+  .qitem .visual .photo img { max-width: 210px; max-height: 270px; }
+  .qitem .toners img { display: block; max-width: 150px; max-height: 110px; margin: 0 auto 4px; }
+  .qitem .photo img { display: block; max-width: 150px; max-height: 190px; margin: 0 auto; }
+  .qitem .photo .more { max-height: 90px; margin-top: 8px; }
+  .qitem .info { flex: 1; min-width: 0; }
+  .qitem .info p { margin-bottom: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+  .qitem h4 { margin-bottom: 4px; color: #2e3192; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
+  .specs tr:nth-child(odd) { background: #f7f8fb; }
+  .specs th { width: 42%; padding: 2.5px 8px; color: #4b5563; font-weight: 400; text-align: left; vertical-align: top; }
+  .specs td { padding: 2.5px 8px; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
+  .sum { display: flex; justify-content: flex-end; margin-top: 10px; break-inside: avoid; }
+  .sum > div { width: 250px; }
+  .sum th, .sum td { padding: 4px 10px; text-align: right; } .sum th { text-align: left; font-weight: 400; color: #4b5563; }
+  .sum .grand th, .sum .grand td { background: #2e3192; color: #fff; font-size: 13px; font-weight: 700; }
+  .sum p { margin-top: 4px; color: #6b7280; font-size: 9px; text-align: right; }
+  .qbox { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; margin-top: 12px; break-inside: avoid; }
+  .terms th { width: 1%; padding: 2px 10px 2px 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
+  .terms td { padding: 2px 0; font-weight: 700; }
+  .terms .note { padding-top: 6px; font-weight: 400; white-space: pre-line; }
+  .banks { display: grid; gap: 5px; }
+  .holder { color: #4b5563; }
+  .bank { display: flex; align-items: center; gap: 10px; }
+  .bank-logo { flex: 0 0 72px; text-align: center; } .bank-logo img { max-height: 20px; max-width: 72px; }
+  .bank-lines { display: grid; gap: 1px; flex: 1; font-size: 9.5px; }
+  .bank-lines div { display: grid; grid-template-columns: 50px 1fr 1.25fr; gap: 6px; white-space: nowrap; } .bank-lines em { font-style: normal; font-weight: 700; }
+  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 34px; break-inside: avoid; text-align: center; color: #4b5563; font-size: 9.5px; }
+  .accept div { padding-top: 5px; border-top: 1px solid #9ca3af; }
+  .sheet { break-before: page; page-break-before: always; }
+  .sheet-head { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 6px 10px; border-radius: 6px; background: #eef0fb; color: #2e3192; font-size: 10px; }
+  .sheet img { display: block; max-width: 100%; max-height: 262mm; margin: 0 auto; }
+  @media screen { .sheet { margin-top: 18px; padding-top: 14px; border-top: 2px dashed #c7cbe0; } }
+  .foot { margin-top: 14px; padding: 7px 10px; border-radius: 6px; background: #eef0fb; color: #2e3192; text-align: center; font-size: 9.5px; }
 </style></head><body>
-${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; min-height: 278mm; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
+${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
 <div class="page">
-  <div class="top">
-    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}"><h1>${esc(EMISOR.razonSocial)}</h1><p>${esc(EMISOR.direccion)}</p><p>${esc(EMISOR.correo)} | ${esc(EMISOR.web)} | 986 385 044</p></div>
-    <div class="rucbox">${esc(EMISOR.ruc)}<b>COTIZACIÓN</b>${esc(doc.id)}</div>
+  <div class="head">
+    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}">
+      <p><b>${esc(EMISOR.razonSocial)}</b> · RUC ${esc(EMISOR.ruc)}<br>${esc(EMISOR.direccion)}<br>${esc(GR.EMPRESA.telefono || '986 385 044')} · ${esc(EMISOR.correo)} · ${esc(EMISOR.web)}</p></div>
+    <div class="title"><h2>COTIZACIÓN</h2>
+      <table><tr><th>N.°</th><td>${esc(doc.id)}</td></tr><tr><th>Fecha</th><td>${esc(String(doc.fecha || '').split('-').reverse().join('/'))}</td></tr>${doc.validez ? `<tr><th>Validez</th><td>${esc(doc.validez)}</td></tr>` : ''}</table></div>
   </div>
-  <table class="info">
-    <tr><th>Empresa</th><td>${esc(cliente.nombre || 'CLIENTE OCASIONAL')}</td><th>Fecha</th><td>${esc(String(doc.fecha || '').split('-').reverse().join('/'))}</td></tr>
-    <tr><th>Dirección fiscal</th><td>${esc(cliente.direccion || '-')}</td><th>${String(cliente.numero || '').length === 8 ? 'DNI' : 'RUC'}</th><td>${esc(cliente.numero || '-')}</td></tr>
-  </table>
-  <table class="info">
-    <tr><th>Teléfono cliente</th><td>${esc(cliente.telefono)}</td><th>Email cliente</th><td>${esc(cliente.email)}</td><th>Atención</th><td>${esc(cliente.atencion)}</td></tr>
-    <tr><th>Vendedor</th><td>${esc(vendedor.nombre)}</td><th>Email vendedor</th><td>${esc(vendedor.email)}</td><th>Teléfono vendedor</th><td>${esc(vendedor.telefono)}</td></tr>
-  </table>
-  <table class="band"><tr><th>Tiempo de entrega</th><th>Lugar de entrega</th><th>Validez de oferta</th><th>Condición de pago</th><th>Moneda</th></tr>
-    <tr>${[doc.entrega, doc.lugar, doc.validez, doc.pago, usd ? 'Dólares' : 'Soles'].map((text) => `<td>${esc(text || '-')}</td>`).join('')}</tr></table>
-  <div class="items"><table>
-    <thead><tr><th style="width:36px">ITEM</th><th>DESCRIPCIÓN</th><th style="width:42px">UM</th><th style="width:54px">CANT.</th><th style="width:76px">PRECIO</th><th style="width:80px">TOTAL</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>
-  <div class="bottom-info">
-    <table class="info son">${doc.nota ? `<tr><th>Nota</th><td colspan="2">${esc(doc.nota)}</td></tr>` : ''}
-      <tr><th>Son</th><td class="words">${esc(GR.importeEnLetras(doc.total).replace(/SOLES$/, usd ? 'DÓLARES AMERICANOS' : 'SOLES'))}</td><td class="tax">Los precios unitarios de los productos INCLUYEN IGV</td></tr></table>
+  <div class="parties">
+    <div class="card"><h4>Cliente</h4><div class="name">${esc(cliente.nombre || 'Cliente')}</div>
+      <table>${row(docLabel, cliente.numero)}${row('Dirección', cliente.direccion)}${row('Atención', cliente.atencion)}${row('Teléfono', cliente.telefono)}${row('Correo', cliente.email)}</table></div>
+    <div class="card"><h4>Atendido por</h4><div class="name">${esc(vendedor.nombre || EMISOR.nombreComercial)}</div>
+      <table>${row('Correo', vendedor.email)}${row('Teléfono', vendedor.telefono)}</table></div>
   </div>
-  <div class="bottom">${bankRows() || '<div></div>'}
-    <table class="totals"><tr><th>SUB TOTAL ${symbol}</th><td>${num(doc.subtotal)}</td></tr><tr><th>IGV 18 % ${symbol}</th><td>${num(doc.igv)}</td></tr><tr><th>TOTAL ${symbol}</th><td>${num(doc.total)}</td></tr></table></div>
+  <p class="intro">${cliente.atencion ? `Estimado(a) ${esc(cliente.atencion)}:` : 'Estimados señores:'} de acuerdo con lo solicitado, le presentamos nuestra propuesta comercial.</p>
+  ${renderItems()}
+  <div class="sum"><div>
+    <table><tr><th>Subtotal</th><td>${money(doc.subtotal)}</td></tr><tr><th>IGV (18 %)</th><td>${money(doc.igv)}</td></tr><tr class="grand"><th>TOTAL</th><td>${money(doc.total)}</td></tr></table>
+    <p>Son: ${esc(GR.importeEnLetras(doc.total).replace(/SOLES$/, usd ? 'DÓLARES AMERICANOS' : 'SOLES'))}<br>Los precios incluyen IGV.</p>
+  </div></div>
+  <div class="qbox">
+    <div class="card"><h4>Condiciones comerciales</h4>
+      <table class="terms">${terms.filter(([, value]) => value).map(([label, value]) => `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`).join('')}${doc.nota ? `<tr><td colspan="2" class="note">${esc(doc.nota)}</td></tr>` : ''}</table></div>
+    <div class="card"><h4>Cuentas para depósito o transferencia</h4>${quoteBankRows()}</div>
+  </div>
+  <div class="accept"><div>Aceptación del cliente (firma y sello)</div><div>Fecha</div></div>
+  <div class="foot">Gracias por su preferencia · ${esc(EMISOR.lema)} · ${esc(EMISOR.web)}</div>
+  ${sheets}
 </div>
 ${opts.pdf ? '' : `<script>
   window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
@@ -565,7 +695,7 @@ ${opts.pdf ? '' : `<script>
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.items tr', '.notes', '.bottom', '.legal', '.pts'] },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.items tr', '.notes', '.bottom', '.legal', '.pts', '.qitem', '.sum', '.qbox', '.accept'] },
       }).from(win.document.querySelector('.page')).outputPdf('blob');
       const filename = GR.nombreArchivoComprobante(doc);
       const url = URL.createObjectURL(blob);

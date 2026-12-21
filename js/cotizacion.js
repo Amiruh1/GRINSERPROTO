@@ -97,10 +97,7 @@
     $('#ct-total').innerHTML = `<div><dt>Subtotal</dt><dd>${money(subtotal)}</dd></div><div><dt>IGV 18 %</dt><dd>${money(round2(total - subtotal))}</dd></div><div class="grand"><dt>Total</dt><dd>${money(total)}</dd></div>`;
   }
 
-  const searchProducts = (query) => {
-    const q = plain(query).trim();
-    return q ? GR.getProducts().filter((p) => p.activo !== false && plain(`${p.nombre} ${p.sku || ''} ${p.marca || ''}`).includes(q)).slice(0, 8) : [];
-  };
+  const searchProducts = (query) => GR.buscarProductos(query);
   function renderResults() {
     const list = $('#ct-prod-results');
     const query = $('#ct-prod-q').value;
@@ -113,13 +110,15 @@
   function addProduct(id) {
     const product = GR.getProducts().find((p) => p.id === id);
     if (!product) return;
-    const specs = GR.specsOf(product).map((spec) => `- ${spec.nombre}: ${spec.valor}`);
+    // Ficha técnica: solo las especificaciones generales, en una sola lista (sin la marca, que ya va en el nombre).
+    // La garantía no va en la cotización: solo en facturas, boletas y boletas simples.
+    const specs = GR.specsOf(product).filter((spec) => !/^marca$/i.test(spec.nombre)).map((spec) => `- ${spec.nombre}: ${spec.valor}`);
     const soles = GR.precioPublico(product); // el catálogo está en soles
     const converts = isUsd() && cambio.valor() > 0;
     const line = {
       ...newLine(),
       productId: product.id,
-      descripcion: [product.nombre, String(product.descripcion || '').trim(), ...specs, product.garantia ? `- Garantía: ${product.garantia}` : ''].filter(Boolean).join('\n').slice(0, 3000),
+      descripcion: [product.nombre, ...(specs.length ? ['Especificaciones generales:', ...specs] : [String(product.descripcion || '').trim()])].filter(Boolean).join('\n').slice(0, 3000),
       precio: converts ? cambio.aDolares(soles) : isUsd() ? '' : soles,
       soles: converts ? soles : null,
       imagenes: product.imagen ? [product.imagen] : [],

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261220-contador-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261221-multi-1">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -160,7 +160,10 @@
               <label class="bill-doc">Número
                 <span class="bill-inline"><input name="docNumero" id="b-doc-num" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="b-doc-search" title="Buscar en SUNAT / RENIEC"><i data-icon="search" data-size="15"></i> Buscar</button></span>
               </label>
-              <label class="span-2" id="b-name-label">Nombre o razón social<input name="nombre" maxlength="200" autocomplete="off"></label>
+              <div class="span-2 bill-autocomplete">
+                <label id="b-name-label">Nombre o razón social<input name="nombre" maxlength="200" autocomplete="off" placeholder="Escribe para buscar clientes con historial" aria-controls="b-client-results"></label>
+                <ul class="bill-prod-results bill-client-results" id="b-client-results" role="listbox" hidden></ul>
+              </div>
               <label class="span-2">Dirección<input name="direccion" maxlength="250" autocomplete="off"></label>
               <label class="span-2">Correo del cliente (opcional, sale impreso)<input name="email" type="email" maxlength="120" autocomplete="off"></label>
             </div>
@@ -168,7 +171,7 @@
 
             <h3 class="bill-section">Productos que se lleva</h3>
             <div class="bill-product-search">
-              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="b-prod-q" type="search" placeholder="Busca por nombre, SKU o marca y presiona Enter…" autocomplete="off" aria-controls="b-prod-results"></label>
+              <label class="search search-sm"><i data-icon="search" data-size="16"></i><span class="sr-only">Buscar producto del catálogo</span><input id="b-prod-q" type="search" placeholder="Busca por modelo, nombre o SKU (ej. im c6000) y marca los que se lleva…" autocomplete="off" aria-controls="b-prod-results"></label>
               <div class="bill-roles" role="group" aria-label="Precio según el rol" data-b-sale>
                 <button type="button" data-price-role="cliente" aria-pressed="true" aria-label="Precio de cliente" title="Cliente">C</button>
                 <button type="button" data-price-role="tecnico" aria-pressed="false" aria-label="Precio de técnico" title="Técnico">T</button>
@@ -749,17 +752,20 @@
   <script src="../js/data.js?v=20261221-byn-1"></script>
   <script src="../js/auth.js?v=20261220-contador-1"></script>
   <script src="../js/toner-compatible.js?v=20261218-compatible-1"></script>
-  <script src="../js/admin.js?v=20261221-byn-1"></script>
+  <script src="../js/admin.js?v=20261221-buscar-1"></script>
   <script src="../js/tipo-cambio.js?v=20261218-moneda-1"></script>
   <script src="../js/migrar-imagenes-datos.js?v=20261219-fotos-2"></script>
   <script src="../js/migrar-imagenes.js?v=20261219-fotos-1"></script>
+  <script src="../js/cargar-equipos.js?v=20261221-t3500-1"></script>
   <script src="../js/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="../js/comprobante-print.js?v=20261220-correo-2"></script>
+  <script src="../js/pagos-config.js?v=20261221-cot-2"></script>
+  <script src="../js/fichas-tecnicas.js?v=20261221-t3500-1"></script>
+  <script src="../js/comprobante-print.js?v=20261221-canon-1"></script>
   <script src="../js/kit-toner.js?v=20261218-kit-3"></script>
-  <script src="../js/boleta-simple.js?v=20261218-moneda-1"></script>
-  <script src="../js/cotizacion.js?v=20261220-correo-1"></script>
+  <script src="../js/boleta-simple.js?v=20261221-buscar-1"></script>
+  <script src="../js/cotizacion.js?v=20261221-buscar-1"></script>
   <script src="../js/ubigeos.js?v=20261219-guia-1"></script>
-  <script src="../js/facturacion.js?v=20261220-contador-1"></script>
+  <script src="../js/facturacion.js?v=20261221-buscar-1"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
   <script src="../js/stock-lote.js?v=20261219-stock-1"></script>
 </body>

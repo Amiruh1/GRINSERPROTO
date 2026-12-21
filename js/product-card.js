@@ -20,7 +20,40 @@
     placeholder: `<span class="pc-ph ph-${GR.esc(product.categoria)}">${GR.icon(GR.cat(product.categoria).icon, size)}</span>`,
   });
 
-  GR.productCard = (product) => {
+  // ── Variantes por capacidad ───────────────────────────────────────────────
+  // Productos con el mismo nombre salvo la capacidad («… 160 GB …» / «… 500 GB …») se muestran como uno solo,
+  // con botones de capacidad. Siguen siendo productos aparte en el catálogo (precio, stock y SKU propios).
+  const CAPACIDAD = /\s*\b(\d+(?:[.,]\d+)?)\s*(GB|TB)\b/i;
+  const capacidadMb = (p) => { const m = String(p.nombre).match(CAPACIDAD); return m ? parseFloat(m[1].replace(',', '.')) * (/tb/i.test(m[2]) ? 1e6 : 1e3) : 0; };
+  /** «Plotter HP DesignJet T1700 A0 42" 500 GB (importado)» → «Plotter HP DesignJet T1700 A0 42" (importado)». */
+  GR.nombreBase = (product) => String(product.nombre || '').replace(CAPACIDAD, '').replace(/\s{2,}/g, ' ').trim();
+  /** «500 GB» ('' si el nombre no tiene capacidad). */
+  GR.capacidadDe = (product) => { const m = String(product.nombre || '').match(CAPACIDAD); return m ? `${m[1]} ${m[2].toUpperCase()}` : ''; };
+  /** Las versiones del mismo equipo (de menor a mayor capacidad), o [] si no tiene otras. */
+  GR.variantesDe = (product, products = GR.getProducts()) => {
+    if (!product || !CAPACIDAD.test(product.nombre || '')) return [];
+    const base = GR.nombreBase(product).toLowerCase();
+    const list = products.filter((p) => p.activo !== false && p.categoria === product.categoria
+      && CAPACIDAD.test(p.nombre || '') && GR.nombreBase(p).toLowerCase() === base);
+    return list.length > 1 ? list.sort((a, b) => capacidadMb(a) - capacidadMb(b)) : [];
+  };
+  /** Deja una sola tarjeta por equipo con variantes (en la posición de la primera que aparezca en la lista). */
+  GR.unirVariantes = (list) => {
+    const seen = new Set();
+    return list.filter((p) => {
+      const variantes = GR.variantesDe(p);
+      if (!variantes.length) return true;
+      if (seen.has(variantes[0].id)) return false;
+      seen.add(variantes[0].id);
+      return true;
+    });
+  };
+
+  GR.productCard = (item) => {
+    // Equipo con variantes: la tarjeta muestra el nombre sin capacidad, el precio más bajo («Desde») y lleva a elegir.
+    const variantes = GR.variantesDe(item);
+    const product = variantes.length ? variantes.reduce((a, b) => (GR.precioFinal(b) < GR.precioFinal(a) ? b : a)) : item;
+    if (variantes.length) return variantCard(product, variantes);
     const final = GR.precioFinal(product);
     const offer = GR.muestraDescuento(product);
     const ahorro = offer ? product.precio - final : 0;
@@ -57,6 +90,31 @@
         </div>
       </article>`;
   };
+
+  function variantCard(product, variantes) {
+    const final = GR.precioFinal(product);
+    const distintos = new Set(variantes.map(GR.precioFinal)).size > 1;
+    const href = GR.productHref(product);
+    const stock = variantes.reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
+    const nombre = GR.nombreBase(product);
+    return `
+      <article class="pc ${stock <= 0 ? 'is-out' : ''}">
+        <div class="pc-tags"><span class="pc-chip">${GR.esc(GR.cat(product.categoria).nombre)}</span></div>
+        <a href="${href}" class="pc-img" tabindex="-1" aria-hidden="true">${GR.productMedia(product)}</a>
+        <div class="pc-body">
+          <span class="pc-brand">${GR.esc(product.marca || GR.cat(product.categoria).nombre)}</span>
+          <h3 class="pc-name"><a href="${href}" title="${GR.esc(nombre)}">${GR.esc(nombre)}</a></h3>
+          <p class="pc-meta"><span><b>Capacidad:</b> ${variantes.map((p) => GR.esc(GR.capacidadDe(p))).join(' · ')}</span></p>
+          <p class="pc-meta"><span><b>Stock:</b> ${stock > 10 ? 'Más de 10' : stock}</span></p>
+          <div class="pc-price-row">
+            <div><span class="pc-price">${distintos ? '<small class="pc-from">Desde</small> ' : ''}<small>S/</small> ${GR.priceNumber(final)}</span></div>
+          </div>
+          <span class="pc-ship">${GR.icon('truck', 14)} Envío gratis</span>
+          ${stock <= 0 ? '<span class="pc-badge bad">Agotado</span>' : stock <= 3 ? `<span class="pc-badge low">¡Últimas ${stock}!</span>` : ''}
+          <a class="btn pc-add" href="${href}">${GR.icon('cart', 17)} <span>Elegir<span class="pc-add-long"> capacidad</span></span></a>
+        </div>
+      </article>`;
+  }
 
   // ── Carrito ────────────────────────────────────────────────────────────
   /** Artículos del carrito con los datos actuales del producto (se quitan los que ya no existen o no tienen stock). */

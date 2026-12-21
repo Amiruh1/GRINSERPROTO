@@ -85,7 +85,8 @@
       <thead><tr><th>Descripción</th><th>Unidad</th><th class="num">Cant.</th><th class="num">P. unit.</th><th class="num">Importe</th><th></th></tr></thead>
       <tbody>${lines.map((line, i) => `
         <tr data-line="${line.key}">
-          <td><textarea class="bill-cell bill-desc" data-line-k="descripcion" rows="4" maxlength="1500" placeholder="Producto, marca, modelo, serie, garantía… (puedes escribir varias líneas)" aria-label="Descripción del producto ${i + 1}">${GR.esc(line.descripcion)}</textarea></td>
+          <td><textarea class="bill-cell bill-desc" data-line-k="descripcion" rows="4" maxlength="1500" placeholder="Producto, marca, modelo… (puedes escribir varias líneas)" aria-label="Descripción del producto ${i + 1}">${GR.esc(line.descripcion)}</textarea>
+            ${GR.lineaConExtras(line) ? GR.camposExtraLinea(line, i) : ''}</td>
           <td><select class="bill-cell" data-line-k="unidad" aria-label="Unidad del producto ${i + 1}">${UNITS.map(([value, label]) => `<option value="${value}"${line.unidad === value ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
           <td class="num"><input class="bill-cell bill-num" data-line-k="cantidad" type="number" min="0.01" step="any" value="${GR.esc(line.cantidad)}" aria-label="Cantidad del producto ${i + 1}"></td>
           <td class="num"><input class="bill-cell bill-num" data-line-k="precio" type="number" min="0" step="0.01" value="${GR.esc(usd.mostrar(line))}" aria-label="Precio unitario del producto ${i + 1}"></td>
@@ -98,14 +99,7 @@
     $('#bs-total').innerHTML = `${usd.fila()}<div class="grand"><dt>Total a pagar</dt><dd>${GR.money(grandTotal())}</dd></div>`;
   }
 
-  function searchProducts(query) {
-    const q = plain(query).trim();
-    if (!q) return [];
-    return GR.getProducts()
-      .filter((p) => p.activo !== false)
-      .filter((p) => plain(`${p.nombre || ''} ${p.sku || ''} ${p.marca || ''} ${p.id || ''}`).includes(q))
-      .slice(0, 8);
-  }
+  const searchProducts = (query) => GR.buscarProductos(query);
 
   function renderProductResults() {
     const results = searchProducts($('#bs-prod-q').value);
@@ -128,6 +122,7 @@
       key: GR.uid('ln'),
       productId: product.id,
       descripcion: product.nombre,
+      garantia: GR.garantiaDe(product),
       unidad: 'NIU',
       cantidad: 1,
       precio: priceFor(product),
@@ -221,7 +216,8 @@
       orden_compra: field('oc').value.trim(),
       // El equivalente en dólares se guarda junto al pago; comprobante-print.js lo muestra debajo del total.
       pago: [field('condicion').value, field('medio').value, usd.nota()].filter(Boolean).join(' | '),
-      items: lines.map((line) => ({ productId: line.productId || '', descripcion: line.descripcion, unidad: line.unidad, cantidad: Number(line.cantidad), precio: Number(line.precio) })),
+      // La serie, el contador y la garantía van debajo de la descripción, cada uno en su línea.
+      items: lines.map((line) => ({ productId: line.productId || '', descripcion: GR.descripcionConExtras(line, '\n').slice(0, 1500), unidad: line.unidad, cantidad: Number(line.cantidad), precio: Number(line.precio) })),
     };
     busy = true;
     const button = $('#bs-submit');

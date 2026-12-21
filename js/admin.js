@@ -411,6 +411,84 @@
   let galleryDraft = [];
   let specsDraft = [];
   let selectedSpecCategory = '';
+  // Garantía que se escribe sola en las fotocopiadoras (también la usa js/cargar-equipos.js).
+  GR.GARANTIA_FOTOCOPIADORA = '12 meses de garantía o 10,000 copias';
+
+  // ── Serie, contador y garantía en facturas, boletas y boletas simples (js/facturacion.js, js/boleta-simple.js) ──
+  // Son opcionales y se agregan al final de la descripción del producto, que es lo que se imprime y va a SUNAT.
+  const LINE_EXTRAS = [['serie', 'Serie', 40], ['contador', 'Contador', 20], ['garantia', 'Garantía', 80]];
+  const isCopier = (id) => (GR.getProducts().find((p) => p.id === id) || {}).categoria === 'fotocopiadoras';
+  /** Se muestran en las fotocopiadoras, en las líneas libres y en las que ya tienen alguno escrito. */
+  GR.lineaConExtras = (line) => !line.productId || isCopier(line.productId) || LINE_EXTRAS.some(([k]) => String(line[k] || '').trim());
+  GR.camposExtraLinea = (line, i) => `<div class="bill-extra">${LINE_EXTRAS.map(([k, label, max]) => `<input class="bill-cell" data-line-k="${k}" value="${GR.esc(line[k] || '')}" maxlength="${max}" placeholder="${label} (opcional)" aria-label="${label} de la línea ${i + 1} (opcional)">`).join('')}</div>`;
+  /** «RICOH IM C3000 - Serie: X - Contador: 12500 - Garantía: …» (sep = ' - ' o salto de línea). */
+  GR.descripcionConExtras = (line, sep) => [String(line.descripcion || '').trim(),
+    ...LINE_EXTRAS.map(([k, label]) => (String(line[k] || '').trim() ? `${label}: ${String(line[k]).trim()}` : ''))].filter(Boolean).join(sep);
+  /** Garantía del producto para una línea nueva. */
+  GR.garantiaDe = (product) => String((product && product.garantia) || '').trim();
+
+  // ── Búsqueda flexible de productos (facturación, boleta simple, cotización) ──
+  // Encuentra «RICOH IM C6000» escribiendo «im c6000», «c6000», «imc 6000» o «ricoh imc6000»:
+  // se ignoran espacios, guiones, tildes y mayúsculas, y «IM C2000/6000» también cuenta como «C6000».
+  const STOP_WORDS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'para', 'y', 'con', 'en']);
+  const plainSearch = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const compact = (text) => text.replace(/[^a-z0-9]/g, '');
+  /** «im c2000/6000» → «c2000 c6000»; «mp c3003/6003» → «c3003 c6003». */
+  function expandModels(text) {
+    const extra = [];
+    text.replace(/([a-z]+)\s?(\d{3,})((?:\s?\/\s?[a-z]?\d{3,})+)/g, (_, prefix, first, rest) => {
+      extra.push(prefix + first);
+      rest.split('/').map((part) => part.trim()).filter(Boolean)
+        .forEach((part) => extra.push(/^\d/.test(part) ? prefix + part : part));
+      return '';
+    });
+    return extra.join(' ');
+  }
+  const searchIndex = new WeakMap();
+  function indexOf(product) {
+    let entry = searchIndex.get(product);
+    const source = [product.nombre, product.sku, product.marca, product.id].filter((value) => value != null && value !== '').join(' ');
+    if (!entry || entry.source !== source) {
+      const text = plainSearch(source);
+      const name = plainSearch(product.nombre);
+      entry = { source, words: text, all: compact(`${text} ${expandModels(text)}`), name: compact(name) };
+      searchIndex.set(product, entry);
+    }
+    return entry;
+  }
+  /**
+   * Productos que coinciden con lo escrito, los mejores primero. Cada palabra buscada debe aparecer
+   * (sin importar espacios); si ninguno las tiene todas, se muestran los que tienen la mayoría.
+   */
+  GR.buscarProductos = (query, { limit = 8, soloActivos = true } = {}) => {
+    const q = plainSearch(query).trim();
+    if (!q) return [];
+    let tokens = q.split(/[^a-z0-9]+/).filter(Boolean);
+    const meaningful = tokens.filter((token) => !STOP_WORDS.has(token));
+    if (meaningful.length) tokens = meaningful;
+    if (!tokens.length) return [];
+    const whole = compact(q);
+    const scored = [];
+    GR.getProducts().forEach((product) => {
+      if (soloActivos && product.activo === false) return;
+      const entry = indexOf(product);
+      const hits = tokens.filter((token) => entry.all.includes(token));
+      if (!hits.length) return;
+      // Los números de modelo (6000, c3000…) son lo que más distingue: deben estar sí o sí.
+      const missingNumber = tokens.some((token) => /\d/.test(token) && !hits.includes(token));
+      if (missingNumber && tokens.length > 1) return;
+      let score = hits.length * 10;
+      if (entry.name.includes(whole)) score += 25;
+      else if (entry.all.includes(whole)) score += 15;
+      if (entry.name.startsWith(whole)) score += 10;
+      hits.forEach((token) => { if (new RegExp(`(^|[^a-z0-9])${token}`).test(entry.words)) score += 2; });
+      scored.push({ product, hits: hits.length, score, length: entry.name.length });
+    });
+    const complete = scored.filter((item) => item.hits === tokens.length);
+    // Si nada tiene todas las palabras, se aceptan los que tienen al menos la mitad (p. ej. una palabra mal escrita).
+    const pool = complete.length ? complete : scored.filter((item) => item.hits >= Math.ceil(tokens.length / 2));
+    return pool.sort((a, b) => b.score - a.score || a.length - b.length).slice(0, limit).map((item) => item.product);
+  };
   const SPEC_GROUPS = ['Información del producto', 'Impresión', 'Copiado', 'Escaneo', 'Conectividad', 'Consumibles', 'Papel', 'Características físicas', 'Compatibilidad'];
   const CATEGORY_DEFAULT_SPECS = {
     fotocopiadoras: [
@@ -1508,6 +1586,8 @@
       specsDraft = specsDraft.filter((spec) =>
         !spec.categoryDefault && !previousDefaults.has(spec.nombre.trim().toLocaleLowerCase('es')));
       selectedSpecCategory = category;
+      const garantia = $('#p-form').elements.garantia;
+      if (category === 'fotocopiadoras' && !garantia.value.trim()) garantia.value = GR.GARANTIA_FOTOCOPIADORA;
       const defaults = CATEGORY_DEFAULT_SPECS[category] || [];
       const existing = new Set(specsDraft.map((spec) => spec.nombre.trim().toLocaleLowerCase('es')));
       const additions = defaults

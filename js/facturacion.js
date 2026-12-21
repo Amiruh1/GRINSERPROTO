@@ -168,36 +168,53 @@
   }
 
   // ── Productos que se lleva ──
-  function searchProducts(query) {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return GR.getProducts()
-      .filter((p) => `${p.nombre} ${p.sku || ''} ${p.marca || ''} ${p.id}`.toLowerCase().includes(q))
-      .slice(0, 8);
-  }
+  // Búsqueda flexible: «im c6000», «c6000» o «ricoh imc 6000» encuentran «RICOH IM C6000».
+  const searchProducts = (query) => GR.buscarProductos(query, { limit: 15, soloActivos: false });
+  // Productos marcados con la casilla (se mantienen aunque cambies la búsqueda, hasta «Agregar»).
+  let picked = [];
 
   function renderProductResults() {
-    const results = searchProducts($('#b-prod-q').value);
+    const query = $('#b-prod-q').value;
+    const results = searchProducts(query);
     const list = $('#b-prod-results');
-    list.hidden = !$('#b-prod-q').value.trim();
-    list.innerHTML = results.length
-      ? results.map((p) => `<li><button type="button" role="option" data-bill-add="${GR.esc(p.id)}">
+    list.hidden = !query.trim() && !picked.length;
+    const count = picked.length;
+    list.innerHTML = (results.length
+      ? results.map((p) => `<li><label class="bill-prod-opt${picked.includes(p.id) ? ' on' : ''}">
+          <input type="checkbox" data-bill-pick="${GR.esc(p.id)}"${picked.includes(p.id) ? ' checked' : ''} aria-label="Seleccionar ${GR.esc(p.nombre)}">
           <span><b>${GR.esc(p.nombre)}</b><small>${GR.esc(p.sku || p.id)} · ${GR.esc(p.marca || 'sin marca')} · Stock: ${Number(p.stock) || 0}</small></span>
-          <em>${usd.money(priceFor(p))}</em></button></li>`).join('')
-      : '<li class="muted bill-prod-empty">No hay productos con ese nombre. Usa «Línea libre» para escribirlo.</li>';
+          <em>${usd.money(priceFor(p))}</em></label></li>`).join('')
+      : query.trim() ? '<li class="muted bill-prod-empty">No hay productos parecidos. Usa «Línea libre» para escribirlo.</li>' : '')
+      + `<li class="bill-prod-foot">
+          <span>${count ? `${count} seleccionado${count === 1 ? '' : 's'}` : 'Marca los productos que se lleva'}</span>
+          ${count ? '<button type="button" class="btn btn-sm" data-bill-pick-clear>Quitar selección</button>' : ''}
+          <button type="button" class="btn btn-sm btn-primary" data-bill-add-picked${count ? '' : ' disabled'}>Agregar${count ? ` ${count}` : ''}</button>
+        </li>`;
   }
 
-  function addProduct(id) {
-    const p = GR.getProducts().find((item) => item.id === id);
-    if (!p) return;
-    const existing = lines.find((line) => line.productId === id);
-    if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
-    else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, cantidad: 1, precio: priceFor(p), unidad: 'NIU' });
-    if (Number(p.stock) <= 0) GR.toast(`«${p.nombre}» figura sin stock en el catálogo.`, 'error');
+  function togglePick(id, on) {
+    picked = on ? [...new Set([...picked, id])] : picked.filter((item) => item !== id);
+    renderProductResults();
+  }
+
+  function addProducts(ids) {
+    const catalog = GR.getProducts();
+    const noStock = [];
+    ids.forEach((id) => {
+      const p = catalog.find((item) => item.id === id);
+      if (!p) return;
+      const existing = lines.find((line) => line.productId === id);
+      if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
+      else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, garantia: GR.garantiaDe(p), cantidad: 1, precio: priceFor(p), unidad: 'NIU' });
+      if (Number(p.stock) <= 0) noStock.push(p.nombre);
+    });
+    if (noStock.length) GR.toast(noStock.length === 1 ? `«${noStock[0]}» figura sin stock en el catálogo.` : `${noStock.length} productos figuran sin stock en el catálogo.`, 'error');
+    picked = [];
     $('#b-prod-q').value = '';
     $('#b-prod-results').hidden = true;
     renderLines();
   }
+  const addProduct = (id) => addProducts([id]);
 
   function addFreeLine() {
     lines.push({ key: GR.uid('ln'), productId: '', codigo: '', descripcion: '', cantidad: 1, precio: '', unidad: type === 'boleta' || type === 'factura' ? 'ZZ' : 'NIU' });
@@ -220,7 +237,8 @@
       <tbody>${lines.length ? lines.map((line, i) => `
         <tr data-line="${line.key}">
           <td><input class="bill-cell bill-desc" data-line-k="descripcion" value="${GR.esc(line.descripcion)}" maxlength="250" placeholder="Descripción" aria-label="Descripción de la línea ${i + 1}">
-            <input class="bill-cell bill-code" data-line-k="codigo" value="${GR.esc(line.codigo)}" maxlength="30" placeholder="Código (opcional)" aria-label="Código de la línea ${i + 1}"></td>
+            <input class="bill-cell bill-code" data-line-k="codigo" value="${GR.esc(line.codigo)}" maxlength="30" placeholder="Código (opcional)" aria-label="Código de la línea ${i + 1}">
+            ${!guide && GR.lineaConExtras(line) ? GR.camposExtraLinea(line, i) : ''}</td>
           <td><select class="bill-cell" data-line-k="unidad" aria-label="Unidad de la línea ${i + 1}">${UNITS.map(([value, label]) => `<option value="${value}"${line.unidad === value ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
           <td class="num"><input class="bill-cell bill-num" data-line-k="cantidad" type="number" min="0.01" step="any" value="${GR.esc(line.cantidad)}" aria-label="Cantidad de la línea ${i + 1}"></td>
           ${guide ? '' : `<td class="num"><input class="bill-cell bill-num" data-line-k="precio" type="number" min="0.01" step="0.01" value="${GR.esc(usd.mostrar(line))}" aria-label="Precio unitario de la línea ${i + 1}"></td>
@@ -374,6 +392,70 @@
     $('#b-lookup-num').focus();
   }
 
+  // ── Clientes con historial: al escribir el nombre se sugieren los que ya tienen comprobantes ──
+  const plainName = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  /** Un cliente por documento (con los datos de su comprobante más reciente), solo de los tipos que admite el documento actual. */
+  function knownClients() {
+    const allowed = (TYPES[type]?.docs || []).map(([value]) => value);
+    const map = new Map();
+    history.forEach((item) => {
+      const c = item.cliente;
+      const numero = String(c?.numero || '').trim();
+      if (!numero || !String(c.nombre || '').trim()) return;
+      const tipo = c.tipo || (numero.length === 11 ? 'RUC' : 'DNI');
+      if (tipo === 'VARIOS' || !allowed.includes(tipo)) return;
+      const key = `${tipo}:${numero}`;
+      const fecha = String(item.fecha || '');
+      const prev = map.get(key);
+      if (!prev) { map.set(key, { key, tipo, numero, nombre: c.nombre.trim(), direccion: c.direccion || '', email: c.email || '', fecha, count: 1 }); return; }
+      prev.count += 1;
+      const newer = fecha >= prev.fecha;
+      if (newer) { prev.fecha = fecha; prev.nombre = c.nombre.trim(); }
+      // La dirección y el correo se toman del más reciente que los tenga.
+      if (c.direccion && (newer || !prev.direccion)) prev.direccion = c.direccion;
+      if (c.email && (newer || !prev.email)) prev.email = c.email;
+    });
+    return [...map.values()];
+  }
+
+  function searchClients(query) {
+    const q = plainName(query).trim();
+    if (q.length < 2) return [];
+    const tokens = q.split(/\s+/);
+    return knownClients()
+      .map((client) => ({ client, text: plainName(`${client.nombre} ${client.numero}`) }))
+      .filter(({ text }) => tokens.every((token) => text.includes(token)))
+      .sort((a, b) => Number(b.text.startsWith(q)) - Number(a.text.startsWith(q)) || b.client.count - a.client.count || b.client.fecha.localeCompare(a.client.fecha))
+      .slice(0, 8)
+      .map(({ client }) => client);
+  }
+
+  function renderClientResults() {
+    const list = $('#b-client-results');
+    const query = field('nombre').value;
+    const results = searchClients(query);
+    if (!results.length) {
+      // Mientras carga el historial se avisa; si no hay coincidencias, no se muestra nada (es un cliente nuevo).
+      list.hidden = !(query.trim().length >= 2 && !historyLoaded && GR.sheetsConfigured);
+      list.innerHTML = list.hidden ? '' : '<li class="muted bill-prod-empty">Cargando clientes con historial…</li>';
+      return;
+    }
+    list.hidden = false;
+    list.innerHTML = results.map((c) => `<li><button type="button" role="option" data-client-pick="${GR.esc(c.key)}">
+        <span><b>${GR.esc(c.nombre)}</b><small>${GR.esc(c.tipo)} ${GR.esc(c.numero)}${c.direccion ? ` · ${GR.esc(c.direccion)}` : ''}</small></span>
+        <em class="bill-client-count">${c.count} comprobante${c.count === 1 ? '' : 's'}</em></button></li>`).join('');
+  }
+
+  function pickClient(key) {
+    const client = knownClients().find((c) => c.key === key);
+    $('#b-client-results').hidden = true;
+    if (!client) return;
+    setClient({ ...client, whatsapp: clientPhone });
+    if (type === 'guia' && client.direccion && !field('llegada_direccion').value) arrival.llenar(client.direccion);
+    field('direccion').focus();
+  }
+
   function setClient({ tipo, numero = '', nombre = '', direccion = '', email = '', whatsapp = '' }) {
     if ([...field('docTipo').options].some((option) => option.value === tipo)) field('docTipo').value = tipo;
     syncDocInput();
@@ -417,6 +499,7 @@
         productId: item.id || '',
         codigo: product?.sku || item.id || '',
         descripcion: item.nombre || product?.nombre || '',
+        garantia: GR.garantiaDe(product),
         cantidad: Number(item.cantidad) || 1,
         precio: Number(item.precio) || (product ? priceFor(product) : ''),
         unidad: 'NIU',
@@ -454,7 +537,8 @@
       items: lines.map((line) => ({
         productId: String(line.productId || '').trim(),
         codigo: String(line.codigo || '').trim(),
-        descripcion: String(line.descripcion || '').trim(),
+        // Factura y boleta: la serie, el contador y la garantía van al final de la descripción.
+        descripcion: type === 'guia' ? String(line.descripcion || '').trim() : GR.descripcionConExtras(line, ' - '),
         cantidad: Number(line.cantidad),
         precio: Number(line.precio),
         unidad: line.unidad,
@@ -496,6 +580,8 @@
     if (!data.items.length) return ['Agrega al menos un producto.', null];
     const bad = data.items.findIndex((item) => item.descripcion.length < 2 || !(item.cantidad > 0) || (type !== 'guia' && !(item.precio > 0)));
     if (bad >= 0) return [`Revisa la línea ${bad + 1}: descripción, cantidad${type === 'guia' ? '' : ' y precio'}.`, null];
+    const long = data.items.findIndex((item) => item.descripcion.length > 250);
+    if (long >= 0) return [`La descripción de la línea ${long + 1} con la serie, el contador y la garantía pasa de 250 caracteres (tiene ${data.items[long].descripcion.length}). Acórtala.`, null];
     if (type === 'boleta' && c.tipo === 'VARIOS' && totals().total >= 700) return ['Para boletas desde S/ 700 SUNAT exige el DNI del cliente.', 'docTipo'];
     if (type === 'guia') {
       const g = data.guia;
@@ -693,6 +779,7 @@
       guide.forEach(([name, value]) => { field(name).value = value; });
     }
     lines = [];
+    picked = [];
     kit.reset();
     priceRole = 'cliente';
     syncPriceRole();
@@ -719,6 +806,7 @@
       history = Array.isArray(result.data?.comprobantes) ? result.data.comprobantes : [];
       historyLoaded = true;
       renderHistory();
+      if (document.activeElement === field('nombre')) renderClientResults();
     } catch (error) {
       handleError(error, 'No se pudo cargar el historial');
     } finally {
@@ -1200,12 +1288,50 @@
     }));
     // Si se borra el número de documento, se borra también el nombre (y la dirección que trajo la búsqueda).
     field('docNumero').addEventListener('input', () => {
-      if (field('docNumero').value.trim()) return;
+      const numero = field('docNumero').value.trim();
+      // Si el número ya tiene comprobantes, se completan el nombre, la dirección y el correo sin consultar SUNAT.
+      const known = numero.length >= 8 && knownClients().find((c) => c.numero === numero && c.tipo === field('docTipo').value);
+      if (known && !field('nombre').value.trim()) {
+        field('nombre').value = known.nombre;
+        if (!field('direccion').value.trim() && known.direccion) { field('direccion').value = known.direccion; field('direccion').dataset.auto = '1'; }
+        if (!field('email').value.trim() && known.email) field('email').value = known.email;
+      }
+      if (numero) return;
       field('nombre').value = '';
       if (field('direccion').dataset.auto) { field('direccion').value = ''; delete field('direccion').dataset.auto; }
       $('#b-doc-status').hidden = true;
     });
     field('direccion').addEventListener('input', () => { delete field('direccion').dataset.auto; });
+    // Nombre o razón social: sugiere los clientes que ya tienen boletas, facturas o guías emitidas.
+    field('nombre').addEventListener('input', renderClientResults);
+    field('nombre').addEventListener('focus', () => {
+      if (!historyLoaded && GR.sheetsConfigured && !isContador()) loadHistory();
+      if (field('nombre').value.trim()) renderClientResults();
+    });
+    field('nombre').addEventListener('keydown', (e) => {
+      const list = $('#b-client-results');
+      if (e.key === 'Escape') list.hidden = true;
+      if (e.key === 'Enter' && !list.hidden) {
+        const first = list.querySelector('[data-client-pick]');
+        if (first) { e.preventDefault(); pickClient(first.dataset.clientPick); }
+      }
+      if (e.key === 'ArrowDown' && !list.hidden) {
+        const first = list.querySelector('[data-client-pick]');
+        if (first) { e.preventDefault(); first.focus(); }
+      }
+    });
+    $('#b-client-results').addEventListener('keydown', (e) => {
+      const items = [...$('#b-client-results').querySelectorAll('[data-client-pick]')];
+      const i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' && i >= 0 && items[i + 1]) { e.preventDefault(); items[i + 1].focus(); }
+      if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (items[i - 1] || field('nombre')).focus(); }
+      if (e.key === 'Escape') { $('#b-client-results').hidden = true; field('nombre').focus(); }
+    });
+    // Se cierra al salir del campo (el clic en una sugerencia no le quita el foco al campo).
+    $('#b-client-results').addEventListener('mousedown', (e) => e.preventDefault());
+    $('.bill-autocomplete').addEventListener('focusout', (e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) $('#b-client-results').hidden = true;
+    });
     field('docTipo').addEventListener('change', () => { syncDocInput(); $('#b-doc-status').hidden = true; });
     field('pago').addEventListener('change', syncPago);
     field('dias').addEventListener('input', () => { syncDueDate(); renderPending(); });
@@ -1228,13 +1354,21 @@
     });
 
     $('#b-prod-q').addEventListener('input', renderProductResults);
+    $('#b-prod-q').addEventListener('focus', () => { if (picked.length || $('#b-prod-q').value.trim()) renderProductResults(); });
     $('#b-prod-q').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        const first = searchProducts(e.target.value)[0];
-        if (first) addProduct(first.id);
+        // Con productos marcados, Enter los agrega todos; sin marcar, agrega el primero de la lista.
+        if (picked.length) addProducts(picked);
+        else {
+          const first = searchProducts(e.target.value)[0];
+          if (first) addProduct(first.id);
+        }
       }
       if (e.key === 'Escape') { e.target.value = ''; $('#b-prod-results').hidden = true; }
+    });
+    $('#b-prod-results').addEventListener('change', (e) => {
+      if (e.target.dataset.billPick) togglePick(e.target.dataset.billPick, e.target.checked);
     });
     $('#b-line-free').addEventListener('click', addFreeLine);
 
@@ -1274,7 +1408,9 @@
         return;
       }
       if (t.dataset.priceRole) setPriceRole(t.dataset.priceRole);
-      if (t.dataset.billAdd) addProduct(t.dataset.billAdd);
+      if (t.hasAttribute('data-bill-add-picked') && picked.length) addProducts(picked);
+      if (t.dataset.clientPick) pickClient(t.dataset.clientPick);
+      if (t.hasAttribute('data-bill-pick-clear')) { picked = []; renderProductResults(); $('#b-prod-q').focus(); }
       if (t.dataset.lineRemove) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       if (t.dataset.billStatus) refreshStatus(t.dataset.billStatus, t);
       if (t.dataset.sunatSend) refreshStatus(t.dataset.sunatSend, t);

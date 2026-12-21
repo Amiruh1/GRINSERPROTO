@@ -1285,11 +1285,6 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .sf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .sf-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #c9d9ea; border-radius: 99px; background: var(--soft); color: var(--navy); font-size: 13px; font-weight: 600; }
 .sf-chip:hover { border-color: var(--blue); }
-.tipo-nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
-.tipo-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 13px; border: 1px solid #c9d9ea; border-radius: 99px; background: var(--soft); color: var(--navy); font-size: 13px; font-weight: 600; }
-.tipo-btn:hover { border-color: var(--blue); }
-.tipo-btn[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #fff; }
-.tipo-btn span { opacity: .7; font-weight: 500; }
 .tipo-title { grid-column: 1 / -1; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid #c9d9ea; color: var(--navy); font-size: 20px; }
 .tipo-title span { font-size: 14px; font-weight: 500; opacity: .6; }
 
@@ -1400,7 +1395,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .pd-services strong { color: var(--ink); font-size: 14.5px; }
 .pd-services small { color: var(--muted); font-size: 13px; }
 .pd-tabs { margin-bottom: 36px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; }
-.pd-tablist { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.pd-tablist { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-bottom: 1px solid var(--line); }
 .pd-tablist button { position: relative; min-height: 54px; border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 600; }
 .pd-tablist button::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--blue); transform: scaleX(0); transition: transform .2s; }
 .pd-tablist button.on { color: var(--navy); }
@@ -2250,3 +2245,43 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .table-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; margin-top: 14px; color: var(--muted); font-size: 14px; }
 .table-pager[hidden] { display: none; }
 .table-pager select { height: 36px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+
+/* Ficha técnica del fabricante (pestaña «Especificaciones técnicas» de la ficha del producto) */
+.pd-ficha { margin: 0; }
+.pd-ficha-note { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--muted, #5b6472); font-size: 14px; }
+.pd-ficha a { display: block; max-width: 900px; margin: 0 auto 14px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.pd-ficha img { display: block; width: 100%; height: auto; }
+
+/* Serie, contador y garantía (opcionales) en facturas, boletas y boletas simples */
+.bill-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
+.bill-extra [data-line-k="garantia"] { grid-column: 1 / -1; }
+.bill-extra .bill-cell { min-height: 32px; font-size: 12px; }
+
+/* Variantes por capacidad (js/product-card.js, js/producto-page.js) */
+.pd-variants { margin: 4px 0 14px; }
+.pd-variants .pd-label b { color: var(--navy); }
+.pd-variant-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.pd-variant { display: grid; gap: 2px; min-width: 120px; padding: 10px 16px; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.pd-variant b { font-size: 16px; }
+.pd-variant small { color: var(--muted); font-size: 13px; }
+.pd-variant em { color: #c0392b; font-size: 12px; font-style: normal; font-weight: 600; }
+.pd-variant:hover { border-color: var(--blue); }
+.pd-variant.on { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(33, 95, 154, .15); }
+.pd-variant.on small { color: var(--navy); font-weight: 600; }
+.pc-price .pc-from { font-size: 12px; font-weight: 600; color: var(--muted); }
+a.pc-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+
+/* Facturación: varios productos a la vez (casillas) y clientes con historial */
+.bill-prod-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+.bill-prod-opt:hover, .bill-prod-opt:focus-within { background: var(--soft); }
+.bill-prod-opt.on { background: #eaf2fb; }
+.bill-prod-opt input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--blue); cursor: pointer; }
+.bill-prod-opt span { flex: 1; }
+.bill-prod-foot { position: sticky; bottom: -6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 6px -6px -6px; padding: 8px 10px; border-top: 1px solid var(--line); background: #fff; }
+.bill-prod-foot > span { margin-right: auto; color: var(--muted); font-size: 13px; }
+.bill-prod-results .bill-prod-foot button { width: auto; padding: 0 14px; justify-content: center; border: 1.5px solid var(--line); background: #fff; }
+.bill-prod-results .bill-prod-foot .btn-primary { border-color: var(--blue); background: var(--blue); color: #fff; }
+.bill-autocomplete { position: relative; min-width: 0; }
+.bill-client-results { width: 100%; }
+.bill-client-results small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bill-client-results .bill-client-count { color: var(--muted); font-size: 12px; font-weight: 600; }

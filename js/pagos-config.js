@@ -3,7 +3,7 @@
 // Para quitar un método, bórralo de esta lista. Culqi (tarjeta) se agrega siempre al final desde checkout-page.js.
 // El cliente envía su voucher por WhatsApp (botón con el número de pedido en la página de confirmación).
 (function () {
-const TITULAR_CUENTAS = 'Nicohols Saldana Canchari';
+const TITULAR_CUENTAS = 'GRUPO INNOVA SERVICE S.A.C.'; // el mismo nombre sale en las cotizaciones
 const LOGOS = { BCP: 'img/pagos/bcp.webp', BBVA: 'img/pagos/bbva.webp', Interbank: 'img/pagos/interbank.webp', Nacion: 'img/pagos/banco-nacion.webp' };
 
 window.GRINSER_PAGOS = {

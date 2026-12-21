@@ -1,6 +1,7 @@
 'use strict';
 // Grinser · ficha del producto (mismo diseño que la de Novatech): galería, precio, cantidad,
-// especificaciones destacadas y pestañas Descripción / Especificaciones / Envío y garantía.
+// especificaciones destacadas y pestañas Descripción / Especificaciones técnicas / Envío y garantía.
+// Los equipos con ficha del fabricante (js/fichas-tecnicas.js) tienen además la pestaña «Ficha del fabricante».
 (function () {
   const GR = window.GR;
   const $ = (s) => document.querySelector(s);
@@ -72,10 +73,11 @@
     const stockText = product.stock <= 0 ? 'Agotado' : `${product.stock} unidad${product.stock === 1 ? '' : 'es'} disponible${product.stock === 1 ? '' : 's'}`;
     const highlights = mergeSame(GR.specsOf(product)).slice(0, 5);
     const promo = GR.tonerPromo(product);
+    const variantes = GR.variantesDe(product);
     return `
       <div class="pd-info">
         ${product.marca ? `<a href="${GR.pagePath('productos.html')}?q=${encodeURIComponent(product.marca)}" class="pd-brand">${GR.esc(product.marca)}</a>` : ''}
-        <h1>${GR.esc(product.nombre)}</h1>
+        <h1>${GR.esc(variantes.length ? GR.nombreBase(product) : product.nombre)}</h1>
         <p class="pd-meta">
           ${product.sku ? `<span>SKU: <b>${GR.esc(product.sku)}</b></span>` : ''}
           ${product.marca ? `<span>Marca: ${GR.esc(product.marca)}</span>` : ''}
@@ -89,6 +91,15 @@
           </div>
           ${offer ? `<div class="pd-price-old"><s>${GR.shortMoney(product.precio)}</s><span class="pd-save">Ahorras ${GR.shortMoney(product.precio - final)}</span></div>` : ''}
         </div>
+
+        ${variantes.length ? `
+          <div class="pd-variants">
+            <span class="pd-label" id="cap-label">Capacidad: <b>${GR.esc(GR.capacidadDe(product))}</b></span>
+            <div class="pd-variant-list" role="group" aria-labelledby="cap-label">${variantes.map((p) => `
+              <button type="button" class="pd-variant ${p.id === product.id ? 'on' : ''}" data-variant="${GR.esc(p.id)}" aria-pressed="${p.id === product.id}">
+                <b>${GR.esc(GR.capacidadDe(p))}</b><small>${GR.shortMoney(GR.precioFinal(p))}</small>${Number(p.stock) > 0 ? '' : '<em>Agotado</em>'}
+              </button>`).join('')}</div>
+          </div>` : ''}
 
         ${promo ? `<p class="toner-promo">${GR.icon('tag', 18)}<span><b>Promo:</b> lleva los 4 colores de ${GR.TONER_KIT.tipos[promo.tipo]} (negro, cian, magenta y amarillo) y te descontamos ${GR.money(GR.TONER_KIT.descuento)} en tu carrito.</span></p>` : ''}
         <p class="pd-free-ship">${GR.icon('truck', 18)}<span><b>Envío gratis</b> a todo el Perú</span></p>
@@ -112,15 +123,22 @@
           <li>${GR.icon(specIcon(s.nombre), 19)}<span><b>${GR.esc(s.nombre)}:</b> ${GR.esc(s.valores.join(' · '))}</span></li>`).join('')}</ul>` : ''}
 
         <div class="pd-services">
+          ${fichaDe(product).length ? `<button type="button" data-open-tab="ficha">${GR.icon('file', 22)}<span><strong>Ficha técnica</strong><small>Hoja de especificaciones del fabricante</small></span>${GR.icon('chevron-right', 17)}</button>` : ''}
           <button type="button" data-open-tab="envio">${GR.icon('shield', 22)}<span><strong>${product.garantia ? 'Garantía' : 'Producto original'}</strong><small>${GR.esc(product.garantia || 'Compra con respaldo de Grinser.')}</small></span>${GR.icon('chevron-right', 17)}</button>
           <button type="button" data-open-tab="envio">${GR.icon('truck', 22)}<span><strong>Envío gratis a todo el Perú</strong><small>Lima y provincias · coordinamos contigo la entrega</small></span>${GR.icon('chevron-right', 17)}</button>
         </div>
       </div>`;
   }
 
+  const fichaDe = (p) => (typeof GR.fichaTecnicaDe === 'function' ? GR.fichaTecnicaDe(p) : []);
+  const TAB_LABELS = { desc: 'Descripción', specs: 'Especificaciones técnicas', ficha: 'Ficha del fabricante', envio: 'Envío y garantía' };
+  /** «Ficha del fabricante» va a la derecha de «Especificaciones técnicas», solo si el equipo tiene ficha. */
+  const tabIds = () => ['desc', 'specs', ...(product && fichaDe(product).length ? ['ficha'] : []), 'envio'];
+
   function tabsHtml() {
     const specs = GR.specsOf(product);
-    const tabs = [['desc', 'Descripción'], ['specs', 'Especificaciones'], ['envio', 'Envío y garantía']];
+    const ficha = fichaDe(product);
+    const tabs = tabIds().map((id) => [id, TAB_LABELS[id]]);
     const groups = specs.reduce((acc, spec) => { (acc[spec.grupo || 'Información del producto'] ||= []).push(spec); return acc; }, {});
     let panel = '';
     if (tab === 'desc') panel = `<p class="pd-desc">${GR.esc(GR.descripcionDe(product))}</p>`;
@@ -128,6 +146,11 @@
       <div class="spec-group"><h3>${GR.esc(group)}</h3><dl>${mergeSame(items).map((s) => `
         <div><dt>${GR.esc(s.nombre)}</dt><dd>${s.valores.length > 1 ? `<ul class="spec-values">${s.valores.map((v) => `<li>${GR.esc(v)}</li>`).join('')}</ul>` : GR.esc(s.valores[0])}</dd></div>`).join('')}
       </dl></div>`).join('')}</div>` : '<p class="pd-desc">Este producto aún no tiene especificaciones.</p>';
+    if (tab === 'ficha' && ficha.length) panel = `
+      <div class="pd-ficha" id="pd-ficha">
+        <p class="pd-ficha-note">${GR.icon('file', 18)} Hoja oficial de especificaciones publicada por ${GR.esc(product.marca || 'el fabricante')}. Haz clic en la imagen para verla en tamaño completo.</p>
+        ${ficha.map((src) => `<a href="${GR.esc(GR.assetPath(src))}" target="_blank" rel="noopener" title="Abrir en tamaño completo"><img src="${GR.esc(GR.assetPath(src))}" alt="Ficha técnica del fabricante de ${GR.esc(product.nombre)}" loading="lazy"></a>`).join('')}
+      </div>`;
     if (tab === 'envio') panel = `
       <div class="pd-ship">
         <div>${GR.icon('truck', 22)}<div><strong>Envío gratis a todo el Perú</strong><p>Enviamos gratis a Lima y provincias. El plazo depende de tu zona; te lo confirmamos al coordinar el pedido.</p></div></div>
@@ -144,7 +167,8 @@
   }
 
   function relatedHtml() {
-    const all = GR.getProducts().filter((p) => p.activo !== false && p.id !== product.id);
+    const propias = new Set([product.id, ...GR.variantesDe(product).map((p) => p.id)]);
+    const all = GR.unirVariantes(GR.getProducts().filter((p) => p.activo !== false && !propias.has(p.id)));
     const sameCat = all.filter((p) => p.categoria === product.categoria);
     const sameBrand = all.filter((p) => product.marca && p.marca === product.marca && p.categoria !== product.categoria);
     const list = [...sameCat, ...sameBrand].slice(0, 4);
@@ -204,6 +228,14 @@
       }
       const t = e.target.closest('button, a');
       if (!t || !product) return;
+      if (t.dataset.variant && t.dataset.variant !== product.id) {
+        // Otra capacidad del mismo equipo: cambia precio, stock y SKU sin salir de la página.
+        history.replaceState(null, '', `${location.pathname}?id=${encodeURIComponent(t.dataset.variant)}`);
+        qty = 1;
+        render();
+        root.querySelector(`[data-variant="${CSS.escape(t.dataset.variant)}"]`)?.focus();
+        return;
+      }
       if (t.dataset.photoStep) stepPhoto(Number(t.dataset.photoStep));
       if (t.dataset.photo) { photo = Number(t.dataset.photo); swap('.pd-gallery', galleryHtml()); }
       if (t.dataset.qty) { qty = Math.max(1, (Number($('#pd-qty').value) || 1) + Number(t.dataset.qty)); swap('.pd-info', infoHtml()); }
@@ -223,7 +255,7 @@
       if (t.dataset.tab || t.dataset.openTab) {
         tab = t.dataset.tab || t.dataset.openTab;
         swap('#pd-tabs', tabsHtml());
-        if (t.dataset.openTab) $('#pd-tabs').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (t.dataset.openTab) $('#pd-tabs').scrollIntoView({ behavior: 'smooth', block: tab === 'ficha' ? 'start' : 'center' });
         $(`#tab-${tab}`)?.focus({ preventScroll: Boolean(t.dataset.openTab) });
       }
       if (t.dataset.add) GR.addToCart(t.dataset.add);
@@ -241,7 +273,7 @@
         root.querySelector('.pd-main')?.focus();
       }
       if (e.target.closest('.pd-tablist') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        const ids = ['desc', 'specs', 'envio'];
+        const ids = tabIds();
         tab = ids[(ids.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length];
         swap('#pd-tabs', tabsHtml());
         $(`#tab-${tab}`)?.focus();
