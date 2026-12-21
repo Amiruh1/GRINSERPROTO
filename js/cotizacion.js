@@ -185,7 +185,9 @@
   function clearForm() {
     form().reset();
     const user = GR.currentUser() || {};
-    const seller = GR.read('cotizacionVendedor', null) || { nombre: user.nombre, email: user.email, telefono: user.telefono };
+    const seller = GR.read('cotizacionVendedor', null) || { nombre: user.nombre, email: '', telefono: user.telefono };
+    // Por defecto sale el correo de la empresa; solo se respeta otro si lo escribiste a mano (no el de tu cuenta).
+    if (!seller.email || seller.email === user.email) seller.email = GR.CORREO_EMPRESA;
     field('vendedor').value = seller.nombre || '';
     field('vendedorEmail').value = seller.email || '';
     field('vendedorTelefono').value = seller.telefono || '';

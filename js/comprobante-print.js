@@ -13,6 +13,7 @@
     nombreComercial: 'Fotocopiadoras Grinser',
     direccion: 'Jr. Lampa 960 Int. 105, Cercado de Lima – Lima',
     web: 'www.grinsersac.com',
+    correo: 'copierinnovaservice@gmail.com', // el que sale impreso en boletas, facturas, boletas simples y cotizaciones
     logo: 'img/logo-grinser1-letras-azules.webp',
     lema: 'Venta, alquiler y servicio técnico de fotocopiadoras',
     marcas: ['img/marcas/ricoh.webp', 'img/marcas/canon.webp', 'img/marcas/konica-minolta.webp', 'img/marcas/hp.webp'],
@@ -27,6 +28,8 @@
       ] },
     ],
   };
+
+  GR.CORREO_EMPRESA = EMISOR.correo; // también es el «Email vendedor» por defecto en las cotizaciones
 
   const TITLES = {
     factura: 'FACTURA ELECTRÓNICA',
@@ -188,7 +191,7 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
     <div class="rucbox"><div>RUC: ${esc(EMISOR.ruc)}</div><b>BOLETA SIMPLE</b><div class="n">${esc(numero)}</div></div>
   </div>
   <div class="line">
-    <div class="who">${esc(EMISOR.razonSocial)} · ${esc(EMISOR.direccion)} · ${esc(GR.EMPRESA.telefono)} · ${esc(GR.EMPRESA.correo)} · ${esc(EMISOR.web)}</div>
+    <div class="who">${esc(EMISOR.razonSocial)} · ${esc(EMISOR.direccion)} · ${esc(GR.EMPRESA.telefono)} · ${esc(EMISOR.correo)} · ${esc(EMISOR.web)}</div>
     <div class="k">Fecha</div><div class="v">${esc(dmy(doc.fecha))}</div>
   </div>
   <table class="client">
@@ -273,7 +276,7 @@ ${opts.pdf ? '' : `<script>
 ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; min-height: 278mm; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
 <div class="page">
   <div class="top">
-    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}"><h1>${esc(EMISOR.razonSocial)}</h1><p>${esc(EMISOR.direccion)}</p><p>${esc(GR.EMPRESA.correo)} | ${esc(EMISOR.web)} | 986 385 044</p></div>
+    <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}"><h1>${esc(EMISOR.razonSocial)}</h1><p>${esc(EMISOR.direccion)}</p><p>${esc(EMISOR.correo)} | ${esc(EMISOR.web)} | 986 385 044</p></div>
     <div class="rucbox">${esc(EMISOR.ruc)}<b>COTIZACIÓN</b>${esc(doc.id)}</div>
   </div>
   <table class="info">
@@ -454,7 +457,7 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
     <div class="rucbox"><div>RUC: ${esc(EMISOR.ruc)}</div><b>${esc(TITLES[tipo] || 'COMPROBANTE')}</b><div class="n">${esc(numero)}</div></div>
   </div>
   <div class="line">
-    <div class="who">${esc(EMISOR.razonSocial)} · ${esc(EMISOR.direccion)} · ${esc(GR.EMPRESA.telefono)} · ${esc(GR.EMPRESA.correo)} · ${esc(EMISOR.web)}</div>
+    <div class="who">${esc(EMISOR.razonSocial)} · ${esc(EMISOR.direccion)} · ${esc(GR.EMPRESA.telefono)} · ${esc(EMISOR.correo)} · ${esc(EMISOR.web)}</div>
     <div class="k">Fecha de emisión</div><div class="v">${esc(emision)}</div>
   </div>
   <table class="client">
