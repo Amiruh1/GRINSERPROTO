@@ -35,11 +35,16 @@
     let entry = searchIndex.get(product.id);
     const compatibles = (GR.specsOf ? GR.specsOf(product) : []).filter((s) => /compatib|modelo/i.test(s.nombre)).map((s) => s.valor);
     const category = GR.cat && product.categoria ? GR.cat(product.categoria).nombre : '';
-    const source = [product.nombre, product.sku, product.marca, product.id, category, ...compatibles, extra ? extra(product) : ''].filter((value) => value != null && value !== '').join(' ');
+    const main = [product.nombre, product.sku, product.marca, product.id, category, ...compatibles].filter((value) => value != null && value !== '').join(' ');
+    const more = extra ? String(extra(product) || '') : '';
+    const source = `${main}\n${more}`;
     if (!entry || entry.source !== source) {
-      const text = plainSearch(source);
+      const text = plainSearch(main);
       const name = plainSearch(product.nombre);
-      entry = { source, words: text, all: compact(`${text} ${expandModels(text)}`), name: compact(`${name} ${expandModels(name)}`) };
+      // core: nombre, SKU, marca y modelos compatibles. El texto extra (descripción, especificaciones) solo suma palabras:
+      // ahí «2,000 hojas» se vuelve «2000» y no debe hacer pasar un equipo por el modelo IM C2000.
+      const core = compact(`${text} ${expandModels(text)}`);
+      entry = { source, words: `${text} ${plainSearch(more)}`, core, all: core + compact(plainSearch(more)), name: compact(`${name} ${expandModels(name)}`) };
       searchIndex.set(product.id, entry);
     }
     return entry;
@@ -64,20 +69,24 @@
       && tokens.every((token) => MODEL_WORDS.has(token) || /^[a-z]{0,4}\d{3,}[a-z]?$/.test(token));
     const compat = isModel && GR.tonersCompatibles ? GR.tonersCompatibles(catalog, query) : null;
     const compatible = compat && compat.exacto ? compat.modelos : new Map();
+    // El modelo completo («im c 2000» → «imc2000») tiene que estar en el nombre, el SKU o los modelos compatibles.
+    const modelKeys = isModel && GR.modelosEnTexto ? GR.modelosEnTexto(query).map((m) => compact(plainSearch(m))) : [];
+    const numbers = tokens.filter((token) => /\d{3,}/.test(token));
     const scored = [];
     catalog.forEach((product) => {
       if (soloActivos && product.activo === false) return;
       const entry = indexOf(product, extra);
       let hits = tokens.filter((token) => entry.all.includes(token)).length;
       const fits = compatible.has(product.id);
-      if (fits || (isModel && entry.all.includes(whole))) hits = tokens.length; // el modelo junto cuenta como todas las palabras
+      if (isModel && !fits && !(modelKeys.length ? modelKeys.some((key) => entry.core.includes(key)) : numbers.every((n) => entry.core.includes(n)))) return;
+      if (fits || (isModel && entry.core.includes(whole))) hits = tokens.length; // el modelo junto cuenta como todas las palabras
       if (!hits) return;
       // Los números de modelo (6000, c3000…) son lo que más distingue: deben estar sí o sí.
       const missingNumber = !fits && tokens.some((token) => /\d/.test(token) && !entry.all.includes(token));
-      if (missingNumber && tokens.length > 1 && !(isModel && entry.all.includes(whole))) return;
+      if (missingNumber && tokens.length > 1 && !(isModel && entry.core.includes(whole))) return;
       let score = hits * 10;
       if (entry.name.includes(whole)) score += 25;
-      else if (entry.all.includes(whole) || fits) score += 15;
+      else if (entry.core.includes(whole) || fits) score += 15;
       if (entry.name.startsWith(whole)) score += 10;
       if (isModel) score += CATEGORY_RANK[product.categoria] || 0;
       tokens.forEach((token) => { if (new RegExp(`(^|[^a-z0-9])${token}`).test(entry.words)) score += 2; });
