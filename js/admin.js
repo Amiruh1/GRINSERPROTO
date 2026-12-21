@@ -553,14 +553,14 @@
   /**
    * Sugerencias de clientes debajo del campo «Nombre o razón social».
    * opts: input, list (ul dentro de un .bill-autocomplete), tipos() → tipos de documento admitidos (null = todos),
-   * onPick(cliente), fuente: el formulario (su historial se carga primero y es el que puede pedir la clave).
+   * onPick(cliente), fuente: el formulario (los errores al cargar su historial sí se avisan).
    */
   GR.autocompletarCliente = ({ input, list, tipos = () => null, onPick, fuente }) => {
-    // Primero el historial del propio formulario; los demás, en silencio y solo si la clave ya se ingresó.
+    // El campo nunca pide la clave: ya la pide la pestaña al abrirse. Con la clave ingresada se cargan, en silencio,
+    // los historiales que falten (el del propio formulario y los de los otros); sin clave, se espera a que la ingresen.
     const cargar = () => {
-      clientLoaders.get(fuente)?.cargar(false);
       if (!GR.tieneClaveAdmin()) return;
-      clientLoaders.forEach((loader, name) => { if (name !== fuente) loader.cargar(true); });
+      clientLoaders.forEach((loader, name) => loader.cargar(name !== fuente));
     };
     const cargando = () => [...clientLoaders.values()].some((loader) => loader.cargando());
     const box = input.closest('.bill-autocomplete') || list.parentElement;
