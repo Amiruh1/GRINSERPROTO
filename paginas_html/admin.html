@@ -272,7 +272,10 @@
               <label class="bill-doc">Número
                 <span class="bill-inline"><input name="docNumero" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="bs-doc-search" title="Buscar en SUNAT / RENIEC"><i data-icon="search" data-size="15"></i> Buscar</button></span>
               </label>
-              <label class="span-2">Nombre o razón social<input name="nombre" maxlength="200" autocomplete="off"></label>
+              <div class="span-2 bill-autocomplete">
+                <label>Nombre o razón social<input name="nombre" maxlength="200" autocomplete="off" placeholder="Escribe para buscar clientes con historial" aria-controls="bs-client-results"></label>
+                <ul class="bill-prod-results bill-client-results" id="bs-client-results" role="listbox" hidden></ul>
+              </div>
               <label class="span-2">Dirección<input name="direccion" maxlength="250" autocomplete="off"></label>
               <label>Guía(s)<input name="guias" maxlength="80" autocomplete="off"></label>
               <label>O/C<input name="oc" maxlength="80" autocomplete="off"></label>
@@ -330,7 +333,10 @@
               <label class="bill-doc">RUC o DNI (opcional)
                 <span class="bill-inline"><input name="docNumero" inputmode="numeric" maxlength="11" autocomplete="off"><button type="button" class="btn btn-sm" id="ct-doc-search" title="Buscar en SUNAT / RENIEC"><i data-icon="search" data-size="15"></i> Buscar</button></span>
               </label>
-              <label class="span-3">Empresa o nombre<input name="nombre" maxlength="200" placeholder="CLIENTE OCASIONAL" autocomplete="off"></label>
+              <div class="span-3 bill-autocomplete">
+                <label>Empresa o nombre<input name="nombre" maxlength="200" placeholder="CLIENTE OCASIONAL · escribe para buscar clientes con historial" autocomplete="off" aria-controls="ct-client-results"></label>
+                <ul class="bill-prod-results bill-client-results" id="ct-client-results" role="listbox" hidden></ul>
+              </div>
               <label class="span-2">Dirección fiscal<input name="direccion" maxlength="250" autocomplete="off"></label>
               <label>Teléfono<input name="telefono" type="tel" maxlength="30" autocomplete="off"></label>
               <label>Correo<input name="email" type="email" maxlength="150" autocomplete="off"></label>
@@ -753,7 +759,7 @@
   <script src="../js/auth.js?v=20261220-contador-1"></script>
   <script src="../js/toner-compatible.js?v=20261221-modelo-1"></script>
   <script src="../js/busqueda-productos.js?v=20261221-modelo-2"></script>
-  <script src="../js/admin.js?v=20261221-modelo-1"></script>
+  <script src="../js/admin.js?v=20261221-clientes-1"></script>
   <script src="../js/tipo-cambio.js?v=20261218-moneda-1"></script>
   <script src="../js/migrar-imagenes-datos.js?v=20261219-fotos-2"></script>
   <script src="../js/migrar-imagenes.js?v=20261219-fotos-1"></script>
@@ -763,10 +769,10 @@
   <script src="../js/fichas-tecnicas.js?v=20261221-t3500-1"></script>
   <script src="../js/comprobante-print.js?v=20261221-canon-1"></script>
   <script src="../js/kit-toner.js?v=20261218-kit-3"></script>
-  <script src="../js/boleta-simple.js?v=20261221-casillas-1"></script>
-  <script src="../js/cotizacion.js?v=20261221-casillas-1"></script>
+  <script src="../js/boleta-simple.js?v=20261221-clientes-1"></script>
+  <script src="../js/cotizacion.js?v=20261221-clientes-1"></script>
   <script src="../js/ubigeos.js?v=20261219-guia-1"></script>
-  <script src="../js/facturacion.js?v=20261221-casillas-1"></script>
+  <script src="../js/facturacion.js?v=20261221-clientes-1"></script>
   <script src="../js/import-excel.js?v=20261217-seguridad-1"></script>
   <script src="../js/stock-lote.js?v=20261219-stock-1"></script>
 </body>

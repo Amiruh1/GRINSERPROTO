@@ -158,6 +158,8 @@
   // Compartido con js/facturacion.js (misma clave de administración y mismos pedidos).
   GR.adminKey = ensureSheetsWriteKey;
   GR.forgetAdminKey = () => { sheetsWriteKey = ''; };
+  /** true si ya se ingresó la clave en esta sesión (para cargar historiales sin volver a pedirla). */
+  GR.tieneClaveAdmin = () => Boolean(sheetsWriteKey);
   GR.adminOrders = () => (GR.sheetsConfigured ? remoteOrders : GR.read('pedidos', []));
 
   // Compartido con js/import-excel.js: leer el catálogo del panel y guardarlo (en Sheets si está conectado).
@@ -497,6 +499,130 @@
       /** Vuelve a dibujar la lista si está abierta (p. ej. al cambiar la moneda o la lista de precios). */
       refresh() { if (!list.hidden) render(); },
       reset() { picked = []; input.value = ''; list.hidden = true; },
+    };
+  };
+
+  // ── Clientes con historial (facturación, boleta simple y cotización) ──
+  // Cada formulario registra los clientes de su historial; al escribir el nombre se sugieren los de todos:
+  // un cliente al que solo se le cotizó también aparece al hacerle la factura o la boleta.
+  const clientSources = new Map(); // fuente → [{ tipo, numero, nombre, direccion, email, telefono, atencion, fecha }]
+  const plainClient = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const CLIENT_FIELDS = ['direccion', 'email', 'telefono', 'atencion'];
+  // Cargadores de historial de cada formulario: al usar el autocompletado se cargan también los de los otros.
+  const clientLoaders = new Map();
+  /** fuente → { cargar(silencioso), cargando() } */
+  GR.registrarCargaClientes = (fuente, cargar, cargando) => clientLoaders.set(fuente, { cargar, cargando });
+  const docTypeOf = (c, numero) => c.tipo || (numero.length === 11 ? 'RUC' : numero.length === 8 ? 'DNI' : numero ? 'CE' : '');
+
+  /** items: comprobantes, boletas o cotizaciones con { cliente, fecha }. */
+  GR.registrarClientes = (fuente, items) => {
+    clientSources.set(fuente, (Array.isArray(items) ? items : [])
+      .filter((item) => item && item.cliente && String(item.cliente.nombre || '').trim())
+      .map((item) => ({ ...item.cliente, fecha: String(item.fecha || item.creado || '') })));
+  };
+
+  /** Un cliente por documento (o por nombre, si se le cotizó sin documento), con sus datos más recientes. */
+  GR.clientesConHistorial = () => {
+    const map = new Map();
+    clientSources.forEach((list) => list.forEach((c) => {
+      const numero = String(c.numero || '').trim();
+      const tipo = docTypeOf(c, numero);
+      if (tipo === 'VARIOS') return;
+      const nombre = String(c.nombre).trim();
+      const key = numero ? `${tipo}:${numero}` : `nombre:${plainClient(nombre)}`;
+      const prev = map.get(key);
+      if (!prev) {
+        map.set(key, { key, tipo, numero, nombre, fecha: c.fecha, count: 1, ...Object.fromEntries(CLIENT_FIELDS.map((k) => [k, String(c[k] || '').trim()])) });
+        return;
+      }
+      prev.count += 1;
+      const newer = c.fecha >= prev.fecha;
+      if (newer) { prev.fecha = c.fecha; prev.nombre = nombre; }
+      // Cada dato se toma del registro más reciente que lo tenga.
+      CLIENT_FIELDS.forEach((k) => { const v = String(c[k] || '').trim(); if (v && (newer || !prev[k])) prev[k] = v; });
+    }));
+    return [...map.values()];
+  };
+
+  /** Cliente con historial que tiene ese número de documento (y tipo, si se indica). */
+  GR.clientePorNumero = (numero, tipo) => {
+    const n = String(numero || '').trim();
+    return n ? GR.clientesConHistorial().find((c) => c.numero === n && (!tipo || c.tipo === tipo)) || null : null;
+  };
+
+  /**
+   * Sugerencias de clientes debajo del campo «Nombre o razón social».
+   * opts: input, list (ul dentro de un .bill-autocomplete), tipos() → tipos de documento admitidos (null = todos),
+   * onPick(cliente), fuente: el formulario (su historial se carga primero y es el que puede pedir la clave).
+   */
+  GR.autocompletarCliente = ({ input, list, tipos = () => null, onPick, fuente }) => {
+    // Primero el historial del propio formulario; los demás, en silencio y solo si la clave ya se ingresó.
+    const cargar = () => {
+      clientLoaders.get(fuente)?.cargar(false);
+      if (!GR.tieneClaveAdmin()) return;
+      clientLoaders.forEach((loader, name) => { if (name !== fuente) loader.cargar(true); });
+    };
+    const cargando = () => [...clientLoaders.values()].some((loader) => loader.cargando());
+    const box = input.closest('.bill-autocomplete') || list.parentElement;
+    let shown = [];
+    function search(query) {
+      const q = plainClient(query);
+      if (q.length < 2) return [];
+      const words = q.split(/\s+/);
+      const allowed = tipos();
+      return GR.clientesConHistorial()
+        .filter((c) => !allowed || !c.numero || allowed.includes(c.tipo))
+        .map((client) => ({ client, text: plainClient(`${client.nombre} ${client.numero}`) }))
+        .filter(({ text }) => words.every((word) => text.includes(word)))
+        .sort((a, b) => Number(b.text.startsWith(q)) - Number(a.text.startsWith(q)) || b.client.count - a.client.count || b.client.fecha.localeCompare(a.client.fecha))
+        .slice(0, 8)
+        .map(({ client }) => client);
+    }
+    function render() {
+      shown = search(input.value);
+      if (!shown.length) {
+        // Mientras carga el historial se avisa; si no hay coincidencias no se muestra nada (es un cliente nuevo).
+        list.hidden = !(plainClient(input.value).length >= 2 && cargando());
+        list.innerHTML = list.hidden ? '' : '<li class="muted bill-prod-empty">Cargando clientes con historial…</li>';
+        return;
+      }
+      list.hidden = false;
+      list.innerHTML = shown.map((c, i) => `<li><button type="button" role="option" data-client-index="${i}">
+          <span><b>${GR.esc(c.nombre)}</b><small>${c.numero ? `${GR.esc(c.tipo)} ${GR.esc(c.numero)}` : 'Sin documento'}${c.direccion ? ` · ${GR.esc(c.direccion)}` : ''}</small></span>
+          <em class="bill-client-count">${c.count} registro${c.count === 1 ? '' : 's'}</em></button></li>`).join('');
+    }
+    function pick(i) {
+      const client = shown[i];
+      list.hidden = true;
+      if (client) onPick(client);
+    }
+    input.addEventListener('input', render);
+    input.addEventListener('focus', () => { cargar(); if (input.value.trim()) render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') list.hidden = true;
+      const first = !list.hidden && list.querySelector('[data-client-index]');
+      if (!first) return;
+      if (e.key === 'Enter') { e.preventDefault(); pick(0); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); first.focus(); }
+    });
+    list.addEventListener('keydown', (e) => {
+      const items = [...list.querySelectorAll('[data-client-index]')];
+      const i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' && i >= 0 && items[i + 1]) { e.preventDefault(); items[i + 1].focus(); }
+      if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (items[i - 1] || input).focus(); }
+      if (e.key === 'Escape') { list.hidden = true; input.focus(); }
+    });
+    list.addEventListener('click', (e) => {
+      const button = e.target.closest('[data-client-index]');
+      if (button) pick(Number(button.dataset.clientIndex));
+    });
+    // El clic en una sugerencia no le quita el foco al campo; se cierra al salir del campo.
+    list.addEventListener('mousedown', (e) => e.preventDefault());
+    box.addEventListener('focusout', (e) => { if (!box.contains(e.relatedTarget)) list.hidden = true; });
+    return {
+      /** Vuelve a buscar si el campo tiene el foco (p. ej. cuando termina de cargar el historial). */
+      refresh() { if (document.activeElement === input) render(); },
+      hide() { list.hidden = true; },
     };
   };
   const SPEC_GROUPS = ['Información del producto', 'Impresión', 'Copiado', 'Escaneo', 'Conectividad', 'Consumibles', 'Papel', 'Características físicas', 'Compatibilidad'];

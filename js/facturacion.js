@@ -358,66 +358,11 @@
     $('#b-lookup-num').focus();
   }
 
-  // ── Clientes con historial: al escribir el nombre se sugieren los que ya tienen comprobantes ──
-  const plainName = (text) => String(text == null ? '' : text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-  /** Un cliente por documento (con los datos de su comprobante más reciente), solo de los tipos que admite el documento actual. */
-  function knownClients() {
-    const allowed = (TYPES[type]?.docs || []).map(([value]) => value);
-    const map = new Map();
-    history.forEach((item) => {
-      const c = item.cliente;
-      const numero = String(c?.numero || '').trim();
-      if (!numero || !String(c.nombre || '').trim()) return;
-      const tipo = c.tipo || (numero.length === 11 ? 'RUC' : 'DNI');
-      if (tipo === 'VARIOS' || !allowed.includes(tipo)) return;
-      const key = `${tipo}:${numero}`;
-      const fecha = String(item.fecha || '');
-      const prev = map.get(key);
-      if (!prev) { map.set(key, { key, tipo, numero, nombre: c.nombre.trim(), direccion: c.direccion || '', email: c.email || '', fecha, count: 1 }); return; }
-      prev.count += 1;
-      const newer = fecha >= prev.fecha;
-      if (newer) { prev.fecha = fecha; prev.nombre = c.nombre.trim(); }
-      // La dirección y el correo se toman del más reciente que los tenga.
-      if (c.direccion && (newer || !prev.direccion)) prev.direccion = c.direccion;
-      if (c.email && (newer || !prev.email)) prev.email = c.email;
-    });
-    return [...map.values()];
-  }
-
-  function searchClients(query) {
-    const q = plainName(query).trim();
-    if (q.length < 2) return [];
-    const tokens = q.split(/\s+/);
-    return knownClients()
-      .map((client) => ({ client, text: plainName(`${client.nombre} ${client.numero}`) }))
-      .filter(({ text }) => tokens.every((token) => text.includes(token)))
-      .sort((a, b) => Number(b.text.startsWith(q)) - Number(a.text.startsWith(q)) || b.client.count - a.client.count || b.client.fecha.localeCompare(a.client.fecha))
-      .slice(0, 8)
-      .map(({ client }) => client);
-  }
-
-  function renderClientResults() {
-    const list = $('#b-client-results');
-    const query = field('nombre').value;
-    const results = searchClients(query);
-    if (!results.length) {
-      // Mientras carga el historial se avisa; si no hay coincidencias, no se muestra nada (es un cliente nuevo).
-      list.hidden = !(query.trim().length >= 2 && !historyLoaded && GR.sheetsConfigured);
-      list.innerHTML = list.hidden ? '' : '<li class="muted bill-prod-empty">Cargando clientes con historial…</li>';
-      return;
-    }
-    list.hidden = false;
-    list.innerHTML = results.map((c) => `<li><button type="button" role="option" data-client-pick="${GR.esc(c.key)}">
-        <span><b>${GR.esc(c.nombre)}</b><small>${GR.esc(c.tipo)} ${GR.esc(c.numero)}${c.direccion ? ` · ${GR.esc(c.direccion)}` : ''}</small></span>
-        <em class="bill-client-count">${c.count} comprobante${c.count === 1 ? '' : 's'}</em></button></li>`).join('');
-  }
-
-  function pickClient(key) {
-    const client = knownClients().find((c) => c.key === key);
-    $('#b-client-results').hidden = true;
-    if (!client) return;
-    setClient({ ...client, whatsapp: clientPhone });
+  // ── Clientes con historial (GR.autocompletarCliente en js/admin.js): al escribir el nombre se sugieren los clientes
+  // de facturas, boletas, guías, boletas simples y cotizaciones, y se completan su documento, dirección y correo.
+  let clientSuggest;
+  function pickClient(client) {
+    setClient({ ...client, tipo: client.tipo || field('docTipo').value, whatsapp: client.telefono || clientPhone });
     if (type === 'guia' && client.direccion && !field('llegada_direccion').value) arrival.llenar(client.direccion);
     field('direccion').focus();
   }
@@ -764,7 +709,7 @@
   }
 
   // ── Historial ──
-  async function loadHistory(force = false) {
+  async function loadHistory(force = false, quiet = false) {
     if (!GR.sheetsConfigured || historyLoading || (historyLoaded && !force)) return;
     historyLoading = true;
     try {
@@ -772,11 +717,12 @@
       history = Array.isArray(result.data?.comprobantes) ? result.data.comprobantes : [];
       historyLoaded = true;
       renderHistory();
-      if (document.activeElement === field('nombre')) renderClientResults();
+      clientSuggest?.refresh();
     } catch (error) {
-      handleError(error, 'No se pudo cargar el historial');
+      if (!quiet) handleError(error, 'No se pudo cargar el historial');
     } finally {
       historyLoading = false;
+      clientSuggest?.refresh();
     }
   }
 
@@ -797,6 +743,7 @@
 
   function renderHistory() {
     markVoided();
+    GR.registrarClientes('comprobantes', history);
     const q = ($('#b-h-q').value || '').trim().toLowerCase();
     const tipo = $('#b-h-tipo').value;
     const list = history.filter((item) => (!tipo || item.tipo === tipo)
@@ -1256,7 +1203,7 @@
     field('docNumero').addEventListener('input', () => {
       const numero = field('docNumero').value.trim();
       // Si el número ya tiene comprobantes, se completan el nombre, la dirección y el correo sin consultar SUNAT.
-      const known = numero.length >= 8 && knownClients().find((c) => c.numero === numero && c.tipo === field('docTipo').value);
+      const known = numero.length >= 8 && GR.clientePorNumero(numero, field('docTipo').value);
       if (known && !field('nombre').value.trim()) {
         field('nombre').value = known.nombre;
         if (!field('direccion').value.trim() && known.direccion) { field('direccion').value = known.direccion; field('direccion').dataset.auto = '1'; }
@@ -1268,36 +1215,14 @@
       $('#b-doc-status').hidden = true;
     });
     field('direccion').addEventListener('input', () => { delete field('direccion').dataset.auto; });
-    // Nombre o razón social: sugiere los clientes que ya tienen boletas, facturas o guías emitidas.
-    field('nombre').addEventListener('input', renderClientResults);
-    field('nombre').addEventListener('focus', () => {
-      if (!historyLoaded && GR.sheetsConfigured && !isContador()) loadHistory();
-      if (field('nombre').value.trim()) renderClientResults();
+    // Nombre o razón social: sugiere los clientes que ya tienen comprobantes, boletas simples o cotizaciones.
+    clientSuggest = GR.autocompletarCliente({
+      input: field('nombre'), list: $('#b-client-results'), onPick: pickClient, fuente: 'comprobantes',
+      tipos: () => (TYPES[type]?.docs || []).map(([value]) => value),
     });
-    field('nombre').addEventListener('keydown', (e) => {
-      const list = $('#b-client-results');
-      if (e.key === 'Escape') list.hidden = true;
-      if (e.key === 'Enter' && !list.hidden) {
-        const first = list.querySelector('[data-client-pick]');
-        if (first) { e.preventDefault(); pickClient(first.dataset.clientPick); }
-      }
-      if (e.key === 'ArrowDown' && !list.hidden) {
-        const first = list.querySelector('[data-client-pick]');
-        if (first) { e.preventDefault(); first.focus(); }
-      }
-    });
-    $('#b-client-results').addEventListener('keydown', (e) => {
-      const items = [...$('#b-client-results').querySelectorAll('[data-client-pick]')];
-      const i = items.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown' && i >= 0 && items[i + 1]) { e.preventDefault(); items[i + 1].focus(); }
-      if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (items[i - 1] || field('nombre')).focus(); }
-      if (e.key === 'Escape') { $('#b-client-results').hidden = true; field('nombre').focus(); }
-    });
-    // Se cierra al salir del campo (el clic en una sugerencia no le quita el foco al campo).
-    $('#b-client-results').addEventListener('mousedown', (e) => e.preventDefault());
-    $('.bill-autocomplete').addEventListener('focusout', (e) => {
-      if (!e.currentTarget.contains(e.relatedTarget)) $('#b-client-results').hidden = true;
-    });
+    GR.registrarCargaClientes('comprobantes',
+      (quiet) => { if (!historyLoaded && GR.sheetsConfigured && !(quiet && isContador())) loadHistory(false, quiet); },
+      () => historyLoading);
     field('docTipo').addEventListener('change', () => { syncDocInput(); $('#b-doc-status').hidden = true; });
     field('pago').addEventListener('change', syncPago);
     field('dias').addEventListener('input', () => { syncDueDate(); renderPending(); });
@@ -1360,7 +1285,6 @@
       const t = e.target.closest('button');
       if (!t) return;
       if (t.dataset.priceRole) setPriceRole(t.dataset.priceRole);
-      if (t.dataset.clientPick) pickClient(t.dataset.clientPick);
       if (t.dataset.lineRemove) { lines = lines.filter((line) => line.key !== t.dataset.lineRemove); renderLines(); }
       if (t.dataset.billStatus) refreshStatus(t.dataset.billStatus, t);
       if (t.dataset.sunatSend) refreshStatus(t.dataset.sunatSend, t);

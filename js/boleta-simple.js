@@ -156,6 +156,18 @@
       button.disabled = false;
     }
   }
+  // Clientes con historial (GR.autocompletarCliente en js/admin.js): al escribir el nombre se sugieren los de
+  // boletas simples, facturas, boletas y cotizaciones, y se completan su documento y dirección.
+  let clientSuggest;
+  function pickClient(client) {
+    if (client.tipo && [...field('docTipo').options].some((option) => option.value === client.tipo)) field('docTipo').value = client.tipo;
+    syncDocInput();
+    if (!field('docNumero').disabled) field('docNumero').value = client.numero || '';
+    field('nombre').value = client.nombre;
+    field('direccion').value = client.direccion || '';
+    field('direccion').focus();
+  }
+
   function syncDocInput() {
     const varios = field('docTipo').value === 'VARIOS';
     field('docNumero').disabled = varios;
@@ -261,7 +273,7 @@
   }
 
   // ── Historial ──
-  async function loadHistory(force = false) {
+  async function loadHistory(force = false, quiet = false) {
     if (!GR.sheetsConfigured || historyLoading || (historyLoaded && !force)) return;
     historyLoading = true;
     try {
@@ -270,13 +282,16 @@
       historyLoaded = true;
       renderHistory();
     } catch (error) {
-      handleError(error, 'No se pudo cargar el historial');
+      if (!quiet) handleError(error, 'No se pudo cargar el historial');
     } finally {
       historyLoading = false;
+      clientSuggest?.refresh();
     }
   }
 
   function renderHistory() {
+    GR.registrarClientes('boletas-simples', history);
+    clientSuggest?.refresh();
     const q = plain($('#bs-q').value).trim();
     const list = history.filter((item) => !q || plain(`${item.id} ${item.cliente?.nombre} ${item.cliente?.numero}`).includes(q));
     $('#bs-history').innerHTML = `
@@ -340,9 +355,22 @@
     });
     form().addEventListener('submit', (e) => { e.preventDefault(); submit(); });
     field('docTipo').addEventListener('change', syncDocInput);
+    clientSuggest = GR.autocompletarCliente({
+      input: field('nombre'), list: $('#bs-client-results'), onPick: pickClient, fuente: 'boletas-simples',
+    });
+    GR.registrarCargaClientes('boletas-simples',
+      (quiet) => { if (!historyLoaded && GR.sheetsConfigured && GR.currentUser()?.rol !== 'contador') loadHistory(false, quiet); },
+      () => historyLoading);
     field('docNumero').addEventListener('input', () => {
       field('docNumero').value = field('docNumero').value.replace(/\D/g, '');
       if (!field('docNumero').value) { field('nombre').value = ''; field('direccion').value = ''; }
+      // Si el número ya tiene historial, se completan el nombre y la dirección sin consultar SUNAT.
+      const known = field('docNumero').value.length >= 8 && GR.clientePorNumero(field('docNumero').value);
+      if (known && !field('nombre').value.trim()) {
+        if (known.tipo && [...field('docTipo').options].some((option) => option.value === known.tipo)) field('docTipo').value = known.tipo;
+        field('nombre').value = known.nombre;
+        if (!field('direccion').value.trim()) field('direccion').value = known.direccion || '';
+      }
     });
     field('docNumero').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchClient(); } });
     $('#bs-doc-search').addEventListener('click', searchClient);

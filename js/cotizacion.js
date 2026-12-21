@@ -173,6 +173,18 @@
     }
   }
 
+  // Clientes con historial (GR.autocompletarCliente en js/admin.js): al escribir el nombre se sugieren los de
+  // cotizaciones, facturas, boletas y boletas simples, y se completan sus datos de contacto.
+  let clientSuggest;
+  const CLIENT_FIELDS = ['direccion', 'telefono', 'email', 'atencion'];
+  function pickClient(client) {
+    field('docNumero').value = client.numero || '';
+    field('nombre').value = client.nombre;
+    // Solo se reemplazan los datos que el cliente tiene guardados; lo demás queda como está.
+    CLIENT_FIELDS.forEach((k) => { if (client[k]) field(k).value = client[k]; });
+    field('direccion').focus();
+  }
+
   // ── Formulario ──
   function clearForm() {
     form().reset();
@@ -277,7 +289,7 @@
   }
 
   // ── Historial ──
-  async function loadHistory(force = false) {
+  async function loadHistory(force = false, quiet = false) {
     if (!GR.sheetsConfigured || historyLoading || (historyLoaded && !force)) return;
     historyLoading = true;
     try {
@@ -286,12 +298,15 @@
       historyLoaded = true;
       renderHistory();
     } catch (error) {
-      GR.toast(`No se pudo cargar el historial: ${explain(error)}`, 'error');
+      if (!quiet) GR.toast(`No se pudo cargar el historial: ${explain(error)}`, 'error');
     } finally {
       historyLoading = false;
+      clientSuggest?.refresh();
     }
   }
   function renderHistory() {
+    GR.registrarClientes('cotizaciones', history);
+    clientSuggest?.refresh();
     const q = plain($('#ct-q').value).trim();
     const list = history.filter((item) => !q || plain(`${item.id} ${item.cliente.nombre} ${item.cliente.numero} ${item.vendedor.nombre}`).includes(q));
     $('#ct-history').innerHTML = `
@@ -336,7 +351,21 @@
     const lineOf = (el) => lines.find((line) => line.key === el.closest('[data-ct-line]')?.dataset.ctLine);
     document.addEventListener('grinser:tab', (event) => { if (event.detail.tab === 'cotizacion') loadHistory(); });
     form().addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-    field('docNumero').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
+    field('docNumero').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '');
+      // Si el número ya tiene historial, se completan los datos del cliente sin consultar SUNAT.
+      const known = e.target.value.length >= 8 && GR.clientePorNumero(e.target.value);
+      if (known && !field('nombre').value.trim()) {
+        field('nombre').value = known.nombre;
+        CLIENT_FIELDS.forEach((k) => { if (known[k] && !field(k).value.trim()) field(k).value = known[k]; });
+      }
+    });
+    clientSuggest = GR.autocompletarCliente({
+      input: field('nombre'), list: $('#ct-client-results'), onPick: pickClient, fuente: 'cotizaciones',
+    });
+    GR.registrarCargaClientes('cotizaciones',
+      (quiet) => { if (!historyLoaded && GR.sheetsConfigured && GR.currentUser()?.rol !== 'contador') loadHistory(false, quiet); },
+      () => historyLoading);
     field('docNumero').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchClient(); } });
     $('#ct-doc-search').addEventListener('click', searchClient);
     $('#ct-line-add').addEventListener('click', () => {
