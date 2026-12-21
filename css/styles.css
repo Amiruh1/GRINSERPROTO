@@ -1285,6 +1285,13 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .sf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .sf-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #c9d9ea; border-radius: 99px; background: var(--soft); color: var(--navy); font-size: 13px; font-weight: 600; }
 .sf-chip:hover { border-color: var(--blue); }
+.tipo-nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.tipo-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 13px; border: 1px solid #c9d9ea; border-radius: 99px; background: var(--soft); color: var(--navy); font-size: 13px; font-weight: 600; }
+.tipo-btn:hover { border-color: var(--blue); }
+.tipo-btn[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #fff; }
+.tipo-btn span { opacity: .7; font-weight: 500; }
+.tipo-title { grid-column: 1 / -1; margin: 14px 0 0; padding-bottom: 8px; border-bottom: 2px solid #c9d9ea; color: var(--navy); font-size: 20px; }
+.tipo-title span { font-size: 14px; font-weight: 500; opacity: .6; }
 
 /* ── Tarjeta de producto (estilo Novatech) ─────────────────────────────── */
 .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }

@@ -8,7 +8,7 @@
   const SHOW_OPTIONS = 6;
 
   const state = {
-    q: '', cat: 'todas', ofertas: false, stock: false, min: '', max: '', sort: 'recientes',
+    q: '', cat: 'todas', tipo: '', ofertas: false, stock: false, min: '', max: '', sort: 'recientes',
     marcas: new Set(), specs: {}, open: new Set(), expanded: new Set(),
   };
 
@@ -28,6 +28,7 @@
     return visibleProducts().filter((product) => {
       const price = GR.precioFinal(product);
       if (except !== 'cat' && state.cat !== 'todas' && product.categoria !== state.cat) return false;
+      if (except !== 'tipo' && state.cat === 'repuestos' && state.tipo && GR.tipoRepuesto(product) !== state.tipo) return false;
       if (except !== 'disp' && state.ofertas && !GR.enOferta(product)) return false;
       if (except !== 'disp' && state.stock && !(product.stock > 0)) return false;
       if (except !== 'precio' && min != null && price < min) return false;
@@ -65,7 +66,7 @@
       const seen = new Set();
       GR.specsOf(product).forEach((spec) => {
         const key = norm(spec.nombre);
-        if (key === 'marca') return;
+        if (key === 'marca' || GR.esSpecTipoRepuesto(spec.nombre)) return;
         if (!byName.has(key)) byName.set(key, { key, label: spec.nombre, products: 0, values: new Map() });
         const facet = byName.get(key);
         if (!seen.has(key)) { facet.products += 1; seen.add(key); }
@@ -150,7 +151,8 @@
   function renderChips() {
     const chips = [];
     if (state.q.trim()) chips.push({ label: `«${state.q.trim()}»`, clear: () => { state.q = ''; $('#sf-q').value = ''; } });
-    if (state.cat !== 'todas') chips.push({ label: GR.cat(state.cat).nombre, clear: () => { state.cat = 'todas'; } });
+    if (state.cat !== 'todas') chips.push({ label: GR.cat(state.cat).nombre, clear: () => { state.cat = 'todas'; state.tipo = ''; } });
+    if (state.tipo) chips.push({ label: state.tipo, clear: () => { state.tipo = ''; } });
     if (state.min !== '' || state.max !== '') chips.push({ label: `${state.min !== '' ? GR.shortMoney(state.min) : 'S/ 0'} – ${state.max !== '' ? GR.shortMoney(state.max) : 'más'}`, clear: () => { state.min = ''; state.max = ''; } });
     state.marcas.forEach((m) => chips.push({ label: m, clear: () => state.marcas.delete(m) }));
     Object.values(state.specs).forEach((values) => values.forEach((v) => chips.push({ label: v, clear: () => values.delete(v) })));
@@ -163,6 +165,21 @@
   }
   let chipActions = [];
 
+  // Repuestos: botones por tipo y productos agrupados bajo el título de su tipo (dentro de cada
+  // grupo se respeta el orden elegido).
+  function repuestosPorTipo(list) {
+    const orden = (tipo) => (GR.TIPOS_REPUESTO.indexOf(tipo) + 1) || GR.TIPOS_REPUESTO.length;
+    const agrupar = (items) => [...items.reduce((map, product) => {
+      const tipo = GR.tipoRepuesto(product);
+      return map.set(tipo, [...(map.get(tipo) || []), product]);
+    }, new Map())].sort(([a], [b]) => orden(a) - orden(b));
+    const base = filtered('tipo');
+    const boton = (value, label, count) => `<button type="button" class="tipo-btn" data-tipo="${GR.esc(value)}" aria-pressed="${state.tipo === value}">${GR.esc(label)} <span>${count}</span></button>`;
+    const botones = `<div class="tipo-nav" role="group" aria-label="Tipo de repuesto">${boton('', 'Todos', base.length)}${agrupar(base).map(([tipo, items]) => boton(tipo, tipo, items.length)).join('')}</div>`;
+    return botones + agrupar(list).map(([tipo, items]) =>
+      `<h2 class="tipo-title">${GR.esc(tipo)} <span>${items.length}</span></h2>${items.map(GR.productCard).join('')}`).join('');
+  }
+
   function renderResults() {
     const list = sorted(filtered());
     const category = state.cat !== 'todas' ? GR.cat(state.cat) : null;
@@ -174,7 +191,7 @@
     document.title = `${title} | Grinser`;
     GR.setPageMeta({ path: `/paginas_html/productos${category ? `?categoria=${encodeURIComponent(category.id)}` : ''}` });
     $('#shop-count').textContent = `${list.length} producto${list.length === 1 ? '' : 's'} encontrado${list.length === 1 ? '' : 's'}`;
-    $('#shop-grid').innerHTML = list.length ? list.map(GR.productCard).join('') : `
+    $('#shop-grid').innerHTML = list.length ? (state.cat === 'repuestos' ? repuestosPorTipo(list) : list.map(GR.productCard).join('')) : `
       <div class="empty">${GR.icon('search', 34)}<p>No encontramos productos con esos filtros.</p>
         <button type="button" class="btn" data-clear-all>Quitar filtros</button></div>`;
   }
@@ -183,6 +200,7 @@
     const params = new URLSearchParams();
     if (state.cat !== 'todas') params.set('categoria', state.cat);
     else if (state.ofertas) params.set('categoria', 'ofertas');
+    if (state.cat === 'repuestos' && state.tipo) params.set('tipo', state.tipo);
     if (state.q.trim()) params.set('q', state.q.trim());
     const query = params.toString();
     history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
@@ -196,7 +214,7 @@
   }
 
   function clearAll() {
-    Object.assign(state, { q: '', cat: 'todas', ofertas: false, stock: false, min: '', max: '' });
+    Object.assign(state, { q: '', cat: 'todas', tipo: '', ofertas: false, stock: false, min: '', max: '' });
     state.marcas.clear();
     state.specs = {};
     $('#sf-q').value = '';
@@ -208,6 +226,7 @@
     const requested = params.get('categoria');
     if (requested === 'ofertas') state.ofertas = true;
     else if (requested) state.cat = requested;
+    state.tipo = params.get('tipo') || '';
     state.q = params.get('q') || '';
     $('#sf-q').value = state.q;
     if (state.cat !== 'todas') state.open.add('cat');
@@ -251,6 +270,7 @@
         state[input.dataset.flag] = input.checked;
       } else if (input.dataset.opt === 'cat') {
         state.cat = input.value;
+        state.tipo = '';
         state.specs = {}; // las especificaciones cambian según la categoría
       } else if (input.dataset.opt === 'marca') {
         if (input.checked) state.marcas.add(input.value); else state.marcas.delete(input.value);
@@ -267,6 +287,12 @@
       const chip = e.target.closest('[data-chip]');
       if (chip) { chipActions[Number(chip.dataset.chip)]?.(); render(); }
       if (e.target.closest('[data-clear-all]')) clearAll();
+      const tipo = e.target.closest('[data-tipo]');
+      if (tipo) {
+        state.tipo = tipo.dataset.tipo;
+        render();
+        $(`[data-tipo="${CSS.escape(state.tipo)}"]`)?.focus();
+      }
       const add = e.target.closest('[data-add]');
       if (add) GR.addToCart(add.dataset.add);
     });

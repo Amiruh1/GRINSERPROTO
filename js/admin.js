@@ -703,7 +703,7 @@
         ? `<select class="pm-input" data-spec-i="${i}" data-spec-k="valor" aria-label="Tipo de copiadora para la especificación ${i + 1}">
             <option value=""${!copierType ? ' selected' : ''}>Selecciona el tipo</option>
             <option value="Color"${copierType === 'color' || copierType === 'a color' ? ' selected' : ''}>Color</option>
-            <option value="Monocromática"${copierType === 'monocromática' || copierType === 'monocromatico' ? ' selected' : ''}>Monocromática</option>
+            <option value="Blanco y negro"${copierType === 'blanco y negro' ? ' selected' : ''}>Blanco y negro</option>
           </select>`
         : `<input class="pm-input" placeholder="" value="${GR.esc(spec.valor)}" data-spec-i="${i}" data-spec-k="valor" maxlength="300" aria-label="Valor ${i + 1}">`;
       return `

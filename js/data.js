@@ -19,6 +19,7 @@
     'Tipo de copiadora': 'Copier type',
     'Selecciona el tipo': 'Select a type',
     'Monocromática': 'Monochrome',
+    'Blanco y negro': 'Black and white',
     'Mi cuenta': 'My account',
     'Iniciar sesión': 'Sign in',
     'Cerrar sesión': 'Sign out',
@@ -1034,6 +1035,9 @@
       nombre: String(spec && spec.nombre || '').trim().replace(/\s*:+\s*$/, ''),
       valor: String(spec && spec.valor || '').trim(),
     }))
+    // «Monocromática» y «Blanco y negro» son lo mismo: la tienda y el panel usan un solo nombre.
+    .map((spec) => (/^tipo de copiadora$/i.test(spec.nombre) && /^monocrom[aá]tic[ao]$/i.test(spec.valor)
+      ? { ...spec, valor: 'Blanco y negro' } : spec))
     .filter((spec) => spec.nombre && spec.valor).slice(0, 40);
 
   /** Descripción del producto; si el catálogo no la tiene, se arma con su categoría, marca y especificaciones. */
