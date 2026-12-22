@@ -17,6 +17,9 @@ const dir = join(base, 'img');
 
 // Se quedan como están: el ícono de la pestaña y la imagen para compartir en redes (WhatsApp y Facebook piden JPG/PNG).
 const SKIP = new Set(['favicon.png', 'og-grinser.jpg']);
+// Fichas técnicas del fabricante (img/fichas/): se imprimen a hoja completa en la cotización y su letra es
+// muy pequeña. Achicarlas a 1200 px las dejaba borrosas, así que se publican tal cual.
+const SKIP_FOLDER = /[\\/]img[\\/]fichas[\\/]/;
 // Lado más largo permitido, en píxeles.
 const maxSide = (file) => (/toner_recargas/.test(file) ? 1000 : 1200);
 
@@ -27,7 +30,7 @@ let before = 0;
 let after = 0;
 for (const file of walk(dir)) {
   const name = file.split(/[\\/]/).pop();
-  if (SKIP.has(name)) continue;
+  if (SKIP.has(name) || SKIP_FOLDER.test(file)) continue;
   const isWebp = /\.webp$/i.test(name);
   if (!isWebp && !/\.(png|jpe?g)$/i.test(name)) continue;
   const target = file.replace(/\.(png|jpe?g|webp)$/i, '.webp');

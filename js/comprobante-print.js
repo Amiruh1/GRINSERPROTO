@@ -394,7 +394,7 @@ ${opts.pdf ? '' : `<script>
   .sum table { width: 62mm; flex: none; }
   .sum th, .sum td { padding: .15em .9em; text-align: right; } .sum th { text-align: left; font-weight: 400; color: #4b5563; }
   .sum .grand th, .sum .grand td { padding: .35em .9em; background: #215f9a; color: #fff; font-size: 1.2em; font-weight: 700; }
-  .qbox { display: grid; grid-template-columns: 1fr 1.35fr; gap: .8em; margin-top: .7em; }
+  .qbox { display: grid; grid-template-columns: 1fr 1.35fr; gap: .8em; margin-top: 1em; }
   .terms th { width: 1%; padding: .05em .8em .05em 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
   .terms td { padding: .05em 0; font-weight: 700; }
   .terms .note { padding-top: .3em; font-weight: 400; white-space: pre-line; }
@@ -404,15 +404,15 @@ ${opts.pdf ? '' : `<script>
   .bank-logo { flex: 0 0 6em; text-align: center; } .bank-logo img { max-height: 1.6em; max-width: 6em; }
   .bank-lines { display: grid; gap: 0; flex: 1; font-size: .9em; }
   .bank-lines div { display: grid; grid-template-columns: 5em 1fr 1.3fr; gap: .5em; white-space: nowrap; } .bank-lines em { font-style: normal; font-weight: 700; color: #215f9a; }
-  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 2.2em; text-align: center; color: #4b5563; font-size: .9em; }
+  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 5em; text-align: center; color: #4b5563; font-size: .9em; }
   .accept div { padding-top: .3em; border-top: 1px solid #9ca3af; }
-  .foot { margin-top: .8em; padding: .5em .9em; border-radius: 6px; background: #0f2c4c; color: #fff; text-align: center; font-size: .9em; }
+  .foot { margin-top: 1.2em; padding: .5em .9em; border-radius: 6px; background: #0f2c4c; color: #fff; text-align: center; font-size: .9em; }
   .sheet { break-before: page; page-break-before: always; font-size: 9.5px; }
   .sheet-head { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 5px 9px; border-radius: 6px; background: #eaf2fa; color: #215f9a; font-size: 9px; }
   .sheet img { display: block; max-width: 100%; max-height: 268mm; margin: 0 auto; }
   @media screen { .sheet { margin-top: 18px; padding-top: 14px; border-top: 2px dashed #c3d3e4; } }
 </style></head><body>
-${opts.pdf ? '<style>body { background: #fff; } .page { width: 194mm; margin: 0; padding: 0; box-shadow: none; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
+${opts.pdf ? '<style>/* PDF descargado (html2pdf usa los estilos de pantalla): sin barra de desplazamiento, que corría la hoja a la derecha y la cortaba, y sin la separación punteada de las fichas, que las pasaba a una hoja más. */ html { overflow: hidden; } body { background: #fff; } .page { width: 194mm; margin: 0; padding: 0; box-shadow: none; } .sheet { margin-top: 0 !important; padding-top: 0 !important; border-top: 0 !important; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
 <div class="page">
  <div class="proposal">
   <div class="head">
@@ -726,8 +726,9 @@ ${opts.pdf ? '' : `<script>
       const win = frame.contentWindow;
       const blob = await win.html2pdf().set({
         margin: 8,
-        image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
+        // La cotización lleva las fichas técnicas (letra muy pequeña): se renderiza con más resolución.
+        image: { type: 'jpeg', quality: doc.tipo === 'cotizacion' ? 0.97 : 0.95 },
+        html2canvas: { scale: doc.tipo === 'cotizacion' ? 3 : 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['css', 'legacy'], avoid: ['.items tr', '.notes', '.bottom', '.legal', '.pts', '.qitem', '.sum', '.qbox', '.accept', '.closing'] },
       }).from(win.document.querySelector('.page')).outputPdf('blob');
