@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/styles.css?v=20261222-foros-1">
+  <link rel="stylesheet" href="../css/styles.css?v=20261222-foros-3">
 </head>
 <body class="admin-body">
   <details class="lang-menu admin-language">
@@ -35,6 +35,7 @@
         <button type="button" class="as-link" data-tab="categorias"><i data-icon="grid" data-size="19"></i> Categorías</button>
         <button type="button" class="as-link" data-tab="eventos"><i data-icon="calendar" data-size="19"></i> Eventos</button>
         <button type="button" class="as-link" data-tab="usuarios"><i data-icon="users" data-size="19"></i> Usuarios y roles</button>
+        <button type="button" class="as-link" data-tab="foros"><i data-icon="headset" data-size="19"></i> Foros y tutoriales</button>
         <a class="as-link" href="../index.html"><i data-icon="store" data-size="19"></i> Ver tienda</a>
       </nav>
       <span class="as-section-title">Notas Débito/Crédito</span>
@@ -501,6 +502,21 @@
           <p class="note" id="u-source-note">Las cuentas registradas en la tienda se muestran aquí.</p>
           <div class="table-wrap"><table class="table" id="u-table"></table></div>
         </section>
+
+        <!-- Foros y tutoriales (js/admin-foros.js) -->
+        <section id="tab-foros" class="tab" hidden>
+          <div class="toolbar">
+            <div><h2 class="tab-heading">Foros y tutoriales</h2><p class="muted">Guías y videos que ve cada tipo de cuenta en la página «Foros y tutoriales» de la tienda.</p></div>
+            <div class="toolbar-actions">
+              <a class="btn" href="foros.html" target="_blank" rel="noopener"><i data-icon="eye" data-size="16"></i> Ver la página</a>
+              <button type="button" class="btn btn-primary" id="fo-new"><i data-icon="plus" data-size="16"></i> Nuevo tema</button>
+            </div>
+          </div>
+          <section class="rq-box fo-preg-box" id="fo-preguntas" aria-label="Preguntas de la comunidad"></section>
+          <div class="foro-adm-roles" id="fo-roles" role="group" aria-label="Elegir foro"></div>
+          <p class="note" id="fo-note" hidden></p>
+          <div id="fo-list"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -753,15 +769,38 @@
     </form>
   </dialog>
 
+  <!-- Tema de los foros -->
+  <dialog id="fo-dialog" class="dlg fo-dialog" aria-labelledby="fo-title">
+    <form id="fo-form" novalidate>
+      <header class="dlg-head"><h2 id="fo-title">Nuevo tema</h2><button type="button" class="icon-btn" data-fo-close aria-label="Cerrar"><i data-icon="x" data-size="18"></i></button></header>
+      <div class="dlg-body form-grid">
+        <label>Foro<select name="rol"><option value="cliente">Clientes</option><option value="tecnico">Técnicos</option><option value="distribuidor">Distribuidores</option></select></label>
+        <label>Ícono<select name="icono" id="fo-icono"></select></label>
+        <label class="span-2">Título *<input name="titulo" required minlength="3" maxlength="120" placeholder="Ej. Cómo cambiar el tóner de la IM C3000"></label>
+        <label class="span-2">Resumen<input name="resumen" maxlength="400" placeholder="Una línea que explique de qué trata"></label>
+        <label class="span-2">Videos (uno por línea)<textarea name="videos" rows="4" placeholder="https://www.youtube.com/watch?v=… | Título del video | Autor"></textarea>
+          <small class="muted">Pega el enlace de YouTube (se ve dentro de la página) o de TikTok, Facebook o Drive (se abre con «Ver video»). Opcional: agrega «| título | autor».</small></label>
+        <label class="span-2">Pasos de la guía (uno por línea)<textarea name="pasos" rows="6" placeholder="Abre la puerta frontal.&#10;Retira el tóner usado.&#10;…"></textarea></label>
+        <label class="span-2">Consejo<textarea name="consejo" rows="2" maxlength="600" placeholder="Un consejo o advertencia al final de la guía (opcional)"></textarea></label>
+        <label>Orden<input name="orden" type="number" min="0" max="9999" step="1"><small class="muted">Los números menores van primero.</small></label>
+        <label class="l-check fo-activo"><input type="checkbox" name="activo" checked> Visible en la tienda</label>
+        <p class="err span-2" id="fo-err" role="alert" hidden></p>
+      </div>
+      <footer class="dlg-foot"><button type="button" class="btn" data-fo-close>Cancelar</button><button class="btn btn-primary" id="fo-save">Guardar tema</button></footer>
+    </form>
+  </dialog>
+
   <script src="../js/productos.js"></script>
   <script src="../js/categorias.js?v=category-name-1"></script>
   <script src="../js/sheets-config.js?v=sheets-url-3"></script>
-  <script src="../js/data.js?v=20261222-foros-1"></script>
+  <script src="../js/data.js?v=20261222-foros-3"></script>
   <script src="../js/auth.js?v=20261220-contador-1"></script>
   <script src="../js/toner-compatible.js?v=20261221-modelo-1"></script>
   <script src="../js/busqueda-productos.js?v=20261221-modelo-2"></script>
-  <script src="../js/admin.js?v=20261222-solicitud-rol-1"></script>
+  <script src="../js/admin.js?v=20261222-foros-2"></script>
   <script src="../js/admin-solicitudes.js?v=20261222-solicitud-rol-1"></script>
+  <script src="../js/foros-data.js?v=20261222-foros-3"></script>
+  <script src="../js/admin-foros.js?v=20261222-foros-3"></script>
   <script src="../js/tipo-cambio.js?v=20261218-moneda-1"></script>
   <script src="../js/migrar-imagenes-datos.js?v=20261219-fotos-2"></script>
   <script src="../js/migrar-imagenes.js?v=20261219-fotos-1"></script>

@@ -1442,6 +1442,16 @@
     action: 'solicitar-rol', solicitud: JSON.stringify(solicitud), envio, website,
   }, null, 45000);
   GR.listarSolicitudesRol = (adminKey) => postToSheets({ action: 'listar-solicitudes-rol', adminKey }, null, 30000);
+  // Foros y tutoriales (google-apps-script/ForosGrinser.gs): la lista es pública; guardar y borrar piden la clave de administración.
+  GR.listarForos = () => postToSheets({ action: 'listar-foros' }, null, 20000);
+  GR.guardarTemaForo = (adminKey, tema) => postToSheets({ action: 'guardar-tema-foro', adminKey, tema: JSON.stringify(tema) }, null, 30000);
+  GR.borrarTemaForo = (adminKey, id) => postToSheets({ action: 'borrar-tema-foro', adminKey, id }, null, 30000);
+  GR.listarPreguntasForo = () => postToSheets({ action: 'listar-preguntas-foro' }, null, 20000);
+  GR.preguntarForo = (datos, envio, website = '') => postToSheets({ action: 'preguntar-foro', ...datos, envio, website }, null, 30000);
+  GR.votarGuiaForo = (tema, voto) => postToSheets({ action: 'votar-guia-foro', tema, voto }, null, 20000);
+  GR.adminPreguntasForo = (adminKey) => postToSheets({ action: 'admin-preguntas-foro', adminKey }, null, 30000);
+  GR.responderPreguntaForo = (adminKey, id, respuesta, publicada, avisar) => postToSheets({ action: 'responder-pregunta-foro', adminKey, id, respuesta, publicada: publicada ? 'si' : 'no', avisar: avisar ? 'si' : 'no' }, null, 30000);
+  GR.borrarPreguntaForo = (adminKey, id) => postToSheets({ action: 'borrar-pregunta-foro', adminKey, id }, null, 30000);
   GR.resolverSolicitudRol = (adminKey, id, estado, nota = '') => postToSheets({
     action: 'resolver-solicitud-rol', adminKey, id, estado, nota,
   }, null, 30000);
