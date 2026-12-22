@@ -16,10 +16,10 @@
   const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
   function footerBlock() {
-    const legal = document.querySelector('.footer-legal');
-    if (!legal || document.querySelector('.footer-join')) return;
-    legal.insertAdjacentHTML('beforebegin', `
-      <section class="wrap footer-join" aria-labelledby="footer-join-title">
+    const grid = document.querySelector('.footer-grid');
+    if (!grid || document.querySelector('.footer-join')) return;
+    grid.insertAdjacentHTML('afterend', `
+      <div class="wrap"><section class="footer-join" aria-labelledby="footer-join-title">
         <div class="footer-join-copy">
           <h2 id="footer-join-title">Trabaja con nosotros</h2>
           <p>¿Eres técnico o distribuidor? Postula y, al ser aceptado, verás precios especiales en todo el catálogo.</p>
@@ -28,7 +28,7 @@
           <button type="button" class="footer-join-btn" data-solicitar-rol="tecnico">${GR.icon('wrench', 18)} Soy técnico</button>
           <button type="button" class="footer-join-btn" data-solicitar-rol="distribuidor">${GR.icon('truck', 18)} Soy distribuidor</button>
         </div>
-      </section>`);
+      </section></div>`);
   }
 
   function camposDe(rol) {

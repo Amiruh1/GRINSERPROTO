@@ -360,20 +360,29 @@ h1, h2, h3 { line-height: 1.15; }
 /* ── Pie de página ─────────────────────────────────────────────────────── */
 .footer { position: relative; margin-top: 20px; background: var(--navy); color: #d9e3ef; }
 .footer::before { content: ''; display: block; height: 4px; background: var(--cmyk); }
-.footer-in { padding-top: 44px; padding-bottom: 40px; }
-.footer-info { display: grid; grid-template-columns: auto 1fr; gap: 22px 72px; align-items: center; }
-.footer-info > * { margin: 0 !important; }
-@media (min-width: 981px) { .footer-info { grid-auto-flow: column; grid-template-rows: auto auto; } }
-.footer-info img { display: block; width: 210px; height: auto; margin-bottom: 18px; }
-.footer-links { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 22px; }
-.footer-links a { color: #fff; font-weight: 500; text-decoration: none; }
-.footer-links a:hover { color: var(--yellow); }
-.footer-contact { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; padding: 0; list-style: none; }
+/* Pie de página en columnas: marca · Tienda · Grinser · Contacto. */
+.footer .footer-grid { display: grid; grid-template-columns: minmax(240px, 1.4fr) 1fr 1fr minmax(240px, 1.3fr); gap: 32px 40px; padding-top: 48px; padding-bottom: 36px; }
+.footer-brand img { display: block; width: 200px; height: auto; }
+.footer-about { max-width: 300px; margin: 14px 0 18px; color: #b9c8da; font-size: 14px; line-height: 1.6; }
+.footer-col { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.footer-col h2 { position: relative; margin: 4px 0 8px; padding-bottom: 10px; color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.footer-col h2::after { content: ''; position: absolute; left: 0; bottom: 0; width: 28px; height: 3px; border-radius: 2px; background: var(--cyan); }
+.footer-col > a { color: #d9e3ef; font-size: 14.5px; text-decoration: none; transition: color .2s; }
+.footer-col > a:hover { color: var(--yellow); }
+.footer-contact { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
 .footer-contact li { display: flex; align-items: flex-start; gap: 12px; }
 .footer-contact .ic { margin-top: 2px; color: var(--cyan); }
 .footer-contact a { color: #fff; text-decoration: none; }
 .footer-contact a:hover { text-decoration: underline; }
-.footer-bottom { padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .1); color: #a9b8ca; font-size: 13px; text-align: center; }
+.footer-bottom { padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(255, 255, 255, .1); color: #a9b8ca; font-size: 13px; }
+.footer-bottom-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; }
+.footer-bottom-in p { margin: 0; line-height: 1.6; }
+@media (max-width: 980px) { .footer .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .footer .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; padding-top: 36px; padding-bottom: 28px; }
+  .footer-brand, .footer-grid > .footer-col:last-child { grid-column: 1 / -1; }
+  .footer-bottom-in { flex-direction: column-reverse; align-items: flex-start; }
+}
 
 /* ── WhatsApp ──────────────────────────────────────────────────────────── */
 .wa { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
@@ -733,8 +742,6 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
   .perks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .perks li:nth-child(3) { border-left: 0; }
   .perks li:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .footer-info { grid-template-columns: 1fr; }
-  .footer-contact { flex-direction: column; }
   .about-band-in { grid-template-columns: 1fr auto; gap: 18px 28px; }
   .about-band p { grid-column: 1 / -1; grid-row: 2; }
   .values { grid-template-columns: 1fr; }
@@ -884,10 +891,7 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
   .store-num { font-size: 44px; }
   .store-map { border-radius: 20px; }
   .store-map, .store-map iframe { min-height: 220px; }
-  .footer-in { padding-top: 32px; padding-bottom: 28px; }
-  .footer-info img { width: 170px; }
-  .footer-links { gap: 6px 16px; font-size: 14px; }
-  .footer-contact { font-size: 14px; }
+  .footer-brand img { width: 170px; }
   .footer-bottom { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 
   .wa { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
@@ -2207,7 +2211,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 
 /* ── Páginas legales y Libro de Reclamaciones ── */
 /* «Trabaja con nosotros» (js/solicitud-rol.js): postular como técnico o distribuidor. */
-.footer-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 26px; padding: 18px 22px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; background: rgba(255, 255, 255, .06); color: #fff; }
+.footer-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 32px; padding: 18px 22px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; background: rgba(255, 255, 255, .06); color: #fff; }
 .footer-join h2 { margin: 0 0 4px; color: #fff; font-size: 18px; }
 .footer-join p { margin: 0; color: rgba(255, 255, 255, .78); font-size: 14px; }
 .footer-join-actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -2221,10 +2225,11 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .rol-extra { padding: 0; }
 .form-grid .l-choice.span-2 label { flex: 1 1 120px; }
 @media (max-width: 600px) { .rol-dlg .form-grid { grid-template-columns: 1fr; } }
-.footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding-bottom: 28px; }
-@media (min-width: 981px) { .footer-legal { justify-content: center; } }
-.footer-legal a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
-.footer-legal .footer-libro { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--navy); font-weight: 700; text-decoration: none; }
+.footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.footer-legal a { color: #d9e3ef; font-weight: 500; text-underline-offset: 3px; }
+.footer-legal a:hover { color: #fff; }
+.footer-legal .footer-libro { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; background: #fff; color: var(--navy); font-weight: 700; text-decoration: none; }
+.footer-legal .footer-libro:hover { color: var(--navy); background: var(--yellow); }
 .co-legal { margin: 14px 0; color: var(--muted); font-size: 13px; }
 .co-legal a { color: var(--blue); }
 .legal { max-width: 860px; padding-top: 40px; padding-bottom: 48px; line-height: 1.7; }
@@ -2324,3 +2329,39 @@ a.pc-add { display: inline-flex; align-items: center; justify-content: center; g
 .rq-msg { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: #f5f7fa; font-size: 13px; white-space: pre-line; }
 .rq-actions { display: flex; align-items: flex-start; gap: 8px; }
 .rol-err { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #b3261e; font-size: 14px; font-weight: 600; }
+
+/* Foros y tutoriales por rol (paginas_html/foros.html · js/foros.js). */
+.foros { padding-top: 36px; padding-bottom: 56px; }
+.foros .eyebrow { margin: 0 0 6px; color: var(--blue); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.foros h1 { margin: 0 0 8px; color: var(--navy); font-size: clamp(28px, 4vw, 40px); }
+.foros-lead { max-width: 720px; margin: 0 0 28px; color: var(--muted); }
+.foro-head h2 { margin: 0 0 4px; color: var(--navy); font-size: 24px; }
+.foro-head p { margin: 0 0 20px; }
+.foro-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.foro-tab { min-height: 40px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--navy); font: inherit; font-weight: 600; cursor: pointer; }
+.foro-tab.active { border-color: var(--blue); background: var(--blue); color: #fff; }
+.foro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; gap: 20px; }
+.foro-tema { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: 0 8px 24px rgba(15, 44, 76, .06); }
+.foro-video { position: relative; display: block; aspect-ratio: 16 / 9; background: #0f2c4c; }
+.foro-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.foro-video-empty, .foro-video-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; background: linear-gradient(135deg, #0f2c4c, #215f9a); color: #fff; text-align: center; text-decoration: none; }
+.foro-video-empty small, .foro-video-link small { color: rgba(255, 255, 255, .75); }
+.foro-video-link:hover b { text-decoration: underline; }
+.foro-tema-body { padding: 16px 18px 18px; }
+.foro-tema-body h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--navy); font-size: 17px; }
+.foro-tema-body h3 .ic { flex: none; color: var(--blue); }
+.foro-tema-body > p { margin: 0 0 12px; font-size: 14px; }
+.foro-tema details { border-top: 1px solid var(--line); padding-top: 10px; }
+.foro-tema summary { color: var(--blue); font-weight: 600; cursor: pointer; }
+.foro-tema ol { margin: 12px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.foro-tema ol li + li { margin-top: 6px; }
+.foro-consejo { display: flex; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #eef5fc; color: #1b4b7a; font-size: 13.5px; }
+.foro-consejo .ic { flex: none; margin-top: 2px; }
+.foro-vacio, .foro-login { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 44px 20px; border: 1px dashed #c7d3e0; border-radius: 18px; background: #fff; color: var(--navy); text-align: center; }
+.foro-vacio p, .foro-login p { max-width: 460px; margin: 0 0 8px; color: var(--muted); }
+.foro-login h2 { margin: 4px 0 0; font-size: 22px; }
+.foro-login .ic, .foro-vacio .ic { color: var(--blue); }
+.foro-ayuda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: 28px; padding: 18px 22px; border-radius: 16px; background: #eef5fc; }
+.foro-ayuda p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.foro-ayuda .btn { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 560px) { .foro-grid { grid-template-columns: 1fr; } }

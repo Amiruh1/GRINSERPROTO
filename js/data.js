@@ -6,6 +6,13 @@
   const PREFIX = 'grinser_';
   const LANGUAGE_KEY = PREFIX + 'idioma';
   const translations = {
+    // Pie de página y foros
+    'Tienda': 'Store',
+    'Contacto': 'Contact',
+    'Foros y tutoriales': 'Forums and tutorials',
+    'Fotocopiadoras, impresoras, plotters, tóner y repuestos, con servicio técnico propio.': 'Copiers, printers, plotters, toner and spare parts, with our own technical service.',
+    'Trabaja con nosotros': 'Work with us',
+    '¿Eres técnico o distribuidor? Postula y, al ser aceptado, verás precios especiales en todo el catálogo.': 'Are you a technician or distributor? Apply and, once accepted, you will see special prices across the catalog.',
     'Inicio': 'Home',
     'Ofertas': 'Offers',
     'Empresa': 'Company',

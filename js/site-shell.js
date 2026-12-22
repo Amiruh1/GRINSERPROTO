@@ -44,25 +44,36 @@
       </div>
     </nav>`;
 
+  // Pie de página en columnas (igual que el de index.html): marca, Tienda, Grinser y Contacto; debajo,
+  // «Trabaja con nosotros» (js/solicitud-rol.js) y la franja final con los enlaces legales.
   footer.innerHTML = `
-    <div class="wrap footer-in">
-      <div class="footer-info">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
         <img src="${GR.assetPath('img/logo-grinser1-letras-azules.webp')}" alt="Grinser SAC – Grupo Innova Service" width="210" height="66">
+        <p class="footer-about">Fotocopiadoras, impresoras, plotters, tóner y repuestos, con servicio técnico propio.</p>
         <div class="footer-social">
           <a href="https://www.facebook.com/Fotocopiadorasgrinser" target="_blank" rel="noopener" aria-label="Facebook de Grinser"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M14 8.5V6.6c0-.9.6-1.1 1-1.1h2.6V1.5L14 1.5C10.1 1.5 9.3 4.4 9.3 6.3v2.2H7v4h2.3V22.5H14V12.5h3.2l.4-4z"/></svg> Facebook</a>
           <a href="https://www.tiktok.com/@grinsergrupoinnova" target="_blank" rel="noopener" aria-label="TikTok de Grinser"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.6 1.5h-3.9v14.6a3.2 3.2 0 1 1-3.2-3.2c.3 0 .7 0 1 .1V9a7.2 7.2 0 1 0 6.1 7.1V8.7a8.9 8.9 0 0 0 5.2 1.7V6.5a5.1 5.1 0 0 1-5.2-5z"/></svg> TikTok</a>
         </div>
-        <nav class="footer-links" aria-label="Enlaces del pie">
-          <a href="${GR.appPath('index.html')}">Inicio</a>
-          <a href="${GR.appPath('index.html?categoria=ofertas#tienda')}">Ofertas</a>
-          <a href="${GR.pagePath('productos.html')}">Productos</a>
-          <a href="${GR.pagePath('empresa.html')}">Empresa</a>
-          <a href="${GR.pagePath('servicio-tecnico.html')}">Servicio Técnico</a>
-          <a href="${GR.pagePath('repuestos-insumos.html')}">Repuestos e Insumos</a>
-          <a href="${GR.pagePath('copia-express.html')}">Copia Express</a>
-          <a href="${GR.pagePath('empresa.html')}#tiendas">Nuestras tiendas</a>
-          <a class="wa-text-link" target="_blank" rel="noopener">Contáctenos</a>
-        </nav>
+      </div>
+      <nav class="footer-col" aria-label="Tienda">
+        <h2>Tienda</h2>
+        <a href="${GR.appPath('index.html')}">Inicio</a>
+        <a href="${GR.appPath('index.html?categoria=ofertas#tienda')}">Ofertas</a>
+        <a href="${GR.pagePath('productos.html')}">Productos</a>
+        <a href="${GR.pagePath('repuestos-insumos.html')}">Repuestos e Insumos</a>
+        <a href="${GR.pagePath('copia-express.html')}">Copia Express</a>
+      </nav>
+      <nav class="footer-col" aria-label="Grinser">
+        <h2>Grinser</h2>
+        <a href="${GR.pagePath('empresa.html')}">Empresa</a>
+        <a href="${GR.pagePath('servicio-tecnico.html')}">Servicio Técnico</a>
+        <a href="${GR.pagePath('empresa.html')}#tiendas">Nuestras tiendas</a>
+        <a href="${GR.pagePath('foros.html')}">Foros y tutoriales</a>
+        <a class="wa-text-link" target="_blank" rel="noopener">Contáctenos</a>
+      </nav>
+      <div class="footer-col">
+        <h2>Contacto</h2>
         <ul class="footer-contact">
           <li>${GR.icon('pin', 18)}<a id="f-dir" target="_blank" rel="noopener"></a></li>
           <li>${GR.icon('phone', 18)}<a id="f-tel"></a></li>
@@ -70,12 +81,16 @@
         </ul>
       </div>
     </div>
-    <nav class="wrap footer-legal" aria-label="Información legal">
-      <a href="${GR.pagePath('terminos-condiciones.html')}">Términos y condiciones</a>
-      <a href="${GR.pagePath('cambios-devoluciones.html')}">Cambios y devoluciones</a>
-      <a class="footer-libro" href="${GR.pagePath('libro-reclamaciones.html')}">${GR.icon('file', 20)}<span>Libro de Reclamaciones</span></a>
-    </nav>
-    <div class="footer-bottom"><div class="wrap">© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.<br>GRUPO INNOVA SERVICE S.A.C. · RUC 20601873223</div></div>`;
+    <div class="footer-bottom">
+      <div class="wrap footer-bottom-in">
+        <p>© <span id="year"></span> Todos los derechos reservados por Grinser S.A.C.<br>GRUPO INNOVA SERVICE S.A.C. · RUC 20601873223</p>
+        <nav class="footer-legal" aria-label="Información legal">
+          <a href="${GR.pagePath('terminos-condiciones.html')}">Términos y condiciones</a>
+          <a href="${GR.pagePath('cambios-devoluciones.html')}">Cambios y devoluciones</a>
+          <a class="footer-libro" href="${GR.pagePath('libro-reclamaciones.html')}">${GR.icon('file', 18)}<span>Libro de Reclamaciones</span></a>
+        </nav>
+      </div>
+    </div>`;
   GR.setLanguage(GR.getLanguage());
 
   const userArea = document.querySelector('#user-area');
