@@ -331,76 +331,80 @@ ${opts.pdf ? '' : `<script>
     return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>${esc(GR.nombreArchivoComprobante(doc).replace(/\.pdf$/, ''))}</title>
 <style>
+  /* Azul de la tienda (css/styles.css: --blue y --navy). Compacto para que la propuesta quepa en una hoja A4. */
   @page { size: A4; margin: 8mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #e9edf3; font: 10.5px/1.45 Arial, Helvetica, sans-serif; color: #1f2937; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #2e3192; }
-  .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #2e3192; }
-  .page { width: 194mm; margin: 12px auto; padding: 0 0 4mm; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
-  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; box-shadow: none; } }
+  body { margin: 0; background: #e8eef5; font: 9.5px/1.35 Arial, Helvetica, sans-serif; color: #1f2937; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #0f2c4c; }
+  .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #215f9a; }
+  .page { width: 210mm; margin: 12px auto; padding: 8mm; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  @media print { body { background: #fff; } .bar { display: none; } .page { width: auto; margin: 0; padding: 0; box-shadow: none; } }
   h2, h3, h4, p { margin: 0; }
   table { width: 100%; border-collapse: collapse; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid #2e3192; }
-  .brand img { display: block; width: 210px; }
-  .brand p { margin-top: 6px; color: #4b5563; font-size: 9.5px; line-height: 1.5; }
-  .brand b { color: #111827; font-size: 11px; }
-  .title { text-align: right; }
-  .title h2 { color: #2e3192; font-size: 28px; letter-spacing: 2px; }
-  .title table { width: auto; margin: 6px 0 0 auto; }
-  .title th { padding: 2px 8px 2px 0; color: #6b7280; font-weight: 400; text-align: right; }
-  .title td { padding: 2px 0; font-weight: 700; text-align: right; }
-  .parties { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 12px; }
-  .card { border: 1px solid #dfe3ec; border-radius: 6px; padding: 8px 10px; }
-  .card h4 { margin-bottom: 4px; color: #2e3192; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
-  .card .name { font-size: 12px; font-weight: 700; color: #111827; }
-  .card th { width: 1%; padding: 1px 8px 1px 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
-  .card td { padding: 1px 0; overflow-wrap: anywhere; }
-  .intro { margin: 12px 0 8px; }
-  .qitem { margin-top: 8px; border: 1px solid #dfe3ec; border-radius: 6px; overflow: hidden; break-inside: avoid; }
-  .qitem header { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: #eef0fb; }
-  .qitem .n { flex: 0 0 auto; padding: 2px 7px; border-radius: 4px; background: #2e3192; color: #fff; font-weight: 700; }
-  .qitem h3 { flex: 1; font-size: 12.5px; color: #111827; }
+  .head { display: flex; justify-content: space-between; align-items: stretch; gap: 14px; padding-bottom: 8px; border-bottom: 2px solid #215f9a; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { display: block; width: 150px; flex: none; }
+  .brand p { color: #4b5563; font-size: 8.5px; line-height: 1.45; }
+  .brand b { color: #0f2c4c; font-size: 9.5px; }
+  .title { flex: none; min-width: 52mm; border-radius: 6px; overflow: hidden; border: 1px solid #215f9a; }
+  .title h2 { padding: 5px 10px; background: #215f9a; color: #fff; font-size: 15px; letter-spacing: 2px; text-align: center; }
+  .title table { font-size: 9px; }
+  .title th { padding: 2px 10px; color: #6b7280; font-weight: 400; text-align: left; }
+  .title td { padding: 2px 10px; font-weight: 700; color: #0f2c4c; text-align: right; }
+  .title tr:first-child td { color: #215f9a; font-size: 11px; }
+  .parties { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-top: 8px; }
+  .card { border: 1px solid #d5e0ec; border-radius: 6px; padding: 6px 9px; }
+  .card h4 { margin-bottom: 2px; color: #215f9a; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }
+  .card .name { font-size: 10.5px; font-weight: 700; color: #0f2c4c; }
+  .card th { width: 1%; padding: 0 8px 0 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
+  .card td { padding: 0; overflow-wrap: anywhere; }
+  .intro { margin: 7px 0 5px; color: #4b5563; }
+  .qitem { margin-top: 6px; border: 1px solid #d5e0ec; border-radius: 6px; overflow: hidden; break-inside: avoid; }
+  .qitem header { display: flex; align-items: center; gap: 8px; padding: 5px 9px; background: #eaf2fa; border-bottom: 1px solid #d5e0ec; }
+  .qitem .n { flex: 0 0 auto; padding: 1px 6px; border-radius: 4px; background: #215f9a; color: #fff; font-weight: 700; }
+  .qitem h3 { flex: 1; font-size: 11px; color: #0f2c4c; }
   .qitem .price { text-align: right; white-space: nowrap; }
-  .qitem .price small { display: block; color: #4b5563; font-size: 9.5px; }
+  .qitem .price small { display: block; color: #4b5563; font-size: 8.5px; }
   .qitem .price s { color: #9ca3af; } .qitem .price em { color: #b3261e; font-style: normal; font-weight: 700; }
-  .qitem .price b { font-size: 13px; color: #2e3192; }
-  .qitem .body { display: flex; gap: 12px; padding: 10px; }
-  .qitem .visual { flex: 0 0 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-  .qitem .visual .photo { flex: none; width: 210px; }
-  .qitem .visual .photo img { max-width: 210px; max-height: 270px; }
-  .qitem .toners img { display: block; max-width: 150px; max-height: 110px; margin: 0 auto 4px; }
-  .qitem .photo img { display: block; max-width: 150px; max-height: 190px; margin: 0 auto; }
-  .qitem .photo .more { max-height: 90px; margin-top: 8px; }
+  .qitem .price b { font-size: 12px; color: #215f9a; }
+  .qitem .body { display: flex; gap: 10px; padding: 7px 9px; }
+  .qitem .visual { flex: 0 0 44mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .qitem .photo { width: 100%; }
+  .qitem .photo img { display: block; max-width: 100%; max-height: 52mm; margin: 0 auto; }
+  .qitem .photo .more { max-height: 20mm; margin-top: 4px; }
+  .qitem .toners img { display: block; max-width: 34mm; max-height: 20mm; margin: 0 auto 3px; }
   .qitem .info { flex: 1; min-width: 0; }
-  .qitem .info p { margin-bottom: 6px; white-space: pre-line; overflow-wrap: anywhere; }
-  .qitem h4 { margin-bottom: 4px; color: #2e3192; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; }
-  .specs tr:nth-child(odd) { background: #f7f8fb; }
-  .specs th { width: 42%; padding: 2.5px 8px; color: #4b5563; font-weight: 400; text-align: left; vertical-align: top; }
-  .specs td { padding: 2.5px 8px; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
-  .sum { display: flex; justify-content: flex-end; margin-top: 10px; break-inside: avoid; }
-  .sum > div { width: 250px; }
-  .sum th, .sum td { padding: 4px 10px; text-align: right; } .sum th { text-align: left; font-weight: 400; color: #4b5563; }
-  .sum .grand th, .sum .grand td { background: #2e3192; color: #fff; font-size: 13px; font-weight: 700; }
-  .sum p { margin-top: 4px; color: #6b7280; font-size: 9px; text-align: right; }
-  .qbox { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; margin-top: 12px; break-inside: avoid; }
-  .terms th { width: 1%; padding: 2px 10px 2px 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
-  .terms td { padding: 2px 0; font-weight: 700; }
-  .terms .note { padding-top: 6px; font-weight: 400; white-space: pre-line; }
-  .banks { display: grid; gap: 5px; }
+  .qitem .info p { margin-bottom: 4px; white-space: pre-line; overflow-wrap: anywhere; }
+  .qitem h4 { margin-bottom: 3px; color: #215f9a; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }
+  .specs { font-size: 9px; }
+  .specs tr:nth-child(odd) { background: #f3f7fb; }
+  .specs th { width: 40%; padding: 1.5px 7px; color: #4b5563; font-weight: 400; text-align: left; vertical-align: top; }
+  .specs td { padding: 1.5px 7px; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
+  .sum { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-top: 7px; break-inside: avoid; }
+  .sum p { flex: 1; color: #4b5563; font-size: 8.5px; }
+  .sum p b { color: #0f2c4c; }
+  .sum table { width: 62mm; flex: none; }
+  .sum th, .sum td { padding: 2px 9px; text-align: right; } .sum th { text-align: left; font-weight: 400; color: #4b5563; }
+  .sum .grand th, .sum .grand td { padding: 4px 9px; background: #215f9a; color: #fff; font-size: 11.5px; font-weight: 700; }
+  .qbox { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; margin-top: 7px; break-inside: avoid; }
+  .terms th { width: 1%; padding: 0.5px 8px 0.5px 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
+  .terms td { padding: 0.5px 0; font-weight: 700; }
+  .terms .note { padding-top: 3px; font-weight: 400; white-space: pre-line; }
+  .banks { display: grid; gap: 3px; }
   .holder { color: #4b5563; }
-  .bank { display: flex; align-items: center; gap: 10px; }
-  .bank-logo { flex: 0 0 72px; text-align: center; } .bank-logo img { max-height: 20px; max-width: 72px; }
-  .bank-lines { display: grid; gap: 1px; flex: 1; font-size: 9.5px; }
-  .bank-lines div { display: grid; grid-template-columns: 50px 1fr 1.25fr; gap: 6px; white-space: nowrap; } .bank-lines em { font-style: normal; font-weight: 700; }
-  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 34px; break-inside: avoid; text-align: center; color: #4b5563; font-size: 9.5px; }
-  .accept div { padding-top: 5px; border-top: 1px solid #9ca3af; }
+  .bank { display: flex; align-items: center; gap: 8px; }
+  .bank-logo { flex: 0 0 56px; text-align: center; } .bank-logo img { max-height: 15px; max-width: 56px; }
+  .bank-lines { display: grid; gap: 0; flex: 1; font-size: 8.5px; }
+  .bank-lines div { display: grid; grid-template-columns: 40px 1fr 1.3fr; gap: 5px; white-space: nowrap; } .bank-lines em { font-style: normal; font-weight: 700; color: #215f9a; }
+  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 22px; break-inside: avoid; text-align: center; color: #4b5563; font-size: 8.5px; }
+  .accept div { padding-top: 3px; border-top: 1px solid #9ca3af; }
   .sheet { break-before: page; page-break-before: always; }
-  .sheet-head { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 6px 10px; border-radius: 6px; background: #eef0fb; color: #2e3192; font-size: 10px; }
-  .sheet img { display: block; max-width: 100%; max-height: 262mm; margin: 0 auto; }
-  @media screen { .sheet { margin-top: 18px; padding-top: 14px; border-top: 2px dashed #c7cbe0; } }
-  .foot { margin-top: 14px; padding: 7px 10px; border-radius: 6px; background: #eef0fb; color: #2e3192; text-align: center; font-size: 9.5px; }
+  .sheet-head { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 5px 9px; border-radius: 6px; background: #eaf2fa; color: #215f9a; font-size: 9px; }
+  .sheet img { display: block; max-width: 100%; max-height: 268mm; margin: 0 auto; }
+  @media screen { .sheet { margin-top: 18px; padding-top: 14px; border-top: 2px dashed #c3d3e4; } }
+  .foot { margin-top: 8px; padding: 5px 9px; border-radius: 6px; background: #0f2c4c; color: #fff; text-align: center; font-size: 8.5px; }
 </style></head><body>
-${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: none; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
+${opts.pdf ? '<style>body { background: #fff; } .page { width: 194mm; margin: 0; padding: 0; box-shadow: none; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
 <div class="page">
   <div class="head">
     <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}">
@@ -414,12 +418,12 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { margin: 0; box-shadow: n
     <div class="card"><h4>Atendido por</h4><div class="name">${esc(vendedor.nombre || EMISOR.nombreComercial)}</div>
       <table>${row('Correo', vendedor.email)}${row('Teléfono', vendedor.telefono)}</table></div>
   </div>
-  <p class="intro">${cliente.atencion ? `Estimado(a) ${esc(cliente.atencion)}:` : 'Estimados señores:'} de acuerdo con lo solicitado, le presentamos nuestra propuesta comercial.</p>
+  <p class="intro">${cliente.atencion ? `Estimado(a) ${esc(cliente.atencion)}:` : 'Estimados señores:'} le presentamos nuestra propuesta comercial.</p>
   ${renderItems()}
-  <div class="sum"><div>
+  <div class="sum">
+    <p>Son: <b>${esc(GR.importeEnLetras(doc.total).replace(/SOLES$/, usd ? 'DÓLARES AMERICANOS' : 'SOLES'))}</b><br>Los precios incluyen IGV.</p>
     <table><tr><th>Subtotal</th><td>${money(doc.subtotal)}</td></tr><tr><th>IGV (18 %)</th><td>${money(doc.igv)}</td></tr><tr class="grand"><th>TOTAL</th><td>${money(doc.total)}</td></tr></table>
-    <p>Son: ${esc(GR.importeEnLetras(doc.total).replace(/SOLES$/, usd ? 'DÓLARES AMERICANOS' : 'SOLES'))}<br>Los precios incluyen IGV.</p>
-  </div></div>
+  </div>
   <div class="qbox">
     <div class="card"><h4>Condiciones comerciales</h4>
       <table class="terms">${terms.filter(([, value]) => value).map(([label, value]) => `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`).join('')}${doc.nota ? `<tr><td colspan="2" class="note">${esc(doc.nota)}</td></tr>` : ''}</table></div>

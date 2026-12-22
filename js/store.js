@@ -118,6 +118,19 @@
   }
 
   // ── Catálogo ───────────────────────────────────────────────────────────
+  // Productos destacados de la portada, en este orden. Se buscan por modelo en el nombre
+  // (sin espacios ni guiones), solo entre equipos (no tóners ni repuestos).
+  const FEATURED_MODELS = [/t650/, /im9000/, /imc3000/, /c5560/];
+  const FEATURED_CATS = ['fotocopiadoras', 'plotter'];
+  function featured() {
+    const machines = visible().filter((p) => FEATURED_CATS.includes(p.categoria));
+    const key = (p) => String(p.nombre || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return FEATURED_MODELS.map((re) => {
+      const hits = machines.filter((p) => re.test(key(p)));
+      return hits.find((p) => p.stock > 0) || hits[0];
+    }).filter(Boolean);
+  }
+
   function filtered() {
     // Búsqueda flexible (js/busqueda-productos.js): «imc2000» encuentra la copiadora, sus tóners y sus repuestos.
     const q = state.q.trim();
@@ -125,12 +138,10 @@
       limit: Infinity,
       extra: (p) => `${p.descripcion || ''} ${GR.specsOf(p).map((s) => `${s.nombre} ${s.valor}`).join(' ')}`,
     }).map((p, i) => [p.id, i])) : null;
-    const featuredView = state.cat === 'destacados';
+    if (state.cat === 'destacados') return featured();
     let list = visible().filter((p) =>
-      (featuredView ? p.categoria === 'fotocopiadoras'
-        : state.cat === 'todas' || (state.cat === 'ofertas' ? GR.enOferta(p) : p.categoria === state.cat)) &&
+      (state.cat === 'todas' || (state.cat === 'ofertas' ? GR.enOferta(p) : p.categoria === state.cat)) &&
       (!rank || rank.has(p.id)));
-    if (featuredView) list = list.slice(-4);
     if (state.sort === 'precio-asc') list.sort((a, b) => GR.precioFinal(a) - GR.precioFinal(b));
     else if (state.sort === 'precio-desc') list.sort((a, b) => GR.precioFinal(b) - GR.precioFinal(a));
     else if (state.sort === 'nombre') list.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
@@ -457,8 +468,12 @@
       }
     });
 
-    $('#q').addEventListener('input', (e) => { state.q = e.target.value; renderGrid(); });
-    $('#search-form').addEventListener('submit', (e) => { e.preventDefault(); state.q = $('#q').value; goTo(state.cat === 'todas' || state.cat === 'ofertas' ? state.cat : 'todas'); });
+    // Buscar desde la portada lleva al catálogo con la búsqueda aplicada.
+    $('#search-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('#q').value.trim();
+      location.href = `${GR.pagePath('productos.html')}${q ? `?q=${encodeURIComponent(q)}` : ''}`;
+    });
     $('#sort')?.addEventListener('change', (e) => { state.sort = e.target.value; renderGrid(); });
     $('#cart-btn').addEventListener('click', () => { location.href = GR.pagePath('carrito.html'); });
     $('#checkout').addEventListener('click', checkout);
