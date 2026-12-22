@@ -1486,10 +1486,10 @@
   async function updateUser(id, change) {
     const users = GR.sheetsConfigured ? remoteUsers : GR.getUsers();
     const cur = users.find((u) => u.id === id);
-    if (!cur) return;
+    if (!cur) return false;
     const losesAdmin = cur.rol === 'admin' && cur.activo
       && (change === 'delete' || (change.rol != null && change.rol !== 'admin') || change.activo === false);
-    if (losesAdmin && !adminsLeft(users, id)) { GR.toast('Debe quedar al menos un administrador activo.', 'error'); renderUsers(); return; }
+    if (losesAdmin && !adminsLeft(users, id)) { GR.toast('Debe quedar al menos un administrador activo.', 'error'); renderUsers(); return false; }
     if (GR.sheetsConfigured) {
       try {
         const changePayload = change === 'delete' ? { delete: true } : change;
@@ -1499,17 +1499,24 @@
         else throw new Error('Google Sheets no confirmó la actualización del usuario.');
         GR.toast(change === 'delete' ? 'Usuario eliminado.' : 'Usuario actualizado.');
         renderStats(); renderUsers();
+        return true;
       } catch (error) {
         sheetsWriteKey = '';
         GR.toast(`No se pudo actualizar el usuario: ${error.message}`, 'error');
         await loadUsers();
+        return false;
       }
-      return;
     }
     GR.saveUsers(change === 'delete' ? users.filter((u) => u.id !== id) : users.map((u) => (u.id === id ? { ...u, ...change } : u)));
     GR.toast(change === 'delete' ? 'Usuario eliminado.' : 'Usuario actualizado.');
     renderStats(); renderUsers();
+    return true;
   }
+  // Compartido con js/admin-solicitudes.js: aceptar una solicitud cambia el rol de la cuenta.
+  GR.adminUsers = {
+    all: async () => { if (!usersLoaded) await loadUsers(); return GR.sheetsConfigured ? remoteUsers : GR.getUsers(); },
+    update: (id, change) => updateUser(id, change),
+  };
 
   async function createUser() {
     const f = $('#u-form').elements;

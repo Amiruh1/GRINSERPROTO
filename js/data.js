@@ -1430,6 +1430,15 @@
     action: 'registrar-reclamo', reclamo: JSON.stringify(reclamo), envio, website,
   }, null, 45000);
 
+  /** Solicitud para ser técnico o distribuidor (google-apps-script/SolicitudesRol.gs). */
+  GR.solicitarRol = (solicitud, envio, website = '') => postToSheets({
+    action: 'solicitar-rol', solicitud: JSON.stringify(solicitud), envio, website,
+  }, null, 45000);
+  GR.listarSolicitudesRol = (adminKey) => postToSheets({ action: 'listar-solicitudes-rol', adminKey }, null, 30000);
+  GR.resolverSolicitudRol = (adminKey, id, estado, nota = '') => postToSheets({
+    action: 'resolver-solicitud-rol', adminKey, id, estado, nota,
+  }, null, 30000);
+
   GR.saveClientToSheets = ({ nombre, email, telefono = '' }) => postToSheets({
     action: 'register-client', nombre, email, telefono, website: '',
   });

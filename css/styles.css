@@ -247,10 +247,14 @@ h1, h2, h3 { line-height: 1.15; }
 .product-artwork { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
 .product-artwork-image { display: block; flex: 1 1 0; min-width: 0; min-height: 0; width: 100%; height: 100%; padding: 14px; object-fit: contain; }
 .product-artwork-placeholder { display: grid; flex: 1 1 0; place-items: center; min-height: 0; overflow: hidden; }
-.product-artwork-signature { display: flex; flex: 0 0 34px; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 2px 6px 6px; border-top: 1px solid rgba(22, 70, 122, .08); background: #fff; }
-.product-artwork-brand { max-width: 48%; overflow: hidden; color: var(--navy); font-size: 12px; font-weight: 800; letter-spacing: .03em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.product-artwork-brand-logo { display: block; flex: 0 1 70px; width: 70px; height: 23px; min-width: 0; object-fit: contain; }
-.product-artwork-logo { display: block; flex: 0 1 84px; width: 84px; height: 26px; min-width: 0; object-fit: contain; }
+.product-artwork-signature { display: flex; flex: 0 0 52px; align-items: center; justify-content: center; gap: 16px; min-width: 0; padding: 4px 8px 8px; border-top: 1px solid rgba(22, 70, 122, .08); background: #fff; }
+.product-artwork-brand { max-width: 48%; overflow: hidden; color: var(--navy); font-size: 16px; font-weight: 800; letter-spacing: .03em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.product-artwork-brand-logo { display: block; flex: 0 1 112px; width: 112px; height: 36px; min-width: 0; object-fit: contain; }
+.product-artwork-logo { display: block; flex: 0 1 136px; width: 136px; height: 42px; min-width: 0; object-fit: contain; }
+/* En la página del producto la foto es grande: logos más grandes todavía. */
+.pd-main .product-artwork-signature { flex-basis: 68px; gap: 24px; }
+.pd-main .product-artwork-brand-logo { flex-basis: 150px; width: 150px; height: 48px; }
+.pd-main .product-artwork-logo { flex-basis: 180px; width: 180px; height: 56px; }
 
 /* ── Servicio técnico ──────────────────────────────────────────────────── */
 #servicio-tecnico { outline: none; }
@@ -1333,7 +1337,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .pd-main .product-artwork-image:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
 .pd-main .product-artwork-image.is-zoomed { transform: scale(1.5); cursor: zoom-out; }
 .pd.is-toner .pd-main .product-artwork-image { width: auto; height: auto; min-width: 0; min-height: 0; max-width: 92%; max-height: 92%; padding: 0; }
-.pd-zoom-hint { position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 99px; background: rgba(15, 44, 76, .75); color: #fff; font-size: 12px; pointer-events: none; }
+.pd-zoom-hint { position: absolute; right: 12px; bottom: 80px; padding: 4px 10px; border-radius: 99px; background: rgba(15, 44, 76, .75); color: #fff; font-size: 12px; pointer-events: none; }
 @keyframes pd-in { from { opacity: 0; } }
 .pd-placeholder { display: grid; place-items: center; width: 60%; aspect-ratio: 1; border-radius: 32px; }
 .pd-arrow { position: absolute; top: 50%; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); transform: translateY(-50%); box-shadow: 0 4px 12px rgba(15, 44, 76, .12); }
@@ -2202,6 +2206,21 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 @media (max-width: 560px) { .mapa-propio { aspect-ratio: 77 / 58; } }
 
 /* ── Páginas legales y Libro de Reclamaciones ── */
+/* «Trabaja con nosotros» (js/solicitud-rol.js): postular como técnico o distribuidor. */
+.footer-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 26px; padding: 18px 22px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; background: rgba(255, 255, 255, .06); color: #fff; }
+.footer-join h2 { margin: 0 0 4px; color: #fff; font-size: 18px; }
+.footer-join p { margin: 0; color: rgba(255, 255, 255, .78); font-size: 14px; }
+.footer-join-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.footer-join-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 10px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; transition: background .2s, color .2s; }
+.footer-join-btn:hover, .footer-join-btn:focus-visible { background: #fff; color: var(--navy); }
+.rol-dlg { width: min(680px, calc(100% - 24px)); max-height: calc(100vh - 24px); }
+.rol-dlg form { display: flex; flex-direction: column; max-height: calc(100vh - 24px); }
+.rol-dlg .dlg-body { overflow-y: auto; }
+.rol-dlg .dlg-head h2 { display: flex; align-items: center; gap: 8px; }
+.rol-intro { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.rol-extra { padding: 0; }
+.form-grid .l-choice.span-2 label { flex: 1 1 120px; }
+@media (max-width: 600px) { .rol-dlg .form-grid { grid-template-columns: 1fr; } }
 .footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding-bottom: 28px; }
 @media (min-width: 981px) { .footer-legal { justify-content: center; } }
 .footer-legal a { color: #fff; font-weight: 500; text-underline-offset: 3px; }
@@ -2285,3 +2304,23 @@ a.pc-add { display: inline-flex; align-items: center; justify-content: center; g
 .bill-client-results { width: 100%; }
 .bill-client-results small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bill-client-results .bill-client-count { color: var(--muted); font-size: 12px; font-weight: 600; }
+
+/* Panel · solicitudes de técnicos y distribuidores (js/admin-solicitudes.js). */
+.rq-box { margin: 0 0 18px; padding: 16px 18px; border: 1px solid var(--line, #e3e8ef); border-radius: 14px; background: #fff; }
+.rq-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rq-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
+.rq-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: #d93025; color: #fff; font-size: 12px; }
+.rq-tools { display: flex; align-items: center; gap: 14px; }
+.rq-empty { margin: 10px 0 0; font-size: 14px; }
+.rq-list { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+.rq-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, #e3e8ef); border-left: 4px solid #e8a33d; border-radius: 10px; }
+.rq-item.rq-aceptada { border-left-color: var(--ok); opacity: .8; }
+.rq-item.rq-rechazada { border-left-color: #9aa5b1; opacity: .7; }
+.rq-main { flex: 1 1 420px; min-width: 0; }
+.rq-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.rq-rol { background: #e8f0fb; color: var(--blue); }
+.rq-data { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
+.rq-data em { color: var(--muted); font-style: normal; }
+.rq-msg { margin: 6px 0; padding: 6px 10px; border-radius: 8px; background: #f5f7fa; font-size: 13px; white-space: pre-line; }
+.rq-actions { display: flex; align-items: flex-start; gap: 8px; }
+.rol-err { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fdecea; color: #b3261e; font-size: 14px; font-weight: 600; }
