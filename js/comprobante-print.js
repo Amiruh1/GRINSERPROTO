@@ -268,7 +268,7 @@ ${opts.pdf ? '' : `<script>
       const [photo, ...more] = item.imagenes || [];
       const discount = Number(item.descuento) > 0;
       const toners = tonersFor(products.find((p) => p.id === item.productId));
-      return `<section class="qitem">
+      return `<section class="qitem${specs.length >= 10 ? ' long' : ''}">
         <header>
           <span class="n">${String(index + 1).padStart(2, '0')}</span>
           <h3>${esc(title)}</h3>
@@ -280,7 +280,7 @@ ${opts.pdf ? '' : `<script>
         <div class="body">
           <div class="info">
             ${notes.length ? `<p>${esc(notes.join('\n'))}</p>` : ''}
-            ${specs.length ? `<h4>${esc(heading)}</h4><table class="specs">${specs.map(([name, value]) => `<tr><th>${esc(name)}</th><td>${esc(value)}</td></tr>`).join('')}</table>` : ''}
+            ${specs.length ? `<h4>${esc(heading)}</h4><div class="specs">${specs.map(([name, value]) => `<div class="sr"><span>${esc(name)}</span><b>${esc(value)}</b></div>`).join('')}</div>` : ''}
           </div>
           ${photo || toners.length ? `<div class="visual">
             ${photo ? `<div class="photo"><img src="${esc(abs(photo))}" alt="" crossorigin="anonymous">${more.map((src) => `<img class="more" src="${esc(abs(src))}" alt="" crossorigin="anonymous">`).join('')}</div>` : ''}
@@ -331,81 +331,90 @@ ${opts.pdf ? '' : `<script>
     return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <title>${esc(GR.nombreArchivoComprobante(doc).replace(/\.pdf$/, ''))}</title>
 <style>
-  /* Azul de la tienda (css/styles.css: --blue y --navy). Compacto para que la propuesta quepa en una hoja A4. */
+  /* Azul de la tienda (css/styles.css: --blue y --navy). Los tamaños van en em: el script del final
+     achica la letra y pasa las fichas largas a dos columnas hasta que la propuesta entre en una hoja A4. */
   @page { size: A4; margin: 8mm; }
   * { box-sizing: border-box; }
   body { margin: 0; background: #e8eef5; font: 9.5px/1.35 Arial, Helvetica, sans-serif; color: #1f2937; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #0f2c4c; }
   .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: 600 13px Arial; cursor: pointer; background: #fff; color: #215f9a; }
-  .page { width: 210mm; margin: 12px auto; padding: 8mm; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.12); }
+  .page { width: 210mm; margin: 12px auto; padding: 8mm; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.12); font-size: 9.5px; }
   @media print { body { background: #fff; } .bar { display: none; } .page { width: auto; margin: 0; padding: 0; box-shadow: none; } }
   h2, h3, h4, p { margin: 0; }
   table { width: 100%; border-collapse: collapse; }
-  .head { display: flex; justify-content: space-between; align-items: stretch; gap: 14px; padding-bottom: 8px; border-bottom: 2px solid #215f9a; }
-  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .brand img { display: block; width: 150px; flex: none; }
-  .brand p { color: #4b5563; font-size: 8.5px; line-height: 1.45; }
-  .brand b { color: #0f2c4c; font-size: 9.5px; }
+  .head { display: flex; justify-content: space-between; align-items: stretch; gap: 1.4em; padding-bottom: .8em; border-bottom: 2px solid #215f9a; }
+  .brand { display: flex; align-items: center; gap: 1.2em; min-width: 0; }
+  .brand img { display: block; width: 15.5em; flex: none; }
+  .brand p { color: #4b5563; font-size: .9em; line-height: 1.45; }
+  .brand b { color: #0f2c4c; font-size: 1.1em; }
   .title { flex: none; min-width: 52mm; border-radius: 6px; overflow: hidden; border: 1px solid #215f9a; }
-  .title h2 { padding: 5px 10px; background: #215f9a; color: #fff; font-size: 15px; letter-spacing: 2px; text-align: center; }
-  .title table { font-size: 9px; }
-  .title th { padding: 2px 10px; color: #6b7280; font-weight: 400; text-align: left; }
-  .title td { padding: 2px 10px; font-weight: 700; color: #0f2c4c; text-align: right; }
-  .title tr:first-child td { color: #215f9a; font-size: 11px; }
-  .parties { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin-top: 8px; }
-  .card { border: 1px solid #d5e0ec; border-radius: 6px; padding: 6px 9px; }
-  .card h4 { margin-bottom: 2px; color: #215f9a; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }
-  .card .name { font-size: 10.5px; font-weight: 700; color: #0f2c4c; }
-  .card th { width: 1%; padding: 0 8px 0 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
+  .title h2 { padding: .3em .6em; background: #215f9a; color: #fff; font-size: 1.6em; letter-spacing: 2px; text-align: center; }
+  .title table { font-size: .95em; }
+  .title th { padding: .15em 1em; color: #6b7280; font-weight: 400; text-align: left; }
+  .title td { padding: .15em 1em; font-weight: 700; color: #0f2c4c; text-align: right; }
+  .title tr:first-child td { color: #215f9a; font-size: 1.15em; }
+  .parties { display: grid; grid-template-columns: 1.4fr 1fr; gap: .8em; margin-top: .8em; }
+  .card { border: 1px solid #d5e0ec; border-radius: 6px; padding: .55em .9em; }
+  .card h4 { margin-bottom: .2em; color: #215f9a; font-size: .85em; letter-spacing: 1px; text-transform: uppercase; }
+  .card .name { font-size: 1.1em; font-weight: 700; color: #0f2c4c; }
+  .card th { width: 1%; padding: 0 .8em 0 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
   .card td { padding: 0; overflow-wrap: anywhere; }
-  .intro { margin: 7px 0 5px; color: #4b5563; }
-  .qitem { margin-top: 6px; border: 1px solid #d5e0ec; border-radius: 6px; overflow: hidden; break-inside: avoid; }
-  .qitem header { display: flex; align-items: center; gap: 8px; padding: 5px 9px; background: #eaf2fa; border-bottom: 1px solid #d5e0ec; }
-  .qitem .n { flex: 0 0 auto; padding: 1px 6px; border-radius: 4px; background: #215f9a; color: #fff; font-weight: 700; }
-  .qitem h3 { flex: 1; font-size: 11px; color: #0f2c4c; }
+  .intro { margin: .6em 0 .4em; color: #4b5563; }
+  .qitem { margin-top: .6em; border: 1px solid #d5e0ec; border-radius: 6px; overflow: hidden; break-inside: avoid; }
+  .qitem header { display: flex; align-items: center; gap: .8em; padding: .45em .9em; background: #eaf2fa; border-bottom: 1px solid #d5e0ec; }
+  .qitem .n { flex: 0 0 auto; padding: .1em .6em; border-radius: 4px; background: #215f9a; color: #fff; font-weight: 700; }
+  .qitem h3 { flex: 1; font-size: 1.15em; color: #0f2c4c; }
   .qitem .price { text-align: right; white-space: nowrap; }
-  .qitem .price small { display: block; color: #4b5563; font-size: 8.5px; }
+  .qitem .price small { display: block; color: #4b5563; font-size: .9em; }
   .qitem .price s { color: #9ca3af; } .qitem .price em { color: #b3261e; font-style: normal; font-weight: 700; }
-  .qitem .price b { font-size: 12px; color: #215f9a; }
-  .qitem .body { display: flex; gap: 10px; padding: 7px 9px; }
-  .qitem .visual { flex: 0 0 44mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .qitem .price b { font-size: 1.25em; color: #215f9a; }
+  .qitem .body { display: flex; gap: 1em; padding: .6em .9em; }
+  .qitem .visual { flex: 0 0 44mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6em; }
   .qitem .photo { width: 100%; }
-  .qitem .photo img { display: block; max-width: 100%; max-height: 52mm; margin: 0 auto; }
-  .qitem .photo .more { max-height: 20mm; margin-top: 4px; }
-  .qitem .toners img { display: block; max-width: 34mm; max-height: 20mm; margin: 0 auto 3px; }
+  .qitem .photo img { display: block; max-width: 100%; max-height: 20em; margin: 0 auto; }
+  .qitem .photo .more { max-height: 8em; margin-top: .4em; }
+  .qitem .toners img { display: block; max-width: 34mm; max-height: 8em; margin: 0 auto .3em; }
   .qitem .info { flex: 1; min-width: 0; }
-  .qitem .info p { margin-bottom: 4px; white-space: pre-line; overflow-wrap: anywhere; }
-  .qitem h4 { margin-bottom: 3px; color: #215f9a; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }
-  .specs { font-size: 9px; }
-  .specs tr:nth-child(odd) { background: #f3f7fb; }
-  .specs th { width: 40%; padding: 1.5px 7px; color: #4b5563; font-weight: 400; text-align: left; vertical-align: top; }
-  .specs td { padding: 1.5px 7px; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
-  .sum { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; margin-top: 7px; break-inside: avoid; }
-  .sum p { flex: 1; color: #4b5563; font-size: 8.5px; }
+  .qitem .info p { margin-bottom: .4em; white-space: pre-line; overflow-wrap: anywhere; }
+  .qitem h4 { margin-bottom: .3em; color: #215f9a; font-size: .85em; letter-spacing: 1px; text-transform: uppercase; }
+  .specs { font-size: .95em; column-gap: 1.2em; }
+  .sr { display: grid; grid-template-columns: 40% 1fr; gap: .7em; padding: .12em .7em; break-inside: avoid; }
+  .sr:nth-child(odd) { background: #f3f7fb; }
+  .sr span { color: #4b5563; }
+  .sr b { color: #111827; overflow-wrap: anywhere; }
+  .cols2 .qitem.long .specs { column-count: 2; }
+  .cols2 .qitem.long .sr { grid-template-columns: 42% 1fr; gap: .5em; padding: .1em .5em; }
+  .cols2 .qitem.long .visual { flex-basis: 34mm; }
+  .cols2 .qitem.long .toners img { max-width: 28mm; max-height: 6em; }
+  .cols2 .qitem.long .photo img { max-height: 15em; }
+  .closing { break-inside: avoid; page-break-inside: avoid; }
+  .sum { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.4em; margin-top: .7em; }
+  .sum p { flex: 1; color: #4b5563; font-size: .9em; }
   .sum p b { color: #0f2c4c; }
   .sum table { width: 62mm; flex: none; }
-  .sum th, .sum td { padding: 2px 9px; text-align: right; } .sum th { text-align: left; font-weight: 400; color: #4b5563; }
-  .sum .grand th, .sum .grand td { padding: 4px 9px; background: #215f9a; color: #fff; font-size: 11.5px; font-weight: 700; }
-  .qbox { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; margin-top: 7px; break-inside: avoid; }
-  .terms th { width: 1%; padding: 0.5px 8px 0.5px 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
-  .terms td { padding: 0.5px 0; font-weight: 700; }
-  .terms .note { padding-top: 3px; font-weight: 400; white-space: pre-line; }
-  .banks { display: grid; gap: 3px; }
+  .sum th, .sum td { padding: .15em .9em; text-align: right; } .sum th { text-align: left; font-weight: 400; color: #4b5563; }
+  .sum .grand th, .sum .grand td { padding: .35em .9em; background: #215f9a; color: #fff; font-size: 1.2em; font-weight: 700; }
+  .qbox { display: grid; grid-template-columns: 1fr 1.35fr; gap: .8em; margin-top: .7em; }
+  .terms th { width: 1%; padding: .05em .8em .05em 0; color: #6b7280; font-weight: 400; text-align: left; white-space: nowrap; vertical-align: top; }
+  .terms td { padding: .05em 0; font-weight: 700; }
+  .terms .note { padding-top: .3em; font-weight: 400; white-space: pre-line; }
+  .banks { display: grid; gap: .3em; }
   .holder { color: #4b5563; }
-  .bank { display: flex; align-items: center; gap: 8px; }
-  .bank-logo { flex: 0 0 56px; text-align: center; } .bank-logo img { max-height: 15px; max-width: 56px; }
-  .bank-lines { display: grid; gap: 0; flex: 1; font-size: 8.5px; }
-  .bank-lines div { display: grid; grid-template-columns: 40px 1fr 1.3fr; gap: 5px; white-space: nowrap; } .bank-lines em { font-style: normal; font-weight: 700; color: #215f9a; }
-  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 22px; break-inside: avoid; text-align: center; color: #4b5563; font-size: 8.5px; }
-  .accept div { padding-top: 3px; border-top: 1px solid #9ca3af; }
-  .sheet { break-before: page; page-break-before: always; }
+  .bank { display: flex; align-items: center; gap: .8em; }
+  .bank-logo { flex: 0 0 6em; text-align: center; } .bank-logo img { max-height: 1.6em; max-width: 6em; }
+  .bank-lines { display: grid; gap: 0; flex: 1; font-size: .9em; }
+  .bank-lines div { display: grid; grid-template-columns: 5em 1fr 1.3fr; gap: .5em; white-space: nowrap; } .bank-lines em { font-style: normal; font-weight: 700; color: #215f9a; }
+  .accept { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 2.2em; text-align: center; color: #4b5563; font-size: .9em; }
+  .accept div { padding-top: .3em; border-top: 1px solid #9ca3af; }
+  .foot { margin-top: .8em; padding: .5em .9em; border-radius: 6px; background: #0f2c4c; color: #fff; text-align: center; font-size: .9em; }
+  .sheet { break-before: page; page-break-before: always; font-size: 9.5px; }
   .sheet-head { display: flex; justify-content: space-between; margin-bottom: 6px; padding: 5px 9px; border-radius: 6px; background: #eaf2fa; color: #215f9a; font-size: 9px; }
   .sheet img { display: block; max-width: 100%; max-height: 268mm; margin: 0 auto; }
   @media screen { .sheet { margin-top: 18px; padding-top: 14px; border-top: 2px dashed #c3d3e4; } }
-  .foot { margin-top: 8px; padding: 5px 9px; border-radius: 6px; background: #0f2c4c; color: #fff; text-align: center; font-size: 8.5px; }
 </style></head><body>
 ${opts.pdf ? '<style>body { background: #fff; } .page { width: 194mm; margin: 0; padding: 0; box-shadow: none; }</style>' : '<div class="bar"><button type="button" onclick="print()">Imprimir / Guardar PDF</button><button type="button" onclick="close()">Cerrar</button></div>'}
 <div class="page">
+ <div class="proposal">
   <div class="head">
     <div class="brand"><img src="${esc(abs(EMISOR.logo))}" alt="${esc(EMISOR.nombreComercial)}">
       <p><b>${esc(EMISOR.razonSocial)}</b> · RUC ${esc(EMISOR.ruc)}<br>${esc(EMISOR.direccion)}<br>${esc(GR.EMPRESA.telefono || '986 385 044')} · ${esc(EMISOR.correo)} · ${esc(EMISOR.web)}</p></div>
@@ -420,6 +429,7 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { width: 194mm; margin: 0;
   </div>
   <p class="intro">${cliente.atencion ? `Estimado(a) ${esc(cliente.atencion)}:` : 'Estimados señores:'} le presentamos nuestra propuesta comercial.</p>
   ${renderItems()}
+  <div class="closing">
   <div class="sum">
     <p>Son: <b>${esc(GR.importeEnLetras(doc.total).replace(/SOLES$/, usd ? 'DÓLARES AMERICANOS' : 'SOLES'))}</b><br>Los precios incluyen IGV.</p>
     <table><tr><th>Subtotal</th><td>${money(doc.subtotal)}</td></tr><tr><th>IGV (18 %)</th><td>${money(doc.igv)}</td></tr><tr class="grand"><th>TOTAL</th><td>${money(doc.total)}</td></tr></table>
@@ -431,11 +441,31 @@ ${opts.pdf ? '<style>body { background: #fff; } .page { width: 194mm; margin: 0;
   </div>
   <div class="accept"><div>Aceptación del cliente (firma y sello)</div><div>Fecha</div></div>
   <div class="foot">Gracias por su preferencia · ${esc(EMISOR.lema)} · ${esc(EMISOR.web)}</div>
+  </div>
+ </div>
   ${sheets}
 </div>
-${opts.pdf ? '' : `<script>
-  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });
-</script>`}
+<script>
+  // Ajuste a una hoja: prueba letra normal, más chica y fichas largas en dos columnas hasta que la
+  // propuesta (sin las fichas técnicas) entre en el alto útil de una A4 (297 mm − 2 × 8 mm de margen).
+  // Si ni así entra (muchos equipos), usa un tamaño legible y deja que siga en la hoja siguiente.
+  function grFit() {
+    var page = document.querySelector('.page'), proposal = document.querySelector('.proposal');
+    var limit = 281 * 96 / 25.4 - 6;
+    var steps = [[9.5, false], [9, false], [9, true], [8.5, true], [8, true]];
+    for (var i = 0; i < steps.length; i++) {
+      page.style.fontSize = steps[i][0] + 'px';
+      page.classList.toggle('cols2', steps[i][1]);
+      if (proposal.getBoundingClientRect().height <= limit) return;
+    }
+    page.style.fontSize = '9px';
+    page.classList.add('cols2');
+  }
+  window.addEventListener('load', function () {
+    try { grFit(); } finally { window.grFitted = true; }
+    ${opts.pdf ? '' : 'setTimeout(function () { window.print(); }, 250);'}
+  });
+</script>
 </body></html>`;
   }
 
@@ -678,7 +708,7 @@ ${opts.pdf ? '' : `<script>
       (function wait() {
         const win = frame.contentWindow;
         const images = [...fdoc.images];
-        if (win && win.html2pdf && fdoc.readyState === 'complete' && images.every((img) => img.complete)) return resolve(frame);
+        if (win && win.html2pdf && fdoc.readyState === 'complete' && images.every((img) => img.complete) && (doc.tipo !== 'cotizacion' || win.grFitted)) return resolve(frame);
         if (Date.now() - started > 25000) {
           frame.remove();
           return reject(new Error(win && win.html2pdf ? 'Las imágenes del comprobante tardaron demasiado.' : 'No se pudo cargar el generador de PDF. Revisa tu conexión.'));
@@ -699,7 +729,7 @@ ${opts.pdf ? '' : `<script>
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.items tr', '.notes', '.bottom', '.legal', '.pts', '.qitem', '.sum', '.qbox', '.accept'] },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.items tr', '.notes', '.bottom', '.legal', '.pts', '.qitem', '.sum', '.qbox', '.accept', '.closing'] },
       }).from(win.document.querySelector('.page')).outputPdf('blob');
       const filename = GR.nombreArchivoComprobante(doc);
       const url = URL.createObjectURL(blob);
