@@ -420,7 +420,7 @@
 
   // ── Serie, contador, especificaciones y garantía en facturas, boletas y boletas simples (js/facturacion.js, js/boleta-simple.js) ──
   // Son opcionales y se agregan al final de la descripción del producto, que es lo que se imprime y va a SUNAT.
-  const LINE_EXTRAS = [['serie', 'Serie', 40], ['contador', 'Contador', 20], ['especificaciones', 'Especificaciones', 200], ['garantia', 'Garantía', 80]];
+  const LINE_EXTRAS = [['serie', 'Serie', 40], ['contador', 'Contador', 20], ['especificaciones', 'Especificaciones', 600], ['garantia', 'Garantía', 80]];
   const isCopier = (id) => ['fotocopiadoras', 'plotter'].includes((GR.getProducts().find((p) => p.id === id) || {}).categoria);
   /** Se muestran en las fotocopiadoras, en las líneas libres y en las que ya tienen alguno escrito. */
   GR.lineaConExtras = (line) => !line.productId || isCopier(line.productId) || LINE_EXTRAS.some(([k]) => String(line[k] || '').trim());
@@ -428,15 +428,36 @@
     ? `<textarea class="bill-cell" data-line-k="${k}" rows="2" maxlength="${max}" placeholder="${label} (opcional): velocidad, formato, funciones…" aria-label="${label} de la línea ${i + 1} (opcional)">${GR.esc(line[k] || '')}</textarea>`
     : `<input class="bill-cell" data-line-k="${k}" value="${GR.esc(line[k] || '')}" maxlength="${max}" placeholder="${label} (opcional)" aria-label="${label} de la línea ${i + 1} (opcional)">`)).join('')}</div>`;
   /** «RICOH IM C3000 - Serie: X - Contador: 12500 - Garantía: …» (sep = ' - ' o salto de línea). */
-  GR.descripcionConExtras = (line, sep) => [String(line.descripcion || '').trim(),
-    ...LINE_EXTRAS.map(([k, label]) => (String(line[k] || '').trim() ? `${label}: ${String(line[k]).trim()}` : ''))].filter(Boolean).join(sep);
+  GR.descripcionConExtras = (line, sep, max) => {
+    const text = (k) => String(line[k] || '').trim();
+    const base = text('descripcion');
+    const armar = (specs, compacto) => [base,
+      text('serie') && (compacto ? 'S/N ' : 'Serie: ') + text('serie'),
+      text('contador') && (compacto ? 'Cont. ' : 'Contador: ') + text('contador'),
+      specs,
+      text('garantia') && (compacto ? 'Gar. ' : 'Garantía: ') + text('garantia')].filter(Boolean).join(sep);
+    const specs = text('especificaciones');
+    const completo = armar(specs, false);
+    if (!max || completo.length <= max) return completo;
+    // Pasa del límite (SUNAT: 250 por descripción): primero se acortan los rótulos y, si aún no cabe,
+    // se dejan solo las primeras especificaciones que quepan (las más importantes van primero).
+    const compacto = armar(specs, true);
+    if (compacto.length <= max) return compacto;
+    const partes = specs.split(/\s*(?:·|;|\n)\s*/).filter(Boolean);
+    for (let n = partes.length - 1; n >= 1; n -= 1) {
+      const candidato = armar(partes.slice(0, n).join(' · '), true);
+      if (candidato.length <= max) return candidato;
+    }
+    return armar('', true);
+  };
   // Especificaciones sugeridas: lo último que se escribió para ese modelo o, si no hay, las más importantes del catálogo.
   const claveModelo = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const ESPEC_CLAVE = [/^color\/?b&n$|^tipo de copiadora$/i, /velocidad/i, /^formato/i, /conectividad/i];
+  const ESPEC_CLAVE = [[/^color\/?b&n$|^tipo de copiadora$/i, ''], [/velocidad/i, ''], [/^formato/i, 'Formato '], [/conectividad/i, '']];
+  /** Las más importantes primero y sin rótulos largos: «Blanco y negro · 43 ppm · Formato A4 · LAN y USB». */
   GR.especificacionesDe = (product) => {
     const specs = GR.specsOf(product).filter((spec) => spec.valor);
-    const picked = ESPEC_CLAVE.map((re) => specs.find((spec) => re.test(spec.nombre))).filter(Boolean);
-    return [...new Set(picked)].map((spec) => spec.nombre + ': ' + spec.valor).join(' · ').slice(0, 200);
+    return ESPEC_CLAVE.map(([re, prefijo]) => { const spec = specs.find((item) => re.test(item.nombre)); return spec ? prefijo + spec.valor : ''; })
+      .filter(Boolean).join(' · ').slice(0, 200);
   };
   GR.especificacionesSugeridas = (line) => {
     const saved = GR.read('espec_modelo', {})[claveModelo(line.descripcion)];

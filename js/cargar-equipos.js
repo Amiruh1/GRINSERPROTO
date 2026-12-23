@@ -218,7 +218,9 @@
     const actualizar = MODELOS.flatMap((m) => matches(products, m).filter(incomplete).map((p) => ({ id: p.id, modelo: m })));
     const garantia = products.filter((p) => p.categoria === CATEGORIA && !String(p.garantia || '').trim()).map((p) => p.id);
     const plotters = PLOTTERS.filter((pl) => !hasPlotter(products, pl));
-    return { nuevos, actualizar, garantia, plotters };
+    // Plotters sin garantía propia (vacía o la genérica «Garantía incluida»): pasan a la de plotters.
+    const garantiaPlotter = products.filter((p) => p.categoria === 'plotter' && (!String(p.garantia || '').trim() || /^garant[ií]a incluida$/i.test(String(p.garantia).trim()))).map((p) => p.id);
+    return { nuevos, actualizar, garantia, plotters, garantiaPlotter };
   }
 
   /** Ficha nueva; las características que el administrador agregó por su cuenta se conservan. */
@@ -231,8 +233,9 @@
 
   /** precios: Map(modelo del plotter → { precio, stock }) que escribió el administrador; los que falten no se crean. */
   function build(products, precios = new Map()) {
-    const { nuevos, actualizar, garantia, plotters } = plan(products);
+    const { nuevos, actualizar, garantia, plotters, garantiaPlotter } = plan(products);
     const sinGarantia = new Set(garantia);
+    const plotterNuevaGarantia = new Set(garantiaPlotter);
     const byId = new Map(actualizar.map((item) => [item.id, item.modelo]));
     const lastSku = (prefix) => Math.max(0, ...products.map((p) => Number((String(p.sku || '').match(new RegExp(`^${prefix}-(\\d+)$`, 'i')) || [])[1]) || 0));
     const sku = { RIC: lastSku('RIC'), CAN: lastSku('CAN') };
@@ -241,7 +244,7 @@
         ...p,
         especificaciones: byId.has(p.id) ? withSpecs(p, byId.get(p.id)) : p.especificaciones,
         garantia: sinGarantia.has(p.id) ? GR.GARANTIA_FOTOCOPIADORA : p.garantia,
-      } : p)),
+      } : plotterNuevaGarantia.has(p.id) ? { ...p, garantia: GR.GARANTIA_PLOTTER } : p)),
       ...nuevos.map((m) => {
         const marca = m.marca || 'Ricoh';
         const prefix = marca === 'Canon' ? 'CAN' : 'RIC';
@@ -263,9 +266,9 @@
   function renderButton() {
     const actions = document.querySelector('#tab-productos .toolbar-actions');
     if (!actions || !GR.adminCatalog) return;
-    const { nuevos, actualizar, garantia, plotters } = plan(GR.adminCatalog.products());
+    const { nuevos, actualizar, garantia, plotters, garantiaPlotter } = plan(GR.adminCatalog.products());
     let button = document.getElementById('p-ricoh-copiers');
-    if (!nuevos.length && !actualizar.length && !garantia.length && !plotters.length) { button?.remove(); return; }
+    if (!nuevos.length && !actualizar.length && !garantia.length && !plotters.length && !garantiaPlotter.length) { button?.remove(); return; }
     if (!button) {
       button = document.createElement('button');
       button.type = 'button';
@@ -282,7 +285,7 @@
     const button = document.getElementById('p-ricoh-copiers');
     if (!GR.adminCatalog.canEdit()) return GR.toast('No hay conexión con Google Sheets. Recarga el panel e inténtalo de nuevo.', 'error');
     const products = GR.adminCatalog.products();
-    const { nuevos, actualizar, garantia, plotters } = plan(products);
+    const { nuevos, actualizar, garantia, plotters, garantiaPlotter } = plan(products);
     // Los plotters no están en las listas de precios: se piden aquí. Vacío o «Cancelar» = no crearlo esta vez.
     const precios = new Map();
     for (const pl of plotters) {
@@ -294,12 +297,12 @@
     }
     const creaPlotter = precios.size;
     const nombresPlotter = [...precios.keys()].map((m) => `HP DesignJet ${m}`).join(' y ');
-    if (!nuevos.length && !actualizar.length && !garantia.length && !creaPlotter) return;
-    if (!window.confirm(`Se crearán ${nuevos.length} fotocopiadoras${creaPlotter ? ` y ${creaPlotter === 1 ? 'el plotter' : 'los plotters'} ${nombresPlotter}` : ''}, se actualizará la ficha técnica de ${actualizar.length} y se pondrá la garantía «${GR.GARANTIA_FOTOCOPIADORA}» a ${garantia.length} fotocopiadoras que no la tienen. No cambia precios ni stock de las que ya están. ¿Continuar?`)) return;
+    if (!nuevos.length && !actualizar.length && !garantia.length && !creaPlotter && !garantiaPlotter.length) return;
+    if (!window.confirm(`Se crearán ${nuevos.length} fotocopiadoras${creaPlotter ? ` y ${creaPlotter === 1 ? 'el plotter' : 'los plotters'} ${nombresPlotter}` : ''}, se actualizará la ficha técnica de ${actualizar.length} y se pondrá la garantía «${GR.GARANTIA_FOTOCOPIADORA}» a ${garantia.length} fotocopiadoras que no la tienen${garantiaPlotter.length ? ` y «${GR.GARANTIA_PLOTTER}» a ${garantiaPlotter.length} plotter${garantiaPlotter.length === 1 ? '' : 's'} del catálogo` : ''}. No cambia precios ni stock de las que ya están. ¿Continuar?`)) return;
     button.disabled = true;
     try {
       await GR.adminCatalog.save(build(products, precios));
-      GR.toast(`Listo: ${nuevos.length} fotocopiadoras${creaPlotter ? ` y ${creaPlotter} plotter${creaPlotter === 1 ? '' : 's'}` : ''} creados, ${actualizar.length} fichas actualizadas y ${garantia.length} garantías agregadas.`);
+      GR.toast(`Listo: ${nuevos.length} fotocopiadoras${creaPlotter ? ` y ${creaPlotter} plotter${creaPlotter === 1 ? '' : 's'}` : ''} creados, ${actualizar.length} fichas actualizadas ${garantia.length} garantías agregadas y ${garantiaPlotter.length} plotters con garantía nueva.`);
     } catch (error) {
       GR.toast(`No se pudieron guardar los cambios: ${error.message}`, 'error');
     } finally {

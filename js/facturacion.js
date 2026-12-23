@@ -440,6 +440,7 @@
   }
 
   // ── Emitir ──
+  const LIMITE_DESCRIPCION = 250; // SUNAT (UBL 2.1) y Nubefact: máximo 250 caracteres por descripción
   function collect() {
     const f = form().elements;
     const data = {
@@ -463,7 +464,7 @@
         productId: String(line.productId || '').trim(),
         codigo: String(line.codigo || '').trim(),
         // Factura y boleta: la serie, el contador, las especificaciones y la garantía van al final de la descripción.
-        descripcion: type === 'guia' ? String(line.descripcion || '').trim() : GR.descripcionConExtras(line, ' - '),
+        descripcion: type === 'guia' ? String(line.descripcion || '').trim() : GR.descripcionConExtras(line, ' - ', LIMITE_DESCRIPCION),
         cantidad: Number(line.cantidad),
         precio: Number(line.precio),
         unidad: line.unidad,
@@ -505,8 +506,8 @@
     if (!data.items.length) return ['Agrega al menos un producto.', null];
     const bad = data.items.findIndex((item) => item.descripcion.length < 2 || !(item.cantidad > 0) || (type !== 'guia' && !(item.precio > 0)));
     if (bad >= 0) return [`Revisa la línea ${bad + 1}: descripción, cantidad${type === 'guia' ? '' : ' y precio'}.`, null];
-    const long = data.items.findIndex((item) => item.descripcion.length > 250);
-    if (long >= 0) return [`La descripción de la línea ${long + 1} con la serie, el contador, las especificaciones y la garantía pasa de 250 caracteres (tiene ${data.items[long].descripcion.length}). Acórtala.`, null];
+    const long = data.items.findIndex((item) => item.descripcion.length > LIMITE_DESCRIPCION);
+    if (long >= 0) return [`La descripción de la línea ${long + 1} con la serie, el contador, las especificaciones y la garantía pasa de ${LIMITE_DESCRIPCION} caracteres aun sin las especificaciones (tiene ${data.items[long].descripcion.length}). Acórtala.`, null];
     if (type === 'boleta' && c.tipo === 'VARIOS' && totals().total >= 700) return ['Para boletas desde S/ 700 SUNAT exige el DNI del cliente.', 'docTipo'];
     if (type === 'guia') {
       const g = data.guia;
