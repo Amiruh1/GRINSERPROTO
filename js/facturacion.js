@@ -195,14 +195,29 @@
     return { total, subtotal, igv: round2(total - subtotal) };
   }
 
+  // Tipos de equipo y servicio que se sugieren al hacer clic en la descripción (se puede seguir escribiendo el modelo).
+  const TIPOS_DESCRIPCION = [
+    "Fotocopiadora multifuncional ", "Fotocopiadora Ricoh ", "Fotocopiadora Canon ", "Fotocopiadora Konica Minolta ", "Fotocopiadora HP ",
+    "Fotocopiadora monocromática ", "Fotocopiadora a color ", "Plotter ", "Impresora multifuncional ",
+    "Tóner ", "Cilindro / Drum ", "Repuesto para fotocopiadora ", "Alquiler de fotocopiadora ", "Servicio técnico de fotocopiadora ", "Mantenimiento de fotocopiadora ",
+  ];
+  function ensureTiposList() {
+    if (document.getElementById("b-desc-tipos")) return;
+    const list = document.createElement("datalist");
+    list.id = "b-desc-tipos";
+    list.innerHTML = TIPOS_DESCRIPCION.map((tipo) => `<option value="${GR.esc(tipo)}"></option>`).join("");
+    document.body.appendChild(list);
+  }
+
   function renderLines() {
     kit.sync();
+    ensureTiposList();
     const guide = type === 'guia';
     $('#b-lines').innerHTML = `
       <thead><tr><th>Producto</th><th>Unidad</th><th class="num">Cant.</th>${guide ? '' : '<th class="num">P. unit. (con IGV)</th><th class="num">Importe</th>'}<th></th></tr></thead>
       <tbody>${lines.length ? lines.map((line, i) => `
         <tr data-line="${line.key}">
-          <td><input class="bill-cell bill-desc" data-line-k="descripcion" value="${GR.esc(line.descripcion)}" maxlength="250" placeholder="Descripción" aria-label="Descripción de la línea ${i + 1}">
+          <td><input class="bill-cell bill-desc" data-line-k="descripcion" list="b-desc-tipos" autocomplete="off" value="${GR.esc(line.descripcion)}" maxlength="250" placeholder="Descripción (clic para elegir un tipo de equipo)" aria-label="Descripción de la línea ${i + 1}">
             <input class="bill-cell bill-code" data-line-k="codigo" value="${GR.esc(line.codigo)}" maxlength="30" placeholder="Código (opcional)" aria-label="Código de la línea ${i + 1}">
             ${!guide && GR.lineaConExtras(line) ? GR.camposExtraLinea(line, i) : ''}</td>
           <td><select class="bill-cell" data-line-k="unidad" aria-label="Unidad de la línea ${i + 1}">${UNITS.map(([value, label]) => `<option value="${value}"${line.unidad === value ? ' selected' : ''}>${label}</option>`).join('')}</select></td>

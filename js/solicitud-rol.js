@@ -6,10 +6,10 @@
 (function () {
   const GR = window.GR;
   const ROLES = {
-    tecnico: { titulo: 'Postula como técnico', icono: 'wrench', resumen: 'Para técnicos de fotocopiadoras, impresoras y plotters que compran repuestos y tóner.' },
+    tecnico: { titulo: 'Postula como técnico', icono: 'wrench', resumen: 'Para técnicos de fotocopiadoras y plotters que compran repuestos y tóner.' },
     distribuidor: { titulo: 'Postula como distribuidor', icono: 'truck', resumen: 'Para empresas con RUC que revenden equipos, tóner y repuestos.' },
   };
-  const ESPECIALIDADES = ['Fotocopiadoras', 'Impresoras', 'Plotters'];
+  const ESPECIALIDADES = ['Fotocopiadoras', 'Plotters'];
   const MARCAS = ['Ricoh', 'Canon', 'Konica Minolta', 'Kyocera', 'HP', 'Otras'];
   const opciones = (name, list) => list.map((item) => `<label><input type="checkbox" name="${name}" value="${GR.esc(item)}"> ${GR.esc(item)}</label>`).join('');
   const select = (name, list, placeholder) => `<select name="${name}" required><option value="">${placeholder}</option>${list.map((item) => `<option>${GR.esc(item)}</option>`).join('')}</select>`;
