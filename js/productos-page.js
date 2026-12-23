@@ -315,8 +315,23 @@
       if (add) GR.addToCart(add.dataset.add);
     });
 
-    const refresh = () => render();
-    refresh();
+    // Si en la misma vuelta llegan el catálogo y su aviso de actualización, se dibuja una sola vez.
+    let refreshPendiente = false;
+    const refresh = () => {
+      if (refreshPendiente) return;
+      refreshPendiente = true;
+      requestAnimationFrame(() => { refreshPendiente = false; render(); });
+    };
+    // Primera visita sin catálogo guardado: tarjetas de espera hasta que llegue el de Google Sheets,
+    // en vez de pintar el catálogo de respaldo y reemplazarlo (todo saltaba al cambiar).
+    if (GR.catalogoPendiente && GR.catalogoPendiente()) {
+      $('#shop-grid').innerHTML = Array.from({ length: 8 }, () => '<div class="pc pc-espera" aria-hidden="true"></div>').join('');
+      $('#shop-grid').setAttribute('aria-busy', 'true');
+      const listo = () => { $('#shop-grid').removeAttribute('aria-busy'); refresh(); };
+      Promise.race([GR.dataReady, new Promise((ok) => setTimeout(ok, 6000))]).then(listo);
+    } else {
+      render();
+    }
     GR.subscribeCatalogUpdates(refresh);
     GR.dataReady.then(refresh);
   });

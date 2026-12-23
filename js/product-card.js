@@ -8,10 +8,13 @@
   GR.productHref = (product) => `${GR.pagePath('producto.html')}?id=${encodeURIComponent(product.id)}`;
 
   // «S/ 4,990» grande; los céntimos solo se muestran si existen.
+  // Formateadores creados una sola vez: toLocaleString arma uno nuevo en cada llamada y es lento con cientos de tarjetas.
+  const PRECIO_ENTERO = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const PRECIO_CENTIMOS = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   GR.priceNumber = (value) => {
     const n = Number(value || 0);
     const decimals = Math.round(n * 100) % 100 !== 0;
-    return n.toLocaleString('es-PE', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 });
+    return (decimals ? PRECIO_CENTIMOS : PRECIO_ENTERO).format(n);
   };
   GR.shortMoney = (value) => `S/ ${GR.priceNumber(value)}`;
 
@@ -30,8 +33,32 @@
   /** «500 GB» ('' si el nombre no tiene capacidad). */
   GR.capacidadDe = (product) => { const m = String(product.nombre || '').match(CAPACIDAD); return m ? `${m[1]} ${m[2].toUpperCase()}` : ''; };
   /** Las versiones del mismo equipo (de menor a mayor capacidad), o [] si no tiene otras. */
-  GR.variantesDe = (product, products = GR.getProducts()) => {
+  // Índice «categoría + nombre base» → variantes, armado una sola vez por dibujado (se descarta al terminar la tarea):
+  // GR.getProducts() copia todo el catálogo, y antes se llamaba una vez por tarjeta.
+  const claveVariante = (p) => `${p.categoria}\u0000${GR.nombreBase(p).toLowerCase()}`;
+  let indiceVariantes = null;
+  const variantesIndexadas = () => {
+    if (indiceVariantes) return indiceVariantes;
+    indiceVariantes = new Map();
+    GR.getProducts().forEach((p) => {
+      if (p.activo === false || !CAPACIDAD.test(p.nombre || '')) return;
+      const clave = claveVariante(p);
+      if (!indiceVariantes.has(clave)) indiceVariantes.set(clave, []);
+      indiceVariantes.get(clave).push(p);
+    });
+    indiceVariantes.forEach((list) => list.sort((a, b) => capacidadMb(a) - capacidadMb(b)));
+    window.setTimeout(() => { indiceVariantes = null; }, 0);
+    return indiceVariantes;
+  };
+  GR.subscribeCatalogUpdates?.(() => { indiceVariantes = null; });
+  const guardarProductos = GR.saveProducts;
+  GR.saveProducts = (list) => { indiceVariantes = null; return guardarProductos(list); };
+  GR.variantesDe = (product, products) => {
     if (!product || !CAPACIDAD.test(product.nombre || '')) return [];
+    if (!products) {
+      const list = variantesIndexadas().get(claveVariante(product)) || [];
+      return list.length > 1 ? list.slice() : [];
+    }
     const base = GR.nombreBase(product).toLowerCase();
     const list = products.filter((p) => p.activo !== false && p.categoria === product.categoria
       && CAPACIDAD.test(p.nombre || '') && GR.nombreBase(p).toLowerCase() === base);

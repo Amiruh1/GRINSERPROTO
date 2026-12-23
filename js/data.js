@@ -851,12 +851,16 @@
   let language = 'es';
   try { language = localStorage.getItem(LANGUAGE_KEY) === 'en' ? 'en' : 'es'; } catch {}
 
+  let translatedOnce = false; // la página se pasó a inglés al menos una vez
   function setLanguage(nextLanguage) {
     language = nextLanguage === 'en' ? 'en' : 'es';
     try { localStorage.setItem(LANGUAGE_KEY, language); } catch {}
     document.documentElement.lang = language;
-    applyLanguage(document.body);
-    document.title = translateValue(document.title);
+    if (language === 'en' || translatedOnce) {
+      applyLanguage(document.body);
+      document.title = translateValue(document.title);
+    }
+    if (language === 'en') translatedOnce = true;
     document.querySelectorAll('.lang-menu').forEach((menu) => {
       const summary = menu.querySelector('.lang-btn');
       menu.querySelectorAll('[data-language]').forEach((button) => {
@@ -973,30 +977,44 @@
     return text;
   }
 
+  // Traducciones ya calculadas (las mismas frases se repiten en cientos de tarjetas).
+  const translationCache = { es: new Map(), en: new Map() };
+  function cachedTranslation(text) {
+    const cache = translationCache[language];
+    let result = cache.get(text);
+    if (result === undefined) {
+      result = translateValue(text);
+      if (cache.size > 5000) cache.clear();
+      cache.set(text, result);
+    }
+    return result;
+  }
+  function translateTextNode(node) {
+    const original = node.nodeValue;
+    const text = original && original.trim();
+    if (!text || !/[a-záéíóúñ]/i.test(text)) return;
+    const translated = cachedTranslation(text);
+    if (translated !== text) node.nodeValue = original.replace(text, translated);
+  }
+  const TRANSLATED_ATTRIBUTES = ['aria-label', 'alt', 'placeholder', 'title'];
+  function translateAttribute(element, attribute) {
+    const value = element.getAttribute && element.getAttribute(attribute);
+    if (!value) return;
+    const translated = cachedTranslation(value);
+    if (translated !== value) element.setAttribute(attribute, translated);
+  }
   function applyLanguage(root) {
     if (!root) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    if (root.nodeType === Node.TEXT_NODE) { translateTextNode(root); return; }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => (node.parentNode && /^(SCRIPT|STYLE|NOSCRIPT)$/.test(node.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
     const textNodes = [];
     while (walker.nextNode()) textNodes.push(walker.currentNode);
-    textNodes.forEach((node) => {
-      const original = node.nodeValue;
-      const text = original.trim();
-      if (!text) return;
-      const translated = translateValue(text);
-      if (translated !== text) node.nodeValue = original.replace(text, translated);
-    });
-    const attributes = ['aria-label', 'alt', 'placeholder', 'title'];
-    const elements = root.nodeType === Node.ELEMENT_NODE
-      ? [root, ...root.querySelectorAll('*')]
-      : [...root.querySelectorAll('*')];
-    elements.forEach((element) => {
-      attributes.forEach((attribute) => {
-        if (!element.hasAttribute(attribute)) return;
-        const value = element.getAttribute(attribute);
-        const translated = translateValue(value);
-        if (translated !== value) element.setAttribute(attribute, translated);
-      });
-    });
+    textNodes.forEach(translateTextNode);
+    const selector = '[aria-label],[alt],[placeholder],[title]';
+    const elements = root.nodeType === Node.ELEMENT_NODE ? [root, ...root.querySelectorAll(selector)] : [...root.querySelectorAll(selector)];
+    elements.forEach((element) => TRANSLATED_ATTRIBUTES.forEach((attribute) => translateAttribute(element, attribute)));
   }
   GR.setLanguage = setLanguage;
   GR.getLanguage = () => language;
@@ -1010,14 +1028,30 @@
     const button = event.target.closest('[data-language]');
     if (button) setLanguage(button.dataset.language);
   });
+  // Lo que la página agrega después (tarjetas, carrito, ventanas) se traduce al vuelo, pero solo en inglés:
+  // en español el código ya escribe en español. Se traduce solo lo que cambió, no el bloque entero que lo contiene
+  // (recorrer 600 tarjetas por cada cambio bloqueaba la página de Productos varios segundos).
   const languageObserver = new MutationObserver((mutations) => {
+    if (language !== 'en') return;
+    const elements = new Set();
     mutations.forEach((mutation) => {
-      if (mutation.type === 'childList') mutation.addedNodes.forEach((node) => {
-        if (node.nodeType === Node.TEXT_NODE) applyLanguage(node.parentNode);
-        else if (node.nodeType === Node.ELEMENT_NODE) applyLanguage(node);
-      });
-      if (mutation.type === 'attributes') applyLanguage(mutation.target.parentNode || mutation.target);
-      if (mutation.type === 'characterData') applyLanguage(mutation.target.parentNode);
+      if (mutation.type === 'childList') {
+        mutation.addedNodes.forEach((node) => {
+          if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+          else if (node.nodeType === Node.ELEMENT_NODE) elements.add(node);
+        });
+      } else if (mutation.type === 'characterData') {
+        translateTextNode(mutation.target);
+      } else if (mutation.type === 'attributes') {
+        translateAttribute(mutation.target, mutation.attributeName);
+      }
+    });
+    // Si un elemento está dentro de otro que también se agregó, basta con el de afuera.
+    elements.forEach((element) => {
+      for (let parent = element.parentNode; parent; parent = parent.parentNode) {
+        if (elements.has(parent)) return;
+      }
+      applyLanguage(element);
     });
   });
   languageObserver.observe(document.documentElement, {
@@ -1844,6 +1878,8 @@
   GR.muestraDescuento = (p) => GR.precioFinal(p) < GR.precioLista(p);
 
   // Con Sheets conectado el catálogo remoto prevalece; en modo local se usa el catálogo del navegador.
+  /** true si aún se espera el catálogo de Google Sheets y no hay copia guardada (primera visita). */
+  GR.catalogoPendiente = () => Boolean(sheetsUrl) && !sheetProducts;
   GR.getProducts = () => sheetProducts ? sheetProducts.map((p) => ({ ...p }))
     : GR.read('productos', null) || (window.GRINSER_PRODUCTOS || []).map((p) => ({ ...p }));
   GR.saveProducts = (list) => GR.write('productos', list);

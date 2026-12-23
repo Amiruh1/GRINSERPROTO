@@ -8,8 +8,11 @@ https://:version.:project.pages.dev/*
 # Seguridad para todas las páginas.
 # - HSTS: el navegador usa siempre HTTPS (sin includeSubDomains hasta confirmar que todos los subdominios tienen HTTPS).
 # - X-Frame-Options + frame-ancestors: ninguna otra web puede mostrar la tienda dentro de un iframe.
-# - CSP en modo «Report-Only»: solo avisa en la consola (no bloquea). Cuando no aparezcan avisos al usar
-#   tienda, checkout con Culqi, panel, comprobantes y mapas, cambia el nombre a «Content-Security-Policy».
+# - CSP activa: el navegador solo ejecuta código de este sitio y de los servicios listados (Apps Script, Culqi,
+#   jsDelivr, SheetJS, analítica de Cloudflare). Un script inyectado por un atacante no se ejecuta.
+#   El script en línea que permite el hash es el de copia-express.html: si lo cambias, recalcula el hash.
+#   Checkout y panel siguen en «Report-Only» (solo avisan) más abajo: Culqi abre la verificación 3-D Secure de cada
+#   banco y el panel usa WebAssembly para quitar fondos; actívala allí cuando pruebes un pago real y esas herramientas.
 /*
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
@@ -17,8 +20,18 @@ https://:version.:project.pages.dev/*
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(self), geolocation=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-PIqpm5CQ2CJ3Kf4zhoZJExYWFpnYtk3V3Nuvn1dhgCo=' https://script.google.com https://script.googleusercontent.com https://*.culqi.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.culqi.com; font-src 'self' https://fonts.gstatic.com https://*.culqi.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://*.culqi.com https://script.google.com https://script.googleusercontent.com; frame-src https://script.google.com https://*.googleusercontent.com https://*.culqi.com https://maps.google.com https://www.google.com https://www.youtube-nocookie.com; form-action 'self' https://script.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests
+
+# Checkout (Culqi) y panel: la CSP de arriba solo avisa aquí; se mantiene la protección contra iframes.
+/paginas_html/checkout*
+  ! Content-Security-Policy
   Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-PIqpm5CQ2CJ3Kf4zhoZJExYWFpnYtk3V3Nuvn1dhgCo=' https://script.google.com https://script.googleusercontent.com https://*.culqi.com https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.culqi.com; font-src 'self' https://fonts.gstatic.com https://*.culqi.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.culqi.com https://script.google.com https://script.googleusercontent.com; frame-src https://script.google.com https://*.googleusercontent.com https://*.culqi.com https://maps.google.com https://www.google.com https://www.youtube-nocookie.com; form-action 'self' https://script.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-PIqpm5CQ2CJ3Kf4zhoZJExYWFpnYtk3V3Nuvn1dhgCo=' https://script.google.com https://script.googleusercontent.com https://*.culqi.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.culqi.com; font-src 'self' https://fonts.gstatic.com https://*.culqi.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://*.culqi.com https://script.google.com https://script.googleusercontent.com; frame-src https://script.google.com https://*.googleusercontent.com https://*.culqi.com https://maps.google.com https://www.google.com https://www.youtube-nocookie.com; form-action 'self' https://script.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests
+/paginas_html/admin*
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-PIqpm5CQ2CJ3Kf4zhoZJExYWFpnYtk3V3Nuvn1dhgCo=' https://script.google.com https://script.googleusercontent.com https://*.culqi.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.culqi.com; font-src 'self' https://fonts.gstatic.com https://*.culqi.com; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://*.culqi.com https://script.google.com https://script.googleusercontent.com; frame-src https://script.google.com https://*.googleusercontent.com https://*.culqi.com https://maps.google.com https://www.google.com https://www.youtube-nocookie.com; form-action 'self' https://script.google.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests
+  X-Robots-Tag: noindex
 
 # JS y CSS: el navegador confirma con el servidor (ETag) antes de reutilizar su copia, así una
 # actualización del sitio llega a todos de inmediato y no queda código viejo hablando con el Apps Script nuevo.

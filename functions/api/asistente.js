@@ -10,7 +10,9 @@ const MAX_MENSAJES = 12;      // historial que se envía a Claude
 const MAX_CARACTERES = 1000;  // por mensaje
 const MAX_PRODUCTOS = 8;
 const LIMITE_POR_MINUTO = 12; // por IP; es aproximado (cada servidor de Cloudflare cuenta aparte)
-const ORIGENES = [/^https:\/\/(www\.)?grinsersac\.com$/, /^https:\/\/([a-z0-9-]+\.)?grinserproto\.pages\.dev$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+// Además de estos, se acepta la misma dirección desde la que se sirve la función (así funciona la prueba local
+// con wrangler sin abrir localhost en producción).
+const ORIGENES = [/^https:\/\/(www\.)?grinsersac\.com$/, /^https:\/\/([a-z0-9-]+\.)?grinserproto\.pages\.dev$/];
 
 const INSTRUCCIONES = `Eres «Grini», el asistente virtual de la tienda en línea de Grinser (GRUPO INNOVA SERVICE S.A.C., RUC 20601873223), en Lima, Perú.
 
@@ -84,10 +86,19 @@ const AVISOS = {
 
 export async function onRequestPost({ request, env }) {
   const origen = request.headers.get('Origin') || '';
-  if (!ORIGENES.some((re) => re.test(origen))) return respuesta('Origen no permitido.', 403);
+  const propio = new URL(request.url).origin;
+  if (origen !== propio && !ORIGENES.some((re) => re.test(origen))) return respuesta('Origen no permitido.', 403);
+
+  // Solo JSON (un formulario de otra web no puede enviarlo sin permiso CORS) y de tamaño razonable.
+  if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return respuesta('Solicitud no válida.', 415);
+  if (Number(request.headers.get('Content-Length') || 0) > 64_000) return respuesta('Solicitud demasiado grande.', 413);
 
   let datos;
-  try { datos = await request.json(); } catch { return respuesta('Solicitud no válida.', 400); }
+  try {
+    const cuerpo = await request.text();
+    if (cuerpo.length > 64_000) return respuesta('Solicitud demasiado grande.', 413);
+    datos = JSON.parse(cuerpo);
+  } catch { return respuesta('Solicitud no válida.', 400); }
   if (!datos || typeof datos !== 'object') return respuesta('Solicitud no válida.', 400);
   const ingles = datos.idioma === 'en';
   const A = AVISOS[ingles ? 'en' : 'es'];

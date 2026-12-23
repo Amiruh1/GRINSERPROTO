@@ -72,12 +72,16 @@
       speed: .5 + Math.random() * 1.5,
       drift: (Math.random() - .5) * .8,
     }));
-    const animate = () => {
-      if (ventanaAbierta()) { seasonalFrame = requestAnimationFrame(animate); return; }
+    // 30 fotogramas por segundo (a la vista igual de fluido) y cada copo avanza el doble por fotograma.
+    let last = 0;
+    const animate = (now) => {
+      seasonalFrame = requestAnimationFrame(animate);
+      if (ventanaAbierta() || now - last < 32) return;
+      last = now;
       context.clearRect(0, 0, width, height);
       flakes.forEach((flake) => {
-        flake.y += flake.speed;
-        flake.x += flake.drift + Math.sin(flake.y / 35) * .35;
+        flake.y += flake.speed * 2;
+        flake.x += (flake.drift + Math.sin(flake.y / 35) * .35) * 2;
         if (flake.y > height + flake.radius) {
           flake.y = -flake.radius;
           flake.x = Math.random() * width;
@@ -85,9 +89,13 @@
         const half = PAD * (flake.radius / BASE_RADIUS);
         context.drawImage(sprite, flake.x - half, flake.y - half, half * 2, half * 2);
       });
-      seasonalFrame = requestAnimationFrame(animate);
     };
-    animate();
+    // La nieve empieza cuando la página ya cargó: así no compite con el armado del catálogo.
+    const empezar = () => window.setTimeout(() => {
+      if (seasonalCanvas === canvas && !seasonalFrame) seasonalFrame = requestAnimationFrame(animate);
+    }, 1500);
+    if (document.readyState === 'complete') empezar();
+    else window.addEventListener('load', empezar, { once: true });
   }
 
   // ── Decoración bajo la cabecera ──────────────────────────────────────────
