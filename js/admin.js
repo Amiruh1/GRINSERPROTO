@@ -202,7 +202,8 @@
   };
 
   // La tabla se muestra por páginas: dibujar todo el catálogo con sus fotos hacía lento el panel.
-  const PRODUCTS_PER_PAGE = 50;
+  // En el celular cada producto es una tarjeta alta: 20 por página para no hacer tan largo el scroll.
+  const productsPerPage = () => (window.matchMedia('(max-width: 720px)').matches ? 20 : 50);
   let productPage = 1;
 
   function renderProducts() {
@@ -225,6 +226,7 @@
           : !compat.exacto ? `No hay coincidencia exacta con «${model}». Se muestran modelos parecidos: revisa el modelo antes de vender.`
             : `${list.length} ${list.length === 1 ? 'tóner compatible' : 'tóneres compatibles'} con «${model}».`;
     }
+    const PRODUCTS_PER_PAGE = productsPerPage();
     const pages = Math.max(1, Math.ceil(list.length / PRODUCTS_PER_PAGE));
     productPage = Math.min(Math.max(1, productPage), pages);
     const start = (productPage - 1) * PRODUCTS_PER_PAGE;
