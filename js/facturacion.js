@@ -175,7 +175,7 @@
     products.forEach((p) => {
       const existing = lines.find((line) => line.productId === p.id);
       if (existing) existing.cantidad = round2(Number(existing.cantidad || 0) + 1);
-      else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, garantia: GR.garantiaDe(p), cantidad: 1, precio: priceFor(p), unidad: 'NIU' });
+      else lines.push({ key: GR.uid('ln'), productId: p.id, codigo: p.sku || p.id, descripcion: p.nombre, garantia: GR.garantiaDe(p), especificaciones: GR.especificacionesSugeridas({ productId: p.id, descripcion: p.nombre }), cantidad: 1, precio: priceFor(p), unidad: 'NIU' });
       if (Number(p.stock) <= 0) noStock.push(p.nombre);
     });
     if (noStock.length) GR.toast(noStock.length === 1 ? `«${noStock[0]}» figura sin stock en el catálogo.` : `${noStock.length} productos figuran sin stock en el catálogo.`, 'error');
@@ -218,7 +218,6 @@
       <tbody>${lines.length ? lines.map((line, i) => `
         <tr data-line="${line.key}">
           <td><input class="bill-cell bill-desc" data-line-k="descripcion" list="b-desc-tipos" autocomplete="off" value="${GR.esc(line.descripcion)}" maxlength="250" placeholder="Descripción (clic para elegir un tipo de equipo)" aria-label="Descripción de la línea ${i + 1}">
-            <input class="bill-cell bill-code" data-line-k="codigo" value="${GR.esc(line.codigo)}" maxlength="30" placeholder="Código (opcional)" aria-label="Código de la línea ${i + 1}">
             ${!guide && GR.lineaConExtras(line) ? GR.camposExtraLinea(line, i) : ''}</td>
           <td><select class="bill-cell" data-line-k="unidad" aria-label="Unidad de la línea ${i + 1}">${UNITS.map(([value, label]) => `<option value="${value}"${line.unidad === value ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
           <td class="num"><input class="bill-cell bill-num" data-line-k="cantidad" type="number" min="0.01" step="any" value="${GR.esc(line.cantidad)}" aria-label="Cantidad de la línea ${i + 1}"></td>
@@ -463,7 +462,7 @@
       items: lines.map((line) => ({
         productId: String(line.productId || '').trim(),
         codigo: String(line.codigo || '').trim(),
-        // Factura y boleta: la serie, el contador y la garantía van al final de la descripción.
+        // Factura y boleta: la serie, el contador, las especificaciones y la garantía van al final de la descripción.
         descripcion: type === 'guia' ? String(line.descripcion || '').trim() : GR.descripcionConExtras(line, ' - '),
         cantidad: Number(line.cantidad),
         precio: Number(line.precio),
@@ -507,7 +506,7 @@
     const bad = data.items.findIndex((item) => item.descripcion.length < 2 || !(item.cantidad > 0) || (type !== 'guia' && !(item.precio > 0)));
     if (bad >= 0) return [`Revisa la línea ${bad + 1}: descripción, cantidad${type === 'guia' ? '' : ' y precio'}.`, null];
     const long = data.items.findIndex((item) => item.descripcion.length > 250);
-    if (long >= 0) return [`La descripción de la línea ${long + 1} con la serie, el contador y la garantía pasa de 250 caracteres (tiene ${data.items[long].descripcion.length}). Acórtala.`, null];
+    if (long >= 0) return [`La descripción de la línea ${long + 1} con la serie, el contador, las especificaciones y la garantía pasa de 250 caracteres (tiene ${data.items[long].descripcion.length}). Acórtala.`, null];
     if (type === 'boleta' && c.tipo === 'VARIOS' && totals().total >= 700) return ['Para boletas desde S/ 700 SUNAT exige el DNI del cliente.', 'docTipo'];
     if (type === 'guia') {
       const g = data.guia;
@@ -545,6 +544,7 @@
       if (problem[1]) field(problem[1])?.focus();
       return;
     }
+    if (type !== 'guia') GR.recordarEspecificaciones(lines);
     const who = data.cliente.tipo === 'VARIOS' ? 'clientes varios' : `${data.cliente.nombre} (${data.cliente.tipo} ${data.cliente.numero})`;
     const amount = type === 'guia' ? `${data.items.length} producto(s)` : `${GR.money(totals().total)}${usd.texto()} (${payment(data.pago)[1]})`;
     if (!confirm(`¿Emitir ${TYPES[type].label.toLowerCase()} serie ${data.serie} por ${amount} a nombre de ${who}?${type === 'guia' && data.guia.transporte === 'm1l' ? '\n\nTransporte: se declara a SUNAT que la mercadería va en auto o moto.' : ''}\n\nSe enviará a SUNAT y ya no se podrá borrar; solo anular con una nota de crédito o una comunicación de baja.`)) return;
@@ -1278,6 +1278,11 @@
       if (cell) cell.textContent = usd.importe(line);
       kit.render();
       renderTotals();
+    });
+
+    $('#b-lines').addEventListener('change', (e) => {
+      const row = e.target.closest('[data-line]');
+      GR.autocompletarEspecificaciones(e, row && lines.find((item) => item.key === row.dataset.line), row);
     });
 
     form().addEventListener('submit', (e) => { e.preventDefault(); submit(); });

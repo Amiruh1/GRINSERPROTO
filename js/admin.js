@@ -416,19 +416,62 @@
   let selectedSpecCategory = '';
   // Garantía que se escribe sola en las fotocopiadoras (también la usa js/cargar-equipos.js).
   GR.GARANTIA_FOTOCOPIADORA = '12 meses de garantía o 10,000 copias';
+  GR.GARANTIA_PLOTTER = '12 meses de garantía o 5,000 m²';
 
-  // ── Serie, contador y garantía en facturas, boletas y boletas simples (js/facturacion.js, js/boleta-simple.js) ──
+  // ── Serie, contador, especificaciones y garantía en facturas, boletas y boletas simples (js/facturacion.js, js/boleta-simple.js) ──
   // Son opcionales y se agregan al final de la descripción del producto, que es lo que se imprime y va a SUNAT.
-  const LINE_EXTRAS = [['serie', 'Serie', 40], ['contador', 'Contador', 20], ['garantia', 'Garantía', 80]];
-  const isCopier = (id) => (GR.getProducts().find((p) => p.id === id) || {}).categoria === 'fotocopiadoras';
+  const LINE_EXTRAS = [['serie', 'Serie', 40], ['contador', 'Contador', 20], ['especificaciones', 'Especificaciones', 200], ['garantia', 'Garantía', 80]];
+  const isCopier = (id) => ['fotocopiadoras', 'plotter'].includes((GR.getProducts().find((p) => p.id === id) || {}).categoria);
   /** Se muestran en las fotocopiadoras, en las líneas libres y en las que ya tienen alguno escrito. */
   GR.lineaConExtras = (line) => !line.productId || isCopier(line.productId) || LINE_EXTRAS.some(([k]) => String(line[k] || '').trim());
-  GR.camposExtraLinea = (line, i) => `<div class="bill-extra">${LINE_EXTRAS.map(([k, label, max]) => `<input class="bill-cell" data-line-k="${k}" value="${GR.esc(line[k] || '')}" maxlength="${max}" placeholder="${label} (opcional)" aria-label="${label} de la línea ${i + 1} (opcional)">`).join('')}</div>`;
+  GR.camposExtraLinea = (line, i) => `<div class="bill-extra">${LINE_EXTRAS.map(([k, label, max]) => (k === 'especificaciones'
+    ? `<textarea class="bill-cell" data-line-k="${k}" rows="2" maxlength="${max}" placeholder="${label} (opcional): velocidad, formato, funciones…" aria-label="${label} de la línea ${i + 1} (opcional)">${GR.esc(line[k] || '')}</textarea>`
+    : `<input class="bill-cell" data-line-k="${k}" value="${GR.esc(line[k] || '')}" maxlength="${max}" placeholder="${label} (opcional)" aria-label="${label} de la línea ${i + 1} (opcional)">`)).join('')}</div>`;
   /** «RICOH IM C3000 - Serie: X - Contador: 12500 - Garantía: …» (sep = ' - ' o salto de línea). */
   GR.descripcionConExtras = (line, sep) => [String(line.descripcion || '').trim(),
     ...LINE_EXTRAS.map(([k, label]) => (String(line[k] || '').trim() ? `${label}: ${String(line[k]).trim()}` : ''))].filter(Boolean).join(sep);
+  // Especificaciones sugeridas: lo último que se escribió para ese modelo o, si no hay, las más importantes del catálogo.
+  const claveModelo = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const ESPEC_CLAVE = [/^color\/?b&n$|^tipo de copiadora$/i, /velocidad/i, /^formato/i, /conectividad/i];
+  GR.especificacionesDe = (product) => {
+    const specs = GR.specsOf(product).filter((spec) => spec.valor);
+    const picked = ESPEC_CLAVE.map((re) => specs.find((spec) => re.test(spec.nombre))).filter(Boolean);
+    return [...new Set(picked)].map((spec) => spec.nombre + ': ' + spec.valor).join(' · ').slice(0, 200);
+  };
+  GR.especificacionesSugeridas = (line) => {
+    const saved = GR.read('espec_modelo', {})[claveModelo(line.descripcion)];
+    if (saved) return saved;
+    const key = claveModelo(line.descripcion);
+    const product = GR.getProducts().find((p) => p.id === line.productId) || (key && GR.getProducts().find((p) => claveModelo(p.nombre) === key));
+    return product && ['fotocopiadoras', 'plotter'].includes(product.categoria) ? GR.especificacionesDe(product) : '';
+  };
+  /** Guarda las especificaciones escritas en cada línea para ofrecerlas la próxima vez que se venda el mismo modelo. */
+  GR.recordarEspecificaciones = (lines) => {
+    const map = GR.read('espec_modelo', {});
+    lines.forEach((line) => {
+      const key = claveModelo(line.descripcion);
+      const text = String(line.especificaciones || '').trim();
+      if (!key || !text) return;
+      delete map[key];
+      map[key] = text;
+    });
+    GR.write('espec_modelo', Object.fromEntries(Object.entries(map).slice(-300)));
+  };
+  /** Al escribir un modelo que ya se vendió o está en el catálogo, rellena las especificaciones si están vacías. */
+  GR.autocompletarEspecificaciones = (event, line, row) => {
+    if (!line || event.target.dataset.lineK !== 'descripcion' || String(line.especificaciones || '').trim()) return;
+    const text = GR.especificacionesSugeridas(line);
+    const box = row.querySelector('[data-line-k="especificaciones"]');
+    if (!text || !box) return;
+    line.especificaciones = text;
+    box.value = text;
+  };
   /** Garantía del producto para una línea nueva. */
-  GR.garantiaDe = (product) => String((product && product.garantia) || '').trim();
+  GR.garantiaDe = (product) => {
+    const own = String((product && product.garantia) || '').trim();
+    // Plotter: si el catálogo no tiene una garantía propia (vacía o la genérica «Garantía incluida»), va la de plotters.
+    return product && product.categoria === 'plotter' && (!own || /^garant[ií]a incluida$/i.test(own)) ? GR.GARANTIA_PLOTTER : own;
+  };
 
   // La búsqueda flexible (GR.buscarProductos) está en js/busqueda-productos.js: la usan el panel y la tienda.
 
@@ -1731,6 +1774,7 @@
       selectedSpecCategory = category;
       const garantia = $('#p-form').elements.garantia;
       if (category === 'fotocopiadoras' && !garantia.value.trim()) garantia.value = GR.GARANTIA_FOTOCOPIADORA;
+      if (category === 'plotter' && (!garantia.value.trim() || /^garant[ií]a incluida$/i.test(garantia.value.trim()))) garantia.value = GR.GARANTIA_PLOTTER;
       const defaults = CATEGORY_DEFAULT_SPECS[category] || [];
       const existing = new Set(specsDraft.map((spec) => spec.nombre.trim().toLocaleLowerCase('es')));
       const additions = defaults

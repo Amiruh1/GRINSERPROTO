@@ -255,7 +255,7 @@
       ...plotters.filter((pl) => precios.has(pl.modelo)).map((pl) => ({
         id: GR.uid('p'), nombre: pl.nombre, categoria: 'plotter', marca: 'HP', precio: precios.get(pl.modelo).precio, precio_oferta: null,
         stock: precios.get(pl.modelo).stock, descripcion: pl.descripcion, imagen: pl.imagen, activo: true, sku: '', imagenes: [],
-        especificaciones: pl.especificaciones, garantia: 'Garantía incluida',
+        especificaciones: pl.especificaciones, garantia: GR.GARANTIA_PLOTTER,
       })),
     ];
   }

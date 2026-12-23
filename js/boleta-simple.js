@@ -115,6 +115,7 @@
           productId: product.id,
           descripcion: product.nombre,
           garantia: GR.garantiaDe(product),
+          especificaciones: GR.especificacionesSugeridas({ productId: product.id, descripcion: product.nombre }),
           unidad: 'NIU',
           cantidad: 1,
           precio: priceFor(product),
@@ -217,6 +218,7 @@
         }
       }
     }
+    GR.recordarEspecificaciones(lines);
     let key;
     try { key = adminKey('emitir boletas simples'); } catch (error) { return fail(error.message); }
     const payload = {
@@ -386,6 +388,10 @@
     $('#bs-refresh').addEventListener('click', () => loadHistory(true));
     $('#bs-q').addEventListener('input', renderHistory);
 
+    $('#bs-lines').addEventListener('change', (e) => {
+      const row = e.target.closest('[data-line]');
+      GR.autocompletarEspecificaciones(e, row && lines.find((item) => item.key === row.dataset.line), row);
+    });
     $('#bs-lines').addEventListener('input', (e) => {
       const row = e.target.closest('[data-line]');
       const line = row && lines.find((item) => item.key === row.dataset.line);

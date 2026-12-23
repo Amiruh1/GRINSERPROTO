@@ -2278,7 +2278,8 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 
 /* Serie, contador y garantía (opcionales) en facturas, boletas y boletas simples */
 .bill-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
-.bill-extra [data-line-k="garantia"] { grid-column: 1 / -1; }
+.bill-extra [data-line-k="especificaciones"], .bill-extra [data-line-k="garantia"] { grid-column: 1 / -1; }
+.bill-extra textarea.bill-cell { resize: vertical; min-height: 56px; padding-top: 6px; font-family: inherit; }
 .bill-extra .bill-cell { min-height: 32px; font-size: 12px; }
 
 /* Variantes por capacidad (js/product-card.js, js/producto-page.js) */
