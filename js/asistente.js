@@ -110,6 +110,41 @@
   }
 
   // ── Productos reales del catálogo relacionados con la pregunta ──
+  // El buscador (y el que entiende «IMC 2000/2500») no viene en todas las páginas: se carga al abrir el chat.
+  const BASE_JS = (document.currentScript && document.currentScript.src || '').replace(/asistente\.js.*$/, '');
+  let buscador = null;
+  function cargarBuscador() {
+    if (typeof GR.buscarProductos === 'function') return Promise.resolve();
+    if (buscador) return buscador;
+    const cargar = (archivo) => new Promise((ok) => {
+      const s = document.createElement('script');
+      s.src = `${BASE_JS}${archivo}`;
+      s.onload = ok;
+      s.onerror = ok;
+      document.head.append(s);
+    });
+    buscador = (typeof GR.modelosEnTexto === 'function' ? Promise.resolve() : cargar('toner-compatible.js?v=20261221-modelo-1'))
+      .then(() => cargar('busqueda-productos.js?v=20261221-modelo-2'));
+    return buscador;
+  }
+  const corto = (valor, max) => String(valor || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  function fichaPara(p) {
+    const specs = typeof GR.specsOf === 'function' ? GR.specsOf(p) : [];
+    const compatibles = specs.filter((s) => /compatib/i.test(s.nombre)).map((s) => s.valor).join(', ');
+    const detalles = specs.filter((s) => !/compatib/i.test(s.nombre)).slice(0, 8).map((s) => `${s.nombre}: ${s.valor}`).join('; ');
+    return {
+      nombre: p.nombre,
+      categoria: GR.cat && p.categoria ? GR.cat(p.categoria).nombre : '',
+      marca: p.marca || '',
+      precio: typeof GR.precioFinal === 'function' ? GR.money(GR.precioFinal(p)) : '',
+      stock: p.stock,
+      compatibles: corto(compatibles, 400),
+      detalles: corto(detalles, 400),
+      descripcion: corto(p.descripcion, 250),
+      ruta: `/paginas_html/producto?id=${encodeURIComponent(p.id)}`,
+    };
+  }
+
   function productosPara(texto) {
     if (typeof GR.buscarProductos !== 'function') return [];
     try {
@@ -117,13 +152,7 @@
       let lista = GR.buscarProductos(texto, { limit: 8 });
       if (lista.length < 3 && previas.length) lista = lista.concat(GR.buscarProductos(`${previas.join(' ')} ${texto}`, { limit: 8 }));
       const vistos = new Set();
-      return lista.filter((p) => !vistos.has(p.id) && vistos.add(p.id)).slice(0, 8).map((p) => ({
-        nombre: p.nombre,
-        marca: p.marca || '',
-        precio: typeof GR.precioFinal === 'function' ? GR.money(GR.precioFinal(p)) : '',
-        stock: p.stock,
-        ruta: `/paginas_html/producto?id=${encodeURIComponent(p.id)}`,
-      }));
+      return lista.filter((p) => !vistos.has(p.id) && vistos.add(p.id)).slice(0, 8).map(fichaPara);
     } catch { return []; }
   }
 
@@ -136,6 +165,7 @@
     sugs.innerHTML = '';
     input.value = '';
     ajustar();
+    await cargarBuscador();
     const productos = productosPara(texto);
     mensajes.push({ rol: 'usuario', texto });
     burbuja('usuario', texto);
@@ -213,6 +243,7 @@
   // ── Abrir, cerrar, escribir ──
   function ajustar() { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight + 2, 120)}px`; input.style.overflowY = input.scrollHeight > 120 ? 'auto' : 'hidden'; }
   function abrir() {
+    cargarBuscador();
     pintar();
     panel.hidden = false;
     boton.setAttribute('aria-expanded', 'true');

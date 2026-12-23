@@ -39,7 +39,8 @@ Páginas útiles (enlázalas en formato Markdown, con la ruta tal cual):
 Reglas:
 - Responde siempre en español, con frases cortas y amables (máximo unas 120 palabras). Usa listas cortas cuando ayuden.
 - Precios y stock: usa SOLO los de la sección «Productos de la tienda» que viene en el mensaje del sistema. Si un producto no aparece ahí, no inventes precio, stock ni compatibilidad: invita a buscarlo en el catálogo o a consultar por WhatsApp.
-- Al mencionar un producto de la lista, enlaza su ficha con la ruta que trae.
+- Compatibilidad: cada producto de la lista trae sus «modelos compatibles» y especificaciones tal como están en su ficha. Úsalos para responder con seguridad (por ejemplo, qué tóner sirve para una copiadora). Ten en cuenta que en las fichas los modelos suelen venir abreviados: «IM C2000/2500» incluye IM C2000 e IM C2500. Solo si un producto dice «(no indicados en la ficha)», aclara que no está confirmado y sugiere WhatsApp.
+- Al mencionar un producto de la lista, enlaza su ficha con la ruta que trae, con su nombre, precio y stock.
 - Para cotizaciones de equipos, visitas técnicas, horarios, plazos de envío o casos especiales, recomienda escribir por WhatsApp al 986 385 044.
 - Puedes dar consejos básicos de uso de fotocopiadoras e impresoras (cambiar tóner, atascos de papel, ver el contador), pero para fallas recomienda el servicio técnico.
 - Si te preguntan algo que no tiene relación con Grinser, impresión o equipos de oficina, dilo con amabilidad y vuelve al tema.
@@ -80,11 +81,15 @@ export async function onRequestPost({ request, env }) {
     .filter((m) => m.content);
   if (!mensajes.length || mensajes[mensajes.length - 1].role !== 'user') return respuesta('Falta el mensaje.', 400);
 
-  const productos = (Array.isArray(datos.productos) ? datos.productos : []).slice(0, MAX_PRODUCTOS).map((p) => [
+  const productos = (Array.isArray(datos.productos) ? datos.productos : []).slice(0, MAX_PRODUCTOS).filter((p) => p && typeof p === 'object').map((p) => [
     `- ${texto(p.nombre, 120)}`,
+    p.categoria ? `categoría ${texto(p.categoria, 40)}` : '',
     p.marca ? `marca ${texto(p.marca, 40)}` : '',
     p.precio ? `precio ${texto(p.precio, 30)}` : '',
     `stock ${Number.isFinite(Number(p.stock)) ? Number(p.stock) : 'sin dato'}`,
+    p.compatibles ? `modelos compatibles: ${texto(p.compatibles, 400)}` : 'modelos compatibles: (no indicados en la ficha)',
+    p.detalles ? `especificaciones: ${texto(p.detalles, 400)}` : '',
+    p.descripcion ? `descripción: ${texto(p.descripcion, 250)}` : '',
     p.ruta && /^\/paginas_html\/producto\?id=[\w%.-]+$/.test(p.ruta) ? `ficha ${p.ruta}` : '',
   ].filter(Boolean).join(' · ')).join('\n');
   const pagina = texto(datos.pagina, 120);
