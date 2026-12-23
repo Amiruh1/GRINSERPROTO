@@ -673,6 +673,176 @@
     'Reproducir': 'Play',
     'Pausar': 'Pause',
     'Ver de nuevo': 'Watch again',
+    // Asistente, fichas, mapa, Libro de Reclamaciones y páginas legales.
+    "Ver catálogo": "View catalog",
+    "Soy técnico": "I'm a technician",
+    "Soy distribuidor": "I'm a distributor",
+    "Asistente": "Assistant",
+    "Pregúntame": "Ask me",
+    "Tu carrito está vacío.": "Your cart is empty.",
+    "Grini · Asistente Grinser": "Grini · Grinser Assistant",
+    "Respuestas automáticas con IA": "Automatic AI answers",
+    "Puede equivocarse. Para cotizar o confirmar, escríbenos por": "It can make mistakes. For quotes or confirmation, message us on",
+    "Buscar producto, marca o modelo (ej. imc 2000)…": "Search product, brand or model (e.g. imc 2000)…",
+    "Información legal": "Legal information",
+    "Abrir el asistente virtual": "Open the virtual assistant",
+    "Asistente virtual de Grinser": "Grinser virtual assistant",
+    "Nueva conversación": "New conversation",
+    "Cerrar el asistente": "Close the assistant",
+    "Hablar": "Speak",
+    "Dejar de escuchar": "Stop listening",
+    "Tu mensaje": "Your message",
+    "Escribe o habla tu consulta…": "Type or say your question…",
+    "Te escucho…": "I'm listening…",
+    "Enviar": "Send",
+    "Grinser SAC · Fotocopiadoras, impresoras, tóner y servicio técnico en Lima": "Grinser SAC · Copiers, printers, toner and technical service in Lima",
+    "¡Hola! Soy": "Hi! I'm",
+    ", el asistente de Grinser. Pregúntame por fotocopiadoras, tóner, repuestos, servicio técnico o tu pedido. También puedes hablarme con el micrófono 🎤": ", Grinser's assistant. Ask me about copiers, toner, spare parts, technical service or your order. You can also talk to me with the microphone 🎤",
+    "¿Tienen tóner para Ricoh IM C3000?": "Do you have toner for the Ricoh IM C3000?",
+    "¿Hacen mantenimiento de fotocopiadoras?": "Do you service copiers?",
+    "¿Cómo pago y hacen envíos?": "How do I pay, and do you ship?",
+    "Permite el uso del micrófono para hablarle al asistente.": "Allow microphone access to talk to the assistant.",
+    "No te escuché. Toca el micrófono e inténtalo de nuevo.": "I didn't hear you. Tap the microphone and try again.",
+    "FELIZ": "HAPPY",
+    "AÑO NUEVO": "NEW YEAR",
+    "Código de 6 dígitos": "6-digit code",
+    "¿Olvidaste tu contraseña?": "Forgot your password?",
+    "tucorreo@gmail.com": "you@gmail.com",
+    "Capacidad:": "Capacity:",
+    "Elegir": "Choose",
+    "capacidad": "capacity",
+    "Producto o modelo (ej. imc 2000)": "Product or model (e.g. imc 2000)",
+    "Filtros aplicados": "Applied filters",
+    "Categoría:": "Category:",
+    "lleva los 4 colores de recargas de tóner (negro, cian, magenta y amarillo) y te descontamos S/ 15.00 en tu carrito.": "buy all 4 toner refill colors (black, cyan, magenta and yellow) and we'll take S/ 15.00 off your cart.",
+    "Cantidad:": "Quantity:",
+    "Negro": "Black",
+    "Cian": "Cyan",
+    "Amarillo": "Yellow",
+    "Tipo de copiadora:": "Copier type:",
+    "Presentación:": "Packaging:",
+    "Botella 500 g": "500 g bottle",
+    "Tipo de producto:": "Product type:",
+    "Tóner de recarga compatible": "Compatible refill toner",
+    "Modelos compatibles:": "Compatible models:",
+    "Estado:": "Condition:",
+    "Nuevo – Compatible": "New – Compatible",
+    "Nuevo": "New",
+    "Formato estándar:": "Standard format:",
+    "Tecnología:": "Technology:",
+    "Láser": "Laser",
+    "Compra con respaldo de Grinser.": "Shop with Grinser's backing.",
+    "Lima y provincias · coordinamos contigo la entrega": "Lima and provinces · we arrange delivery with you",
+    "Especificaciones técnicas": "Technical specifications",
+    "Quitar uno": "Remove one",
+    "Agregar uno": "Add one",
+    "Estación": "Station",
+    "Siguiente": "Next",
+    "Anterior": "Previous",
+    "Paso": "Step",
+    "Escribir por WhatsApp al 986 385 044": "Message us on WhatsApp at 986 385 044",
+    "Mapa: desde la Estación Colmena, cruza la Av. Nicolás de Piérola, pasa el Jurado Nacional de Elecciones y sigue por Jr. Lampa hasta Fotocopiadoras Grinser. La Plaza de la Democracia queda frente al Jurado.": "Map: from Colmena Station, cross Av. Nicolás de Piérola, walk past the Jurado Nacional de Elecciones and continue along Jr. Lampa to Fotocopiadoras Grinser. Plaza de la Democracia is opposite the Jurado.",
+    "Mapa: Fotocopiadoras Grinser está en la Av. Bolivia, entre la Av. Garcilaso de la Vega y el Jr. Jacinto López. Enfrente están Oechsle Centro Cívico y Reniec Centro Cívico; al otro lado del Jr. Jacinto López, el C.C. Centro Lima.": "Map: Fotocopiadoras Grinser is on Av. Bolivia, between Av. Garcilaso de la Vega and Jr. Jacinto López. Oechsle Centro Cívico and Reniec Centro Cívico are opposite; across Jr. Jacinto López is C.C. Centro Lima.",
+    "Empresa y tiendas": "Company and stores",
+    "Servicio técnico de fotocopiadoras e impresoras en Lima": "Copier and printer technical service in Lima",
+    "Repuestos e insumos para fotocopiadoras en Lima": "Copier spare parts and supplies in Lima",
+    "Impresora de producción digital rodeada de impresiones a color: revistas, afiches y folletos": "Digital production printer surrounded by color prints: magazines, posters and brochures",
+    "Persona sosteniendo un gran juego de documentos mientras programa copias en una fotocopiadora": "Person holding a large stack of documents while setting up copies on a copier",
+    "Mano presionando el panel de un escáner de documentos": "Hand pressing the panel of a document scanner",
+    "Copia Express: impresiones, copias y escaneo en Lima": "Copia Express: printing, copies and scanning in Lima",
+    "Aprende a usar tu equipo": "Learn to use your equipment",
+    "Videos y guías paso a paso según tu tipo de cuenta. Cada cuenta ve solo el foro que le corresponde.": "Step-by-step videos and guides for your account type. Each account sees only its own forum.",
+    "Inicia sesión para ver tu foro": "Sign in to see your forum",
+    "Cada cuenta ve las guías y videos de su tipo: clientes, técnicos o distribuidores.": "Each account sees the guides and videos for its type: customers, technicians or distributors.",
+    "Iniciar sesión o crear cuenta": "Sign in or create an account",
+    "Conforme a lo establecido en el Código de Protección y Defensa del Consumidor, este establecimiento cuenta con un Libro de Reclamaciones virtual a tu disposición.": "As required by the Consumer Protection and Defense Code, this business has a virtual Complaints Book available to you.",
+    "Proveedor:": "Supplier:",
+    "Dirección:": "Address:",
+    "La fecha y el número de hoja se asignan al enviarla.": "The date and sheet number are assigned when you submit it.",
+    "1. Consumidor que reclama": "1. Consumer filing the claim",
+    "Tipo de documento": "Document type",
+    "Carnet de extranjería": "Foreigner ID card",
+    "Pasaporte": "Passport",
+    "Número de documento": "Document number",
+    "Domicilio": "Home address",
+    "Soy menor de edad": "I am under 18",
+    "Nombre del padre, madre o apoderado": "Name of parent or guardian",
+    "Documento del padre, madre o apoderado": "ID of parent or guardian",
+    "2. Bien contratado": "2. Product or service purchased",
+    "Tipo de bien": "Type",
+    "Servicio": "Service",
+    "Monto reclamado en S/ (opcional)": "Amount claimed in S/ (optional)",
+    "Número de pedido o comprobante (opcional)": "Order or receipt number (optional)",
+    "Descripción del producto o servicio": "Description of the product or service",
+    "3. Detalle de la reclamación": "3. Claim details",
+    "Reclamo:": "Claim:",
+    "disconformidad relacionada con los productos o servicios.": "dissatisfaction related to the products or services.",
+    "Queja:": "Complaint:",
+    "disconformidad no relacionada con los productos o servicios, o malestar o descontento respecto a la atención al público.": "dissatisfaction not related to the products or services, or discontent with customer service.",
+    "Detalle del reclamo o queja": "Details of the claim or complaint",
+    "Pedido: ¿qué solicitas?": "Request: what are you asking for?",
+    "No llenar": "Do not fill in",
+    "La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el INDECOPI.": "Filing a claim does not prevent you from using other dispute resolution channels, nor is it a prerequisite for filing a complaint with INDECOPI.",
+    "El proveedor debe dar respuesta al reclamo o queja en un plazo no mayor a quince (15) días hábiles, el cual es improrrogable.": "The supplier must respond to the claim or complaint within fifteen (15) business days, a period that cannot be extended.",
+    "Declaro que los datos consignados son verdaderos y acepto que se usen para atender esta hoja de reclamación.": "I declare that the information provided is true and agree to its use to handle this claim sheet.",
+    "Enviar hoja de reclamación": "Submit claim sheet",
+    "Solo números y espacios": "Numbers and spaces only",
+    "Última actualización: 18 de diciembre de 2026": "Last updated: December 18, 2026",
+    "Estas condiciones se aplican a las compras hechas en grinsersac.com. Al confirmar un pedido, las aceptas.": "These terms apply to purchases made on grinsersac.com. By confirming an order, you accept them.",
+    "1. Quiénes somos": "1. Who we are",
+    "La tienda es operada por": "The store is operated by",
+    "(nombre comercial: Fotocopiadoras Grinser), con RUC 20601873223 y domicilio en Jr. Lampa 960, Interior 105, Cercado de Lima, Lima, Perú. Vendemos fotocopiadoras, plotters, tóner y recargas, repuestos, papel y accesorios, y brindamos servicio técnico.": "(trade name: Fotocopiadoras Grinser), RUC 20601873223, located at Jr. Lampa 960, Interior 105, Cercado de Lima, Lima, Peru. We sell copiers, plotters, toner and refills, spare parts, paper and accessories, and provide technical service.",
+    "2. Cuenta y pedidos": "2. Account and orders",
+    "Para comprar en línea debes iniciar sesión y dar datos verdaderos y completos. Cuida tu contraseña y no la compartas.": "To buy online you must sign in and provide true and complete information. Keep your password safe and do not share it.",
+    "Si eres menor de edad, la compra debe hacerla tu padre, madre o apoderado.": "If you are under 18, the purchase must be made by your parent or guardian.",
+    "Los pedidos están sujetos a stock. Si un producto no estuviera disponible después de tu pago, te avisaremos para que elijas entre otro producto o la devolución total del dinero.": "Orders are subject to stock. If a product is unavailable after your payment, we will let you know so you can choose another product or a full refund.",
+    "3. Precios": "3. Prices",
+    "Los precios están en soles (S/) e incluyen IGV. El total, con descuentos y recargos, se muestra antes de confirmar el pedido. Las ofertas valen mientras se muestren en la tienda o hasta agotar stock.": "Prices are in soles (S/) and include IGV (VAT). The total, with discounts and surcharges, is shown before you confirm the order. Offers are valid while shown in the store or while stock lasts.",
+    "4. Medios de pago": "4. Payment methods",
+    "Tarjeta de débito o crédito:": "Debit or credit card:",
+    "el pago se procesa con Culqi. Grinser no guarda los datos de tu tarjeta. Este medio tiene un recargo del 5 %, que verás detallado antes de pagar.": "payment is processed by Culqi. Grinser does not store your card details. This method has a 5% surcharge, shown in detail before you pay.",
+    "Billetera digital o transferencia bancaria:": "Digital wallet or bank transfer:",
+    "sin recargo. El pedido queda pendiente hasta que verifiquemos tu constancia de pago.": "no surcharge. The order stays pending until we verify your proof of payment.",
+    "Emitimos boleta o factura, según lo que elijas al comprar.": "We issue a receipt (boleta) or invoice (factura), as you choose at checkout.",
+    "5. Envíos y recojo": "5. Shipping and pickup",
+    "El envío es gratuito a Lima y provincias. El plazo depende de tu zona y te lo confirmamos al coordinar el pedido. También puedes recoger tu compra en nuestras": "Shipping is free to Lima and the provinces. Delivery time depends on your area and we confirm it when arranging the order. You can also pick up your purchase at our",
+    "tiendas de Lima": "Lima stores",
+    ". Al recibir el pedido, revisa el empaque y avísanos cuanto antes si notas algún daño.": ". When you receive the order, check the packaging and let us know as soon as possible if you notice any damage.",
+    "6. Garantía, cambios y devoluciones": "6. Warranty, exchanges and returns",
+    "La garantía de cada producto es la que se indica en su ficha, además de la que reconoce la ley. Los cambios y reembolsos se rigen por nuestra": "Each product's warranty is the one stated on its page, in addition to the one recognized by law. Exchanges and refunds are governed by our",
+    "Política de cambios y devoluciones": "Exchange and return policy",
+    "7. Datos personales": "7. Personal data",
+    "Usamos tu nombre, documento, teléfono, correo y dirección para gestionar tu cuenta, tus pedidos, los comprobantes, las entregas y tus reclamos. Solo los compartimos con quienes intervienen en esas tareas, como la pasarela de pago, el servicio de facturación electrónica, los proveedores que alojan la información y el transportista, o cuando la ley lo exige. Puedes pedir el acceso, la corrección o la eliminación de tus datos, u oponerte a su uso, escribiendo a": "We use your name, ID, phone, email and address to manage your account, orders, receipts, deliveries and claims. We share them only with those involved in these tasks, such as the payment gateway, the electronic invoicing service, the providers that host the information and the carrier, or when required by law. You can request access to, correction or deletion of your data, or object to its use, by writing to",
+    "8. Reclamos y ley aplicable": "8. Claims and applicable law",
+    "Puedes registrar un reclamo o una queja en nuestro": "You can file a claim or complaint in our",
+    ". Estas condiciones se rigen por las leyes del Perú y no limitan los derechos que te reconoce el Código de Protección y Defensa del Consumidor.": ". These terms are governed by the laws of Peru and do not limit your rights under the Consumer Protection and Defense Code.",
+    "9. Contacto": "9. Contact",
+    "Correo:": "Email:",
+    "Teléfono y WhatsApp:": "Phone and WhatsApp:",
+    "Dirección: Jr. Lampa 960, Interior 105, Cercado de Lima, Lima": "Address: Jr. Lampa 960, Interior 105, Cercado de Lima, Lima",
+    "1. Producto con falla, dañado o equivocado": "1. Defective, damaged or wrong product",
+    "Si el producto llegó dañado, no corresponde a tu pedido o tiene una falla de fábrica, escríbenos. Según el caso, puedes solicitar la reparación, el cambio o la devolución del dinero. Grinser asume el costo de recojo y de envío.": "If the product arrived damaged, does not match your order or has a manufacturing defect, write to us. Depending on the case, you can request a repair, an exchange or a refund. Grinser covers pickup and shipping costs.",
+    "Si puedes, avísanos dentro de los 7 días calendario de recibido el pedido para atenderte más rápido. Este aviso no reduce la garantía del producto ni los derechos que te da la ley.": "If possible, let us know within 7 calendar days of receiving the order so we can help you faster. This notice does not reduce the product warranty or your legal rights.",
+    "2. Cambio o devolución por decisión tuya": "2. Exchange or return by your choice",
+    "Tienes 7 días calendario desde que recibes el producto para pedir el cambio o la devolución, si cumple estas condiciones:": "You have 7 calendar days from receiving the product to request an exchange or return, if it meets these conditions:",
+    "Está sin uso, completo, con sus accesorios y en su empaque original.": "It is unused, complete, with its accessories and in its original packaging.",
+    "El tóner, las recargas y los demás consumibles conservan su sello y no se han abierto.": "Toner, refills and other consumables keep their seal and have not been opened.",
+    "Los repuestos no han sido instalados.": "Spare parts have not been installed.",
+    "Presentas la boleta, la factura o el número de pedido.": "You present the receipt, invoice or order number.",
+    "En este caso, el costo del envío de retorno lo asumes tú. Si el producto nuevo tiene otro precio, se paga o se devuelve la diferencia.": "In this case, you cover the return shipping cost. If the new product has a different price, the difference is paid or refunded.",
+    "3. Cómo solicitarlo": "3. How to request it",
+    "Escríbenos por WhatsApp al": "Message us on WhatsApp at",
+    "con tu número de pedido, el motivo y fotos del producto.": "with your order number, the reason and photos of the product.",
+    "Te indicaremos cómo entregarlo en tienda o enviarlo.": "We will tell you how to drop it off in store or ship it.",
+    "Revisaremos el producto y te confirmaremos el resultado.": "We will inspect the product and confirm the outcome.",
+    "4. Devolución del dinero": "4. Refunds",
+    "Una vez aprobada, gestionamos la devolución dentro de los 7 días hábiles siguientes. Si pagaste con tarjeta, se hace a la misma tarjeta a través de Culqi, y el banco puede tardar días adicionales en mostrarla. Si pagaste con billetera digital o transferencia, se hace a una cuenta a tu nombre.": "Once approved, we process the refund within the next 7 business days. If you paid by card, it goes back to the same card through Culqi, and the bank may take additional days to show it. If you paid by digital wallet or transfer, it goes to an account in your name.",
+    "Si la devolución se debe a una falla o a un error nuestro, te devolvemos todo lo pagado, incluido el recargo por tarjeta.": "If the return is due to a defect or our mistake, we refund everything you paid, including the card surcharge.",
+    "5. Cancelar un pedido": "5. Cancelling an order",
+    "Puedes cancelar tu pedido sin costo antes de que lo despachemos. Escríbenos por WhatsApp con tu número de pedido.": "You can cancel your order free of charge before we ship it. Message us on WhatsApp with your order number.",
+    "6. Si no estás conforme": "6. If you are not satisfied",
+    "Puedes registrar tu caso en el": "You can file your case in the",
+    ". También puedes consultar nuestros": ". You can also read our",
   };
   const reverseTranslations = Object.entries(translations).reduce((result, [spanish, english]) => {
     if (!result[english]) result[english] = spanish;
@@ -736,6 +906,26 @@
       if (lastUnitsMatch) return `Only ${lastUnitsMatch[1]} left!`;
       const storefrontMatch = text.match(/^Fachada de (.+)$/i);
       if (storefrontMatch) return `Storefront of ${translations[storefrontMatch[1]] || storefrontMatch[1]}`;
+      const siteTitleMatch = text.match(/^(.*)\s+\|\s+Grinser SAC$/);
+      if (siteTitleMatch) return `${translateValue(siteTitleMatch[1])} | Grinser SAC`;
+      const productsMatch = text.match(/^(\d+)\s+productos?$/i);
+      if (productsMatch) return `${productsMatch[1]} product${productsMatch[1] === '1' ? '' : 's'}`;
+      const ofMatch = text.match(/^de (\d+)$/);
+      if (ofMatch) return `of ${ofMatch[1]}`;
+      const moreMatch = text.match(/^Ver más en (.+)$/);
+      if (moreMatch) return `See more in ${translateValue(moreMatch[1])}`;
+      const photosMatch = text.match(/^Fotos de (.+)$/);
+      if (photosMatch) return `Photos of ${photosMatch[1]}`;
+      const zoomMatch = text.match(/^Ampliar imagen de (.+)$/);
+      if (zoomMatch) return `Enlarge image of ${zoomMatch[1]}`;
+      const brandMatch = text.match(/^Marca: (.+)$/);
+      if (brandMatch) return `Brand: ${brandMatch[1]}`;
+      // «Fotocopiadoras · Ricoh»: se traduce cada parte.
+      if (text.includes(' · ')) {
+        const parts = text.split(' · ');
+        const done = parts.map((part) => translateValue(part));
+        if (done.some((part, i) => part !== parts[i])) return done.join(' · ');
+      }
       return text;
     }
     if (reverseTranslations[text]) return reverseTranslations[text];
@@ -761,6 +951,25 @@
     if (lastUnitsMatch) return `¡Últimas ${lastUnitsMatch[1]}!`;
     const storefrontMatch = text.match(/^Storefront of (.+)$/i);
     if (storefrontMatch) return `Fachada de ${reverseTranslations[storefrontMatch[1]] || storefrontMatch[1]}`;
+    const siteTitleMatch = text.match(/^(.*)\s+\|\s+Grinser SAC$/);
+    if (siteTitleMatch) return `${translateValue(siteTitleMatch[1])} | Grinser SAC`;
+    const productsMatch = text.match(/^(\d+)\s+products?$/i);
+    if (productsMatch) return `${productsMatch[1]} producto${productsMatch[1] === '1' ? '' : 's'}`;
+    const ofMatch = text.match(/^of (\d+)$/);
+    if (ofMatch) return `de ${ofMatch[1]}`;
+    const moreMatch = text.match(/^See more in (.+)$/);
+    if (moreMatch) return `Ver más en ${translateValue(moreMatch[1])}`;
+    const photosMatch = text.match(/^Photos of (.+)$/);
+    if (photosMatch) return `Fotos de ${photosMatch[1]}`;
+    const zoomMatch = text.match(/^Enlarge image of (.+)$/);
+    if (zoomMatch) return `Ampliar imagen de ${zoomMatch[1]}`;
+    const brandMatch = text.match(/^Brand: (.+)$/);
+    if (brandMatch) return `Marca: ${brandMatch[1]}`;
+    if (text.includes(' · ')) {
+      const parts = text.split(' · ');
+      const done = parts.map((part) => translateValue(part));
+      if (done.some((part, i) => part !== parts[i])) return done.join(' · ');
+    }
     return text;
   }
 

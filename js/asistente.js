@@ -22,6 +22,7 @@
   if (!Array.isArray(mensajes)) mensajes = [];
   const guardar = () => { try { sessionStorage.setItem(CLAVE, JSON.stringify(mensajes.slice(-30))); } catch {} };
   let ocupado = false;
+  const ingles = () => typeof GR.getLanguage === 'function' && GR.getLanguage() === 'en';
 
   // ── Interfaz ──
   const boton = document.createElement('button');
@@ -56,7 +57,10 @@
   const contenedor = document.querySelector('#wa');
   if (contenedor) contenedor.append(boton); // debajo del botón de WhatsApp, así su globo de saludo no lo tapa
   else { const solo = document.createElement('div'); solo.className = 'wa'; solo.append(boton); document.body.append(solo); }
-  document.body.append(panel);
+  const fondo = document.createElement('div');
+  fondo.className = 'ai-backdrop';
+  fondo.hidden = true;
+  document.body.append(fondo, panel);
   GR.paintIcons(panel);
 
   const log = panel.querySelector('.ai-log');
@@ -103,7 +107,7 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = s;
-        b.addEventListener('click', () => preguntar(s));
+        b.addEventListener('click', () => preguntar(b.textContent)); // ya traducida si la página está en inglés
         sugs.append(b);
       });
     }
@@ -176,7 +180,7 @@
       const res = await fetch(API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mensajes: mensajes.slice(-12), productos, pagina: document.title }),
+        body: JSON.stringify({ mensajes: mensajes.slice(-12), productos, pagina: document.title, idioma: ingles() ? 'en' : 'es' }),
       });
       if (!res.body) throw new Error('sin respuesta');
       const reader = res.body.getReader();
@@ -191,7 +195,9 @@
       }
       if (!respuesta.trim()) throw new Error('vacía');
     } catch {
-      respuesta = respuesta.trim() || 'No pude conectarme en este momento. Escríbenos por WhatsApp al 986 385 044 y te atendemos.';
+      respuesta = respuesta.trim() || (ingles()
+        ? "I couldn't connect right now. Message us on WhatsApp at 986 385 044 and we'll help you."
+        : 'No pude conectarme en este momento. Escríbenos por WhatsApp al 986 385 044 y te atendemos.');
       div.innerHTML = formato(respuesta);
     }
     div.classList.remove('ai-escribiendo');
@@ -213,7 +219,7 @@
     mic.addEventListener('click', () => {
       if (escuchando) { voz.stop(); return; }
       voz = new Reconocimiento();
-      voz.lang = 'es-PE';
+      voz.lang = ingles() ? 'en-US' : 'es-PE';
       voz.interimResults = true;
       voz.continuous = false;
       voz.maxAlternatives = 1;
@@ -246,6 +252,7 @@
     cargarBuscador();
     pintar();
     panel.hidden = false;
+    fondo.hidden = false;
     boton.setAttribute('aria-expanded', 'true');
     document.body.classList.add('ai-open');
     const burbujaWa = document.querySelector('#wa-bubble');
@@ -255,12 +262,14 @@
   function cerrar() {
     detenerVoz();
     panel.hidden = true;
+    fondo.hidden = true;
     boton.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('ai-open');
     boton.focus();
   }
   boton.addEventListener('click', () => (panel.hidden ? abrir() : cerrar()));
   panel.querySelector('.ai-close').addEventListener('click', cerrar);
+  fondo.addEventListener('click', cerrar);
   panel.querySelector('.ai-reset').addEventListener('click', () => { if (ocupado) return; mensajes = []; guardar(); pintar(); input.focus(); });
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
   form.addEventListener('submit', (e) => { e.preventDefault(); preguntar(input.value); });

@@ -37,7 +37,7 @@ Páginas útiles (enlázalas en formato Markdown, con la ruta tal cual):
 - Empresa y tiendas: /paginas_html/empresa
 
 Reglas:
-- Responde siempre en español, con frases cortas y amables (máximo unas 120 palabras). Usa listas cortas cuando ayuden.
+- Responde en español (o en inglés si el mensaje del sistema lo indica), con frases cortas y amables (máximo unas 120 palabras). Usa listas cortas cuando ayuden.
 - Precios y stock: usa SOLO los de la sección «Productos de la tienda» que viene en el mensaje del sistema. Si un producto no aparece ahí, no inventes precio, stock ni compatibilidad: invita a buscarlo en el catálogo o a consultar por WhatsApp.
 - Compatibilidad: cada producto de la lista trae sus «modelos compatibles» y especificaciones tal como están en su ficha. Úsalos para responder con seguridad (por ejemplo, qué tóner sirve para una copiadora). Ten en cuenta que en las fichas los modelos suelen venir abreviados: «IM C2000/2500» incluye IM C2000 e IM C2500. Solo si un producto dice «(no indicados en la ficha)», aclara que no está confirmado y sugiere WhatsApp.
 - Al mencionar un producto de la lista, enlaza su ficha con la ruta que trae, con su nombre, precio y stock.
@@ -62,18 +62,39 @@ const respuesta = (cuerpo, status = 200) => new Response(cuerpo, {
   status,
   headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
 });
-const AYUDA = 'Si lo prefieres, escríbenos por WhatsApp al 986 385 044 y te atendemos.';
+// Avisos fijos en los dos idiomas de la página.
+const AVISOS = {
+  es: {
+    ayuda: 'Si lo prefieres, escríbenos por WhatsApp al 986 385 044 y te atendemos.',
+    sinConfigurar: 'El asistente aún no está configurado.',
+    muchos: 'Estás enviando muchos mensajes seguidos. Espera un minuto, por favor.',
+    rechazo: 'No puedo ayudarte con eso por aquí.',
+    error: 'No pude responder en este momento.',
+    cortado: 'Se cortó la respuesta.',
+  },
+  en: {
+    ayuda: "If you prefer, message us on WhatsApp at 986 385 044 and we'll help you.",
+    sinConfigurar: 'The assistant is not set up yet.',
+    muchos: "You're sending a lot of messages in a row. Please wait a minute.",
+    rechazo: "I can't help with that here.",
+    error: "I couldn't answer right now.",
+    cortado: 'The answer was cut off.',
+  },
+};
 
 export async function onRequestPost({ request, env }) {
   const origen = request.headers.get('Origin') || '';
   if (!ORIGENES.some((re) => re.test(origen))) return respuesta('Origen no permitido.', 403);
-  if (!env.ANTHROPIC_API_KEY) return respuesta(`El asistente aún no está configurado. ${AYUDA}`, 503);
-  if (demasiadas(request.headers.get('CF-Connecting-IP') || 'local')) {
-    return respuesta(`Estás enviando muchos mensajes seguidos. Espera un minuto, por favor. ${AYUDA}`, 429);
-  }
 
   let datos;
   try { datos = await request.json(); } catch { return respuesta('Solicitud no válida.', 400); }
+  if (!datos || typeof datos !== 'object') return respuesta('Solicitud no válida.', 400);
+  const ingles = datos.idioma === 'en';
+  const A = AVISOS[ingles ? 'en' : 'es'];
+  const AYUDA = A.ayuda;
+
+  if (!env.ANTHROPIC_API_KEY) return respuesta(`${A.sinConfigurar} ${AYUDA}`, 503);
+  if (demasiadas(request.headers.get('CF-Connecting-IP') || 'local')) return respuesta(`${A.muchos} ${AYUDA}`, 429);
 
   const mensajes = (Array.isArray(datos.mensajes) ? datos.mensajes : [])
     .slice(-MAX_MENSAJES)
@@ -93,7 +114,7 @@ export async function onRequestPost({ request, env }) {
     p.ruta && /^\/paginas_html\/producto\?id=[\w%.-]+$/.test(p.ruta) ? `ficha ${p.ruta}` : '',
   ].filter(Boolean).join(' · ')).join('\n');
   const pagina = texto(datos.pagina, 120);
-  const contexto = `Página donde está el cliente: ${pagina || 'inicio'}.\nProductos de la tienda relacionados con la pregunta (datos reales, del catálogo en este momento):\n${productos || '(ninguno encontrado)'}`;
+  const contexto = `${ingles ? 'IMPORTANTE: el cliente tiene la página en inglés. Responde en inglés (los datos de productos están en español: tradúcelos al explicar, pero deja tal cual nombres de productos, modelos y rutas).\n' : ''}Página donde está el cliente: ${pagina || 'inicio'}.\nProductos de la tienda relacionados con la pregunta (datos reales, del catálogo en este momento):\n${productos || '(ninguno encontrado)'}`;
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1 });
   const modelo = env.ANTHROPIC_MODEL || DEFAULT_MODEL;
@@ -124,10 +145,10 @@ export async function onRequestPost({ request, env }) {
         }
       }
       const final = await claude.finalMessage();
-      if (final.stop_reason === 'refusal' || !escrito) await writer.write(encoder.encode(`No puedo ayudarte con eso por aquí. ${AYUDA}`));
+      if (final.stop_reason === 'refusal' || !escrito) await writer.write(encoder.encode(`${A.rechazo} ${AYUDA}`));
     } catch (error) {
       console.error('Claude', error instanceof Anthropic.APIError ? `${error.status} ${error.message}` : String(error));
-      await writer.write(encoder.encode(escrito ? `\n\nSe cortó la respuesta. ${AYUDA}` : `No pude responder en este momento. ${AYUDA}`));
+      await writer.write(encoder.encode(escrito ? `\n\n${A.cortado} ${AYUDA}` : `${A.error} ${AYUDA}`));
     } finally {
       await writer.close();
     }
