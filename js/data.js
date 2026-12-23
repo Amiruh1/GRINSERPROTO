@@ -15,6 +15,9 @@
     '¿Eres técnico o distribuidor? Postula y, al ser aceptado, verás precios especiales en todo el catálogo.': 'Are you a technician or distributor? Apply and, once accepted, you will see special prices across the catalog.',
     'Inicio': 'Home',
     'Ofertas': 'Offers',
+    'Anterior': 'Previous',
+    'Siguiente': 'Next',
+    'Páginas del catálogo': 'Catalog pages',
     'Empresa': 'Company',
     'Servicio Técnico': 'Technical Service',
     'Repuestos e Insumos': 'Parts and Supplies',
@@ -890,6 +893,10 @@
       if (translations[text]) return translations[text];
       const pageTitleMatch = text.match(/^(.*)\s+\|\s+Grinser$/);
       if (pageTitleMatch) return `${translateValue(pageTitleMatch[1])} | Grinser`;
+      const pagerMatch = text.match(/^Mostrando (\d+)–(\d+) de (\d+) productos$/);
+      if (pagerMatch) return `Showing ${pagerMatch[1]}–${pagerMatch[2]} of ${pagerMatch[3]} products`;
+      const pageMatch = text.match(/^Página (\d+)$/);
+      if (pageMatch) return `Page ${pageMatch[1]}`;
       const countMatch = text.match(/^(\d+)\s+(producto|productos)\s+encontrado(?:s)?$/i);
       if (countMatch) return `${countMatch[1]} product${countMatch[1] === '1' ? '' : 's'} found`;
       const quantityMatch = text.match(/^Subtotal\s+\((\d+)\s+(producto|productos)\)$/i);
@@ -935,6 +942,10 @@
     if (reverseTranslations[text]) return reverseTranslations[text];
     const pageTitleMatch = text.match(/^(.*)\s+\|\s+Grinser$/);
     if (pageTitleMatch) return `${translateValue(pageTitleMatch[1])} | Grinser`;
+    const pagerMatch = text.match(/^Showing (\d+)–(\d+) of (\d+) products$/);
+    if (pagerMatch) return `Mostrando ${pagerMatch[1]}–${pagerMatch[2]} de ${pagerMatch[3]} productos`;
+    const pageMatch = text.match(/^Page (\d+)$/);
+    if (pageMatch) return `Página ${pageMatch[1]}`;
     const countMatch = text.match(/^(\d+)\s+products?\s+found$/i);
     if (countMatch) return `${countMatch[1]} producto${countMatch[1] === '1' ? '' : 's'} encontrado${countMatch[1] === '1' ? '' : 's'}`;
     const quantityMatch = text.match(/^Subtotal\s+\((\d+)\s+products?\)$/i);

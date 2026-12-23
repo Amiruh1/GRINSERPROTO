@@ -6,11 +6,16 @@
   const $ = (s) => document.querySelector(s);
   const MAX_SPEC_FACETS = 6;
   const SHOW_OPTIONS = 6;
+  const POR_PAGINA = 22;
 
   const state = {
     q: '', cat: 'todas', ofertas: false, stock: false, min: '', max: '', sort: 'recientes',
-    tipos: new Set(), marcas: new Set(), specs: {}, open: new Set(['tipo']), expanded: new Set(['tipo']),
+    tipos: new Set(), marcas: new Set(), specs: {}, open: new Set(['tipo']), expanded: new Set(['tipo']), page: 1,
   };
+  // Si cambian la búsqueda, los filtros o el orden, se vuelve a la página 1 (al llegar el catálogo, no).
+  let ultimaClave = null;
+  const claveFiltros = () => JSON.stringify([state.q.trim(), state.cat, state.ofertas, state.stock, state.min, state.max, state.sort,
+    [...state.tipos], [...state.marcas], Object.entries(state.specs).map(([k, v]) => [k, [...v]])]);
 
   const norm = (text) => String(text || '').toLocaleLowerCase('es').normalize('NFD').replace(/[̀-ͯ]/g, '');
   const visibleProducts = () => GR.getProducts().filter((product) => product.activo !== false);
@@ -192,13 +197,46 @@
   let chipActions = [];
 
   // Repuestos agrupados bajo el título de su tipo (dentro de cada grupo se respeta el orden elegido).
-  function repuestosPorTipo(list) {
-    const grupos = list.reduce((map, product) => {
+  // Repuestos: primero se ordenan por tipo (tóner, cilindro…) y luego se pagina, así cada página sigue agrupada.
+  const ordenarPorTipo = (list) => list
+    .map((product, i) => ({ product, i, orden: ordenTipo(GR.tipoRepuesto(product)) }))
+    .sort((a, b) => a.orden - b.orden || a.i - b.i)
+    .map((x) => x.product);
+  function repuestosPorTipo(pagina, todos) {
+    const totales = new Map();
+    todos.forEach((product) => { const tipo = GR.tipoRepuesto(product); totales.set(tipo, (totales.get(tipo) || 0) + 1); });
+    const grupos = pagina.reduce((map, product) => {
       const tipo = GR.tipoRepuesto(product);
       return map.set(tipo, [...(map.get(tipo) || []), product]);
     }, new Map());
-    return [...grupos].sort(([a], [b]) => ordenTipo(a) - ordenTipo(b)).map(([tipo, items]) =>
-      `<h2 class="tipo-title">${GR.esc(tipo)} <span>${items.length}</span></h2>${items.map(GR.productCard).join('')}`).join('');
+    return [...grupos].map(([tipo, items]) =>
+      `<h2 class="tipo-title">${GR.esc(tipo)} <span>${totales.get(tipo)}</span></h2>${items.map(GR.productCard).join('')}`).join('');
+  }
+
+  // «Anterior 1 … 4 5 6 … 27 Siguiente»
+  function renderPager(total, paginas) {
+    const pager = $('#shop-pager');
+    if (!pager) return;
+    if (paginas <= 1) { pager.hidden = true; pager.innerHTML = ''; return; }
+    const p = state.page;
+    const numeros = [...new Set([1, p - 1, p, p + 1, paginas].filter((n) => n >= 1 && n <= paginas))].sort((a, b) => a - b);
+    const botones = [];
+    numeros.forEach((n, i) => {
+      if (i && n - numeros[i - 1] > 1) botones.push('<span class="pager-gap" aria-hidden="true">…</span>');
+      botones.push(n === p
+        ? `<span class="pager-num is-current" aria-current="page">${n}</span>`
+        : `<button type="button" class="pager-num" data-page="${n}" aria-label="Página ${n}">${n}</button>`);
+    });
+    const desde = (p - 1) * POR_PAGINA + 1;
+    const hasta = Math.min(p * POR_PAGINA, total);
+    pager.hidden = false;
+    pager.innerHTML = `
+      <p class="pager-info">Mostrando ${desde}–${hasta} de ${total} productos</p>
+      <div class="pager-nav">
+        <button type="button" class="pager-step" data-page="${p - 1}" ${p === 1 ? 'disabled' : ''}>${GR.icon('chevron-left', 16)}<span>Anterior</span></button>
+        ${botones.join('')}
+        <button type="button" class="pager-step" data-page="${p + 1}" ${p === paginas ? 'disabled' : ''}><span>Siguiente</span>${GR.icon('chevron-right', 16)}</button>
+      </div>`;
   }
 
   function renderResults() {
@@ -212,7 +250,15 @@
     document.title = `${title} | Grinser`;
     GR.setPageMeta({ path: `/paginas_html/productos${category ? `?categoria=${encodeURIComponent(category.id)}` : ''}` });
     $('#shop-count').textContent = `${list.length} producto${list.length === 1 ? '' : 's'} encontrado${list.length === 1 ? '' : 's'}`;
-    $('#shop-grid').innerHTML = list.length ? (state.cat === 'repuestos' ? repuestosPorTipo(list) : list.map(GR.productCard).join('')) : `
+    const clave = claveFiltros();
+    if (ultimaClave !== null && clave !== ultimaClave) state.page = 1;
+    ultimaClave = clave;
+    const ordenada = state.cat === 'repuestos' ? ordenarPorTipo(list) : list;
+    const paginas = Math.max(1, Math.ceil(ordenada.length / POR_PAGINA));
+    state.page = Math.min(Math.max(1, state.page), paginas);
+    const pagina = ordenada.slice((state.page - 1) * POR_PAGINA, state.page * POR_PAGINA);
+    renderPager(ordenada.length, paginas);
+    $('#shop-grid').innerHTML = list.length ? (state.cat === 'repuestos' ? repuestosPorTipo(pagina, ordenada) : pagina.map(GR.productCard).join('')) : `
       <div class="empty">${GR.icon('search', 34)}<p>No encontramos productos con esos filtros.</p>
         <button type="button" class="btn" data-clear-all>Quitar filtros</button></div>`;
   }
@@ -223,6 +269,7 @@
     else if (state.ofertas) params.set('categoria', 'ofertas');
     if (state.cat === 'repuestos') state.tipos.forEach((t) => params.append('tipo', t));
     if (state.q.trim()) params.set('q', state.q.trim());
+    if (state.page > 1) params.set('pagina', state.page);
     const query = params.toString();
     history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
   }
@@ -250,6 +297,7 @@
     else if (requested) state.cat = requested;
     params.getAll('tipo').forEach((t) => state.tipos.add(t));
     state.q = params.get('q') || '';
+    state.page = Math.max(1, parseInt(params.get('pagina'), 10) || 1);
     $('#sf-q').value = state.q;
     if (state.cat !== 'todas') state.open.add('cat');
     const headerSearch = document.querySelector('#site-header #q');
@@ -260,7 +308,17 @@
       clearTimeout(timer);
       timer = setTimeout(() => { state.q = $('#sf-q').value; render(); }, 180);
     });
-    $('#shop-sort').addEventListener('change', (e) => { state.sort = e.target.value; renderResults(); });
+    $('#shop-sort').addEventListener('change', (e) => { state.sort = e.target.value; renderResults(); syncUrl(); });
+    $('#shop-pager')?.addEventListener('click', (e) => {
+      const boton = e.target.closest('[data-page]');
+      if (!boton || boton.disabled) return;
+      state.page = Number(boton.dataset.page);
+      renderResults();
+      syncUrl();
+      // Sube al inicio de la lista para empezar a ver la página nueva desde arriba.
+      const top = $('#shop-title').getBoundingClientRect().top + window.scrollY - 140;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
     $('#sf-toggle').addEventListener('click', () => {
       const open = !document.querySelector('.shop-filters').classList.contains('open');
       document.querySelector('.shop-filters').classList.toggle('open', open);

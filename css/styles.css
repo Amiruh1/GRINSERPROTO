@@ -1074,6 +1074,20 @@ body:is(.no-scroll, .ai-open) :is(.ai-panel, .auth-overlay, .drawer, .toast) :is
 .products-search input:focus { border-color: var(--blue); outline: 3px solid rgba(33,95,154,.12); }
 .products-note { margin: 24px 0 0; color: var(--muted); font-size: 14px; }
 .products-note a { color: var(--blue); font-weight: 600; }
+/* Paginación del catálogo (22 productos por página) */
+.pager { display: grid; justify-items: center; gap: 12px; margin: 28px 0 0; }
+.pager-info { margin: 0; color: var(--muted); font-size: 14px; }
+.pager-nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.pager-num, .pager-step { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 42px; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.pager-num:hover, .pager-step:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+.pager-num:focus-visible, .pager-step:focus-visible { outline: 3px solid rgba(33, 95, 154, .35); outline-offset: 2px; }
+.pager-num.is-current { border-color: var(--blue); background: var(--blue); color: #fff; cursor: default; }
+.pager-step:disabled { opacity: .45; cursor: not-allowed; }
+.pager-gap { min-width: 20px; text-align: center; color: var(--muted); }
+@media (max-width: 560px) {
+  .pager-step span { display: none; }
+  .pager-num, .pager-step { min-width: 38px; height: 38px; padding: 0 8px; }
+}
 .home-explore { padding-top: 0; padding-bottom: 58px; }
 .home-feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .home-feature-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 258px; padding: 23px; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: var(--shadow); transition: transform .2s, box-shadow .2s, border-color .2s; }
