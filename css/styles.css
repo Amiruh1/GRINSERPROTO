@@ -2308,6 +2308,7 @@ textarea.pm-input { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .legal { max-width: 860px; padding-top: 40px; padding-bottom: 48px; line-height: 1.7; }
 .legal h1 { margin: 0 0 8px; color: var(--navy); font-size: clamp(28px, 4vw, 40px); }
 .legal h2 { margin: 32px 0 8px; color: var(--navy); font-size: 20px; }
+.legal h3 { margin: 20px 0 6px; color: var(--navy); font-size: 16px; }
 .legal a:not(.btn) { color: var(--blue); }
 .legal li { margin-bottom: 6px; }
 .legal fieldset { min-width: 0; margin: 24px 0 0; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }

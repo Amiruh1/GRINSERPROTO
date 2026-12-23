@@ -48,7 +48,7 @@ Para cada versión nueva en Play, sube `versionCode` (1, 2, 3…) y `versionName
    - Descripción corta (80 caracteres) y completa.
 6. Contenido de la app:
    - **Política de privacidad**: https://grinsersac.com/paginas_html/terminos-condiciones (sección 7, Datos personales).
-   - **Eliminación de cuenta**: como la app permite crear cuentas, Play pide un enlace web donde se explique cómo pedir que se borre la cuenta; hoy es el correo ventas@grinsersac.com de la sección 7.
+   - **Eliminación de cuenta**: https://grinsersac.com/paginas_html/terminos-condiciones#eliminar-cuenta
    - **Seguridad de los datos**: se recogen nombre, correo, teléfono, documento y dirección (para cuentas, pedidos y comprobantes); los pagos con tarjeta los procesa Culqi; los mensajes del asistente virtual se envían a Anthropic (Claude) para responder; los datos viajan cifrados (HTTPS).
    - Clasificación de contenido (cuestionario), público objetivo (mayores de 18), sin anuncios.
 7. **Pruebas → Prueba interna** (o cerrada): sube `app-release.aab`, agrega los correos de los testers, revisa y publica. Después, **Producción**.
