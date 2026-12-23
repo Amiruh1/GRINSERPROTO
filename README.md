@@ -20,6 +20,8 @@ js/site-shell.js  Cabecera y pie compartidos por Empresa, Servicio Técnico y Pr
 js/whatsapp-widget.js  Botón flotante de WhatsApp compartido por todas las páginas
 js/admin.js       Panel de empresa
 img/              Logo (con fondo azul y versión transparente para el pie de página)
+manifest.webmanifest, sw.js, offline.html, .well-known/  App instalable (PWA) y enlace con la app de Android
+android/          App de Google Play (Trusted Web Activity); ver android/LEEME.md
 ```
 
 Para cambiar el número de WhatsApp, el teléfono, el correo o la dirección, edita `GR.EMPRESA` en `js/data.js`.
@@ -38,6 +40,20 @@ Culqi es el método «Tarjeta de débito o crédito» (va al final de la lista d
 4. Prueba con las tarjetas de prueba de Culqi, por ejemplo Visa `4111 1111 1111 1111`, vencimiento `09/30`, CVV `123`, o Yape con el celular `900 000 001` y cualquier código de 6 dígitos.
 
 Las llaves de prueba y producción no se mezclan: con `sk_test_` solo se cobran tokens de prueba. Para cobrar de verdad, cambia ambas llaves a `pk_live_` y `sk_live_`.
+
+## Asistente virtual (Claude, de Anthropic)
+
+El botón «Pregúntame», debajo del de WhatsApp, abre un chat con IA (`js/asistente.js`). La página no habla con Anthropic directamente: envía la pregunta a `/api/asistente` (`functions/api/asistente.js`, una función de Cloudflare Pages que usa el SDK oficial `@anthropic-ai/sdk`), que guarda la llave y llama a Claude. Así la llave nunca queda en la página ni en el repositorio público.
+
+1. Crea una llave en https://platform.claude.com (Settings → API keys) y, en **Limits**, pon un tope de gasto mensual.
+2. Guárdala en Cloudflare (una sola vez): `npx wrangler pages secret put ANTHROPIC_API_KEY --project-name grinserproto`.
+3. Modelo: por defecto `claude-haiku-5-5` (rápido y barato: unos 0.50 USD cada 1 000 mensajes). Si hace falta más precisión, `npx wrangler pages secret put ANTHROPIC_MODEL --project-name grinserproto` con `claude-sonnet-5-5`.
+4. Publica: el proyecto de Cloudflare (`grinserproto`) está conectado a GitHub y se despliega solo con cada push a `main`; la carpeta `functions/` se sube junto con el sitio. El secreto se aplica desde el siguiente despliegue.
+
+- Lo que sabe de Grinser (servicios, tiendas, pagos, reglas) está en `INSTRUCCIONES`, dentro de `functions/api/asistente.js`.
+- Precios y stock: en las páginas que cargan `js/busqueda-productos.js` (inicio y Productos), el navegador busca en el catálogo los productos que coinciden con la pregunta y los envía con su precio y stock reales. En las demás páginas, el asistente invita a ver el catálogo o a escribir por WhatsApp.
+- Voz: el micrófono usa el reconocimiento de voz del navegador (Chrome, Edge, Safari y la app de Android) y escribe lo dicho en la caja de texto. Firefox no lo tiene: ahí el botón no aparece. `_headers` permite el micrófono solo para el propio sitio (`microphone=(self)`).
+- Límites contra abuso: solo responde a grinsersac.com, unos 12 mensajes por minuto por persona, mensajes de hasta 1000 caracteres y respuestas cortas.
 
 ## Cuentas
 

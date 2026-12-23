@@ -3,3 +3,4 @@ dist/
 node_modules/
 # Lista con precios de técnico: el repositorio es público, no subir.
 datos-privados/
+.dev.vars

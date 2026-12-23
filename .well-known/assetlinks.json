@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.grinsersac.app",
+      "sha256_cert_fingerprints": [
+        "2A:85:E6:E5:22:31:96:40:DD:31:A2:EA:DB:15:55:E3:51:3E:11:A2:4B:60:88:A9:C1:40:FB:A5:9A:8A:E2:BD"
+      ]
+    }
+  }
+]

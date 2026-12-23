@@ -1,0 +1,69 @@
+{
+  "packageId": "com.grinsersac.app",
+  "host": "grinsersac.com",
+  "name": "Grinser – Fotocopiadoras, repuestos y servicio técnico",
+  "launcherName": "Grinser",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#215F9A",
+  "themeColorDark": "#16467A",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#00000000",
+  "navigationDividerColorDark": "#00000000",
+  "backgroundColor": "#FFFFFF",
+  "enableNotifications": false,
+  "startUrl": "/?utm_source=app",
+  "iconUrl": "https://grinsersac.com/img/app/icon-512.png",
+  "maskableIconUrl": "https://grinsersac.com/img/app/maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "../datos-privados/android/grinser-upload.jks",
+    "alias": "grinser"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Productos",
+      "shortName": "Productos",
+      "url": "/paginas_html/productos",
+      "chosenIconUrl": "https://grinsersac.com/img/app/icon-192.png"
+    },
+    {
+      "name": "Carrito",
+      "shortName": "Carrito",
+      "url": "/paginas_html/carrito",
+      "chosenIconUrl": "https://grinsersac.com/img/app/icon-192.png"
+    },
+    {
+      "name": "Servicio técnico",
+      "shortName": "Servicio",
+      "url": "/paginas_html/servicio-tecnico",
+      "chosenIconUrl": "https://grinsersac.com/img/app/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://grinsersac.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://grinsersac.com/",
+  "minSdkVersion": 24,
+  "fingerprints": [
+    {
+      "name": "upload",
+      "value": "2A:85:E6:E5:22:31:96:40:DD:31:A2:EA:DB:15:55:E3:51:3E:11:A2:4B:60:88:A9:C1:40:FB:A5:9A:8A:E2:BD"
+    }
+  ],
+  "additionalTrustedOrigins": [
+    "www.grinsersac.com"
+  ],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

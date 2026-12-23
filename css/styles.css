@@ -399,6 +399,51 @@ body.no-scroll .wa { display: none; }
 .wa-bubble { position: relative; max-width: 260px; padding: 14px 34px 14px 16px; border-radius: 16px 16px 4px 16px; background: #fff; box-shadow: 0 16px 36px rgba(15, 44, 76, .2); font-size: 14px; animation: wa-pop .35s cubic-bezier(.2, .9, .3, 1.3); }
 .wa-bubble p { margin: 4px 0 0; color: var(--muted); }
 .wa-bubble-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--bg); color: var(--muted); }
+
+/* Asistente virtual (js/asistente.js): botón encima del de WhatsApp y ventana de chat. */
+.ai-btn { position: relative; display: flex; align-items: center; gap: 12px; padding: 7px 22px 7px 7px; border: 0; border-radius: 99px; background: linear-gradient(135deg, var(--cyan), var(--blue) 50%, var(--indigo)); color: #fff; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 12px 30px rgba(33, 95, 154, .42); transition: transform .2s, box-shadow .2s; }
+.ai-btn:hover { transform: translateY(-3px); box-shadow: 0 18px 38px rgba(33, 95, 154, .5); }
+.ai-ic { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, .18); }
+.ai-copy { display: flex; flex-direction: column; line-height: 1.15; }
+.ai-copy small { opacity: .9; font-size: 12px; }
+.ai-copy b { font-size: 16px; }
+body.ai-open .ai-btn { background: var(--navy); }
+.ai-panel { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 46; display: flex; flex-direction: column; width: min(390px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 40px)); border-radius: 20px; background: var(--card); box-shadow: 0 24px 60px rgba(15, 44, 76, .3); overflow: hidden; animation: wa-pop .3s cubic-bezier(.2, .9, .3, 1.2); }
+.ai-panel[hidden] { display: none; }
+body.no-scroll .ai-panel { display: none; }
+.ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; background: linear-gradient(135deg, var(--blue), var(--indigo)); color: #fff; }
+.ai-head div { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.ai-head b { font-size: 15px; }
+.ai-head small { font-size: 12px; opacity: .85; }
+.ai-avatar { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; background: rgba(255, 255, 255, .18); }
+.ai-avatar svg { width: 22px; height: 22px; }
+.ai-head button { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .15); color: #fff; font-size: 18px; cursor: pointer; }
+.ai-head button:hover { background: rgba(255, 255, 255, .28); }
+.ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; background: var(--bg); overscroll-behavior: contain; }
+.ai-msg { max-width: 86%; padding: 10px 13px; border-radius: 16px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ai-asistente { align-self: flex-start; border-bottom-left-radius: 4px; background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(15, 44, 76, .06); }
+.ai-usuario { align-self: flex-end; border-bottom-right-radius: 4px; background: var(--blue); color: #fff; }
+.ai-msg a { color: var(--blue); font-weight: 600; }
+.ai-li { display: block; position: relative; padding-left: 14px; }
+.ai-li::before { content: '•'; position: absolute; left: 2px; color: var(--blue); }
+.ai-escribiendo::after { content: ''; display: inline-block; width: 36px; height: 10px; background: radial-gradient(circle, var(--muted) 40%, transparent 45%) 0 50% / 12px 10px repeat-x; animation: ai-dots 1s steps(4) infinite; }
+@keyframes ai-dots { from { width: 0; } to { width: 48px; } }
+.ai-sugs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px; background: var(--bg); }
+.ai-sugs:not(:empty) { padding-bottom: 12px; }
+.ai-sugs button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 99px; background: #fff; color: var(--blue); font: inherit; font-size: 13px; cursor: pointer; }
+.ai-sugs button:hover { border-color: var(--blue); }
+.ai-form { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.ai-input { flex: 1; min-height: 40px; max-height: 120px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 20px; font: inherit; font-size: 15px; line-height: 1.4; resize: none; outline: none; overflow-y: hidden; }
+.ai-input:focus { border-color: var(--blue); }
+.ai-mic, .ai-send { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; cursor: pointer; }
+.ai-mic[hidden] { display: none; }
+.ai-mic { background: var(--soft); color: var(--blue); }
+.ai-mic.on { background: var(--danger); color: #fff; animation: ai-rec 1.2s ease-out infinite; }
+@keyframes ai-rec { 0% { box-shadow: 0 0 0 0 rgba(198, 40, 57, .5); } 100% { box-shadow: 0 0 0 12px rgba(198, 40, 57, 0); } }
+.ai-send { background: var(--blue); color: #fff; }
+.ai-send:disabled { opacity: .5; cursor: default; }
+.ai-note { margin: 0; padding: 0 12px 10px; font-size: 11px; color: var(--muted); text-align: center; }
+.ai-note a { color: var(--wa-dark); font-weight: 600; }
 @keyframes wa-pop { from { opacity: 0; transform: translateY(10px) scale(.95); } }
 
 /* ── Carrito ───────────────────────────────────────────────────────────── */
@@ -895,6 +940,11 @@ body.no-scroll .wa-btn::before { animation-play-state: paused; }
   .footer-bottom { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 
   .wa { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .ai-btn { padding: 6px; }
+  .ai-copy { display: none; }
+  .ai-ic { width: 52px; height: 52px; }
+  .ai-panel { right: 0; bottom: 0; width: 100vw; height: min(100dvh, 640px); border-radius: 20px 20px 0 0; }
+  body.ai-open .wa { display: none; }
   .wa-btn { padding: 6px; }
   .wa-copy { display: none; }
   .wa-ic { width: 52px; height: 52px; }
