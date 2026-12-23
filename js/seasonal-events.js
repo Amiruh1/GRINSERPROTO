@@ -5,6 +5,8 @@
   let seasonalFrame = 0;
   let seasonalResizeObserver = null;
   let seasonalEventId = null;
+  // Con el login, el carrito o el asistente abiertos, la decoración se queda quieta: así la ventana abre fluida.
+  const ventanaAbierta = () => document.body.classList.contains('no-scroll') || document.body.classList.contains('ai-open');
 
   function stopSeasonalAnimation() {
     if (seasonalFrame) cancelAnimationFrame(seasonalFrame);
@@ -71,6 +73,7 @@
       drift: (Math.random() - .5) * .8,
     }));
     const animate = () => {
+      if (ventanaAbierta()) { seasonalFrame = requestAnimationFrame(animate); return; }
       context.clearRect(0, 0, width, height);
       flakes.forEach((flake) => {
         flake.y += flake.speed;
@@ -272,7 +275,7 @@
       frame = requestAnimationFrame(animate);
       const elapsed = last ? Math.min((now - last) / 1000, .05) : 0;
       last = now;
-      if (decor.getBoundingClientRect().bottom < 0) return;
+      if (ventanaAbierta() || decor.getBoundingClientRect().bottom < 0) return;
       bursts.forEach((burst, slot) => {
         burst.age += elapsed;
         if (burst.age >= burst.duration) { ignite(burst, slot); burst.age = 0; }

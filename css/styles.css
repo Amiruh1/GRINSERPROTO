@@ -411,10 +411,10 @@ body.no-scroll .wa { display: none; }
 .ai-copy small { opacity: .9; font-size: 12px; }
 .ai-copy b { font-size: 16px; }
 body.ai-open .ai-btn { background: var(--navy); }
-.ai-backdrop { position: fixed; inset: 0; z-index: 46; background: rgba(8, 20, 40, .62); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: af-fade .15s ease-out; }
+.ai-backdrop { position: fixed; inset: 0; z-index: 46; background: rgba(8, 20, 40, .7); }
 .ai-backdrop[hidden] { display: none; }
 body.no-scroll .ai-backdrop { display: none; }
-.ai-panel { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 47; display: flex; flex-direction: column; width: min(390px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 40px)); border-radius: 20px; background: var(--card); box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .12); overflow: hidden; animation: wa-pop .3s cubic-bezier(.2, .9, .3, 1.2); }
+.ai-panel { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 47; display: flex; flex-direction: column; width: min(390px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 40px)); border-radius: 20px; background: var(--card); box-shadow: 0 30px 80px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .12); overflow: hidden; }
 .ai-panel[hidden] { display: none; }
 body.no-scroll .ai-panel { display: none; }
 .ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 14px; background: linear-gradient(135deg, var(--blue), var(--indigo)); color: #fff; }
@@ -494,13 +494,13 @@ body.no-scroll .ai-panel { display: none; }
 
 /* ── Ventana de inicio de sesión ───────────────────────────────────────── */
 /* Sin backdrop-filter: desenfocar toda la página (con animaciones detrás) en cada cuadro la volvía lenta. */
-.auth-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 20, 40, .74); animation: af-fade .15s ease-out; }
+.auth-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8, 20, 40, .74); }
 @keyframes af-fade { from { opacity: 0; } }
-.auth-modal { position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); animation: af-pop .18s ease-out; }
+.auth-modal { position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); width: min(900px, 100%); max-height: calc(100vh - 32px); overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
 @keyframes af-pop { from { opacity: 0; transform: translateY(8px); } }
 /* Con una ventana abierta, las animaciones de la página (que quedan tapadas) se pausan. */
-body.no-scroll :is(.spark, .bubble, .gd-ring, .gd-bubble, .mp-route, .mp-pulse, .xl-lit),
-body.no-scroll .wa-btn::before { animation-play-state: paused; }
+body:is(.no-scroll, .ai-open) :is(*, *::before, *::after) { animation-play-state: paused !important; }
+body:is(.no-scroll, .ai-open) :is(.ai-panel, .auth-overlay, .drawer, .toast) :is(*, *::before, *::after) { animation-play-state: running !important; }
 
 /* Panel izquierdo: el mismo azul del fondo del logo, para que se funda con él. */
 .auth-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 30px 26px 34px; overflow: hidden; color: #fff;
