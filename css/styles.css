@@ -2559,3 +2559,21 @@ a.pc-add { display: inline-flex; align-items: center; justify-content: center; g
   .bill-lines.tabla-tarjetas td:first-child { min-width: 0; }
   .bill-lines.tabla-tarjetas [data-line-total] { padding-top: 0; }
 }
+
+/* ── Botón «Descarga la app» del pie de página (js/pwa.js) ── */
+.app-dl { display: inline-flex; align-items: center; gap: 12px; margin: 0 0 20px; padding: 8px 16px 8px 8px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 14px; background: #000; color: #fff; text-decoration: none; transition: transform .15s, border-color .2s, box-shadow .2s; }
+.app-dl:hover { border-color: var(--yellow); box-shadow: 0 8px 20px rgba(0, 0, 0, .3); transform: translateY(-1px); }
+.app-dl img { width: 36px; height: 36px; border-radius: 9px; }
+.app-dl span { display: flex; flex-direction: column; line-height: 1.15; }
+.app-dl small { color: #b9c8da; font-size: 11px; font-weight: 500; }
+.app-dl b { font-size: 16px; font-weight: 700; }
+.app-dl .ic { margin-left: 4px; color: var(--yellow); }
+.app-dl-help { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; background: rgba(8, 20, 40, .7); }
+.app-dl-card { position: relative; width: min(400px, 100%); padding: 26px 24px 22px; border-radius: 22px; background: #fff; color: var(--ink); text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, .4); }
+.app-dl-card img { display: block; margin: 0 auto 10px; border-radius: 16px; box-shadow: 0 8px 20px rgba(33, 95, 154, .3); }
+.app-dl-card h2 { margin: 0 0 6px; color: var(--navy); font-size: 20px; }
+.app-dl-card p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.app-dl-card ol { margin: 0 0 18px; padding-left: 22px; text-align: left; font-size: 14px; line-height: 1.55; }
+.app-dl-card li + li { margin-top: 6px; }
+.app-dl-card .btn { width: 100%; }
+.app-dl-x { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--navy); }
