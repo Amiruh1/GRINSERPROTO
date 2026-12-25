@@ -12,3 +12,8 @@
 /carrito            /paginas_html/carrito            301
 /checkout           /paginas_html/checkout           301
 /admin              /paginas_html/admin              301
+
+# Pantalla de entrada de la app (app.html): oculta por ahora, quien la abra va a la tienda.
+# Para mostrarla de nuevo, borra estas dos líneas y pon ACTIVA = true en js/app-entrada.js.
+/app                /                                302
+/app.html           /                                302

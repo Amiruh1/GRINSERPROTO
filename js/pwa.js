@@ -11,6 +11,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // (Chrome en Android y computadora) o explica cómo agregarla en iPhone.
   // Cuando la app esté publicada, pon aquí: 'https://play.google.com/store/apps/details?id=com.grinsersac.app'
   const PLAY_URL = '';
+  // Botón oculto por ahora. Para mostrarlo en el pie de página, cambia a true.
+  const MOSTRAR_BOTON = false;
 
   // Dentro de la app (Google Play o instalada desde la web) el botón no se muestra.
   try { if (new URLSearchParams(location.search).get('utm_source') === 'app') sessionStorage.setItem('grinser_en_app', '1'); } catch (e) {}
@@ -20,7 +22,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)
       || navigator.standalone === true;
   };
-  if (enApp()) return;
+  if (!MOSTRAR_BOTON || enApp()) return;
 
   const ua = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
