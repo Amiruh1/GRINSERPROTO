@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+  <title>Grinser · Bienvenido</title>
+  <!-- Pantalla de entrada de la app (Google Play / PWA): logo, inicio de sesión y registro. No va en buscadores. -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#215f9a">
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=optional" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css?v=20261223-movil-1">
+  <link rel="stylesheet" href="/css/app-inicio.css?v=1">
+</head>
+<body class="app-inicio">
+  <main class="ap-screen">
+    <section class="ap-hero" aria-label="Grinser">
+      <span class="ap-blob ap-blob-1" aria-hidden="true"></span>
+      <span class="ap-blob ap-blob-2" aria-hidden="true"></span>
+      <img class="ap-icon" src="/img/app/icon-192.png" srcset="/img/app/icon-512.png 2x" alt="" width="96" height="96">
+      <img class="ap-wordmark" src="/img/logo-grinser1-azul.webp" alt="Grinser · Grupo Innova Service S.A.C." width="260" height="81">
+      <p class="ap-tagline">Fotocopiadoras, repuestos, tóner y servicio técnico</p>
+    </section>
+
+    <section class="ap-sheet" aria-labelledby="ap-title">
+      <div class="ap-handle" aria-hidden="true"></div>
+      <div class="ap-tabs" role="tablist" aria-label="Acceso">
+        <button type="button" role="tab" data-mode="login">Iniciar sesión</button>
+        <button type="button" role="tab" data-mode="register">Crear cuenta</button>
+      </div>
+
+      <h1 id="ap-title" class="ap-title"></h1>
+      <p class="ap-sub"></p>
+
+      <form class="ap-form" novalidate>
+        <div class="af-field" data-only="register">
+          <label for="ap-nombre">Nombre completo</label>
+          <div class="af-input"><span data-icon="user"></span><input id="ap-nombre" name="nombre" autocomplete="name" maxlength="80"></div>
+        </div>
+        <div class="af-field" data-only="login register forgot-email forgot-code">
+          <label for="ap-email">Correo</label>
+          <div class="af-input"><span data-icon="mail"></span><input id="ap-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="tucorreo@gmail.com" maxlength="120"></div>
+        </div>
+        <div class="af-field" data-only="forgot-code">
+          <label for="ap-code">Código de 6 dígitos</label>
+          <div class="af-input"><span data-icon="shield"></span><input id="ap-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="000000"></div>
+        </div>
+        <div class="af-field" data-only="login register forgot-code">
+          <div class="af-label-row">
+            <label for="ap-pass">Contraseña</label>
+            <button type="button" class="link-btn ap-forgot" data-only="login">¿Olvidaste tu contraseña?</button>
+          </div>
+          <div class="af-input">
+            <span data-icon="lock"></span>
+            <input id="ap-pass" name="password" type="password" maxlength="64">
+            <button type="button" class="af-eye" aria-pressed="false" aria-label="Mostrar contraseña"></button>
+          </div>
+          <span class="af-hint" data-only="register forgot-code">Entre 8 y 64 caracteres.</span>
+        </div>
+        <div class="af-field" data-only="register forgot-code">
+          <label for="ap-pass2">Confirmar contraseña</label>
+          <div class="af-input"><span data-icon="lock"></span><input id="ap-pass2" name="password2" type="password" autocomplete="new-password" maxlength="64"></div>
+        </div>
+        <p class="err" role="alert" hidden></p>
+        <button class="btn btn-primary ap-submit" type="submit"><span class="ap-submit-text"></span><span data-icon="arrow-right"></span></button>
+      </form>
+
+      <p class="ap-switch"></p>
+      <div class="ap-divider" aria-hidden="true"><span>o</span></div>
+      <a class="btn ap-guest" href="/" data-guest>Explorar la tienda sin cuenta</a>
+      <p class="ap-legal">Al continuar aceptas los <a href="/paginas_html/terminos-condiciones">términos y condiciones</a>.</p>
+    </section>
+  </main>
+
+  <script src="/js/productos.js"></script>
+  <script src="/js/categorias.js?v=category-name-1"></script>
+  <script src="/js/sheets-config.js?v=sheets-url-3"></script>
+  <script src="/js/data.js?v=20261223-legal-1"></script>
+  <script src="/js/auth.js?v=20261217-recuperar-1"></script>
+  <script src="/js/app-inicio.js?v=1"></script>
+  <script src="/js/pwa.js"></script>
+</body>
+</html>

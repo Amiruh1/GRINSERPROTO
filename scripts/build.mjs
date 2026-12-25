@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
-const PUBLIC = ['index.html', 'offline.html', 'manifest.webmanifest', 'sw.js', '.well-known', 'css', 'js', 'img', 'paginas_html', '_redirects', '_headers', 'robots.txt', 'sitemap.xml'];
+const PUBLIC = ['index.html', 'app.html', 'offline.html', 'manifest.webmanifest', 'sw.js', '.well-known', 'css', 'js', 'img', 'paginas_html', '_redirects', '_headers', 'robots.txt', 'sitemap.xml'];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
