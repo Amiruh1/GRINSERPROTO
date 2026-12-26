@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grini · avatar en vivo</title>
+<style>
+  :root { --navy:#0f2c4c; --blue:#215f9a; --cyan:#1ea7e1; --magenta:#e5007d; --yellow:#ffd400; --ink:#14223a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Poppins', 'Segoe UI', system-ui, sans-serif; }
+  body { background: radial-gradient(120% 80% at 50% 20%, #2a6fb0 0%, var(--navy) 70%); color: #fff; }
+  /* Fondo: la tienda de Jr. Lampa, algo desenfocada y oscurecida abajo para que se lean los textos.
+     ?fondo=azul vuelve al fondo liso; ?fondo=verde es para croma. */
+  body.tienda { background: #0f2c4c; }
+  body.tienda .stage { background:
+      linear-gradient(180deg, rgba(8,24,44,.35) 0%, rgba(8,24,44,.05) 22%, rgba(8,24,44,0) 45%, rgba(8,24,44,.35) 75%, rgba(8,24,44,.75) 100%),
+      url('/fondo-tienda.webp') center / cover no-repeat; }
+  body.tienda .marca img { visibility: hidden; } /* el cartel del fondo ya muestra la marca */
+  body.verde { background: #00b140; }
+  /* Escenario vertical 9:16, como la pantalla del live */
+  .stage { position: absolute; inset: 0; margin: auto; aspect-ratio: 9 / 16; height: 100%; max-width: 100%; overflow: hidden; container-type: size; }
+  .cmyk { position: absolute; left: 0; right: 0; top: 0; height: .9cqh; background: linear-gradient(90deg, var(--cyan) 0 25%, var(--magenta) 25% 50%, var(--yellow) 50% 75%, #1b1b1b 75%); }
+  body.verde .cmyk, body.verde .marca { display: none; }
+  .marca { position: absolute; top: 2.6cqh; left: 5cqw; right: 5cqw; display: flex; align-items: center; justify-content: space-between; }
+  .marca img { height: 5.6cqh; background: #fff; padding: .8cqh 2.4cqw; border-radius: 2cqw; }
+  .ia { font-size: 2.6cqw; font-weight: 600; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); padding: .6cqh 2.6cqw; border-radius: 99px; }
+
+  /* Columna de arriba: comentario, tarjeta y subtítulos, uno debajo del otro (lo que no se usa no ocupa lugar) */
+  .arriba { position: absolute; top: 9cqh; left: 5cqw; right: 5cqw; display: flex; flex-direction: column; gap: 1.3cqh; }
+  .arriba > * { display: none; }
+  .arriba > .on { display: block; animation: aparecer .4s cubic-bezier(.2,.9,.3,1.2); }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(-1.5cqh) scale(.97); } }
+
+  /* Tarjeta del producto (compacta, para que quepan los subtítulos debajo) */
+  .card { background: #fff; color: var(--ink); border-radius: 3.4cqw; padding: 2.6cqw;
+    grid-template-columns: 25cqw 1fr; gap: 1.6cqw 3cqw; box-shadow: 0 2cqh 5cqh rgba(0,0,0,.35); }
+  .arriba > .card.on { display: grid; }
+  .card .foto { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f5f7fb; border-radius: 2.4cqw; transition: opacity .25s; }
+  .card .puntos { display: flex; gap: 1.2cqw; margin-top: 1cqh; }
+  .card .puntos i { width: 3cqw; height: 3cqw; border-radius: 50%; border: .5cqw solid #fff; box-shadow: 0 0 0 .3cqw #c9d3de; }
+  .card .puntos i.on { box-shadow: 0 0 0 .5cqw var(--navy); }
+  .card .info { display: flex; flex-direction: column; min-width: 0; }
+  .card .cat { font-size: 2.4cqw; color: var(--blue); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .card .nombre { font-size: 3.8cqw; font-weight: 700; line-height: 1.15; margin: .4cqh 0 .8cqh; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .card .precio { font-size: 6cqw; font-weight: 800; color: var(--navy); line-height: 1; }
+  .card .antes { font-size: 2.8cqw; color: #8a96a8; text-decoration: line-through; margin-top: .5cqh; }
+  .card .tag { align-self: flex-start; font-size: 2.4cqw; font-weight: 700; padding: .3cqh 2cqw; border-radius: 99px; margin-top: .8cqh; }
+  .tag.oferta { background: var(--magenta); color: #fff; }
+  .tag.stock { background: #e6f5ec; color: #138a4a; }
+  .tag.agotado { background: #fde8ea; color: #c62839; }
+  .card .qr { grid-column: 1 / -1; display: flex; align-items: center; gap: 3cqw; border-top: 1px solid #e3e8ef; padding-top: 1.6cqw; }
+  .card .qr .code { width: 14cqw; flex: none; }
+  .card .qr .code svg { width: 100%; height: auto; display: block; }
+  .card .qr p { margin: 0; font-size: 2.9cqw; font-weight: 600; line-height: 1.3; }
+  .card .qr small { display: block; font-weight: 400; color: #5d6b80; font-size: 2.3cqw; margin-top: .4cqh; }
+
+  /* Avatar: persona con polo de Grinser (dibujo en persona.js) */
+  .grini { position: absolute; left: 50%; bottom: 0; width: 88cqw; transform: translateX(-50%); transition: width .5s; }
+  .stage.con-card .grini { width: 62cqw; }
+  .grini svg { width: 100%; height: auto; display: block; overflow: visible; }
+
+  /* Comentario y subtítulos */
+  .comentario { text-align: center; background: rgba(6,20,38,.8); backdrop-filter: blur(6px); border-radius: 3cqw; padding: 1.2cqh 3cqw;
+    font-size: 3.4cqw; line-height: 1.35; overflow-wrap: anywhere; }
+  .comentario b { color: var(--yellow); margin-right: 1.5cqw; }
+  /* Subtítulos: debajo de la tarjeta, por partes (una frase a la vez) para que no tapen a Grini */
+  .sub { text-align: center; font-size: 3.6cqw; font-weight: 700; line-height: 1.3;
+    background: rgba(6,20,38,.78); backdrop-filter: blur(6px); border-radius: 3cqw; padding: 1.2cqh 3.4cqw; overflow-wrap: anywhere; }
+  .sub .dicha { color: #fff; }
+  .sub .pendiente { color: rgba(255,255,255,.55); }
+
+  /* Botón inicial: el navegador solo deja hablar después de un clic */
+  .activar { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(15,44,76,.92); z-index: 9; cursor: pointer; text-align: center; padding: 24px; }
+  .activar button { font: inherit; font-size: 22px; font-weight: 700; padding: 18px 34px; border: 0; border-radius: 99px; background: var(--yellow); color: var(--ink); cursor: pointer; }
+  .activar p { opacity: .8; max-width: 420px; }
+  .estado { position: fixed; bottom: 8px; right: 10px; font-size: 12px; opacity: .6; }
+  .estado.ok { display: none; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="cmyk"></div>
+  <div class="marca"><img src="/img/logo-grinser1-azul.webp" alt="Grinser"><span class="ia">Avatar con IA</span></div>
+
+  <div class="arriba">
+    <div class="comentario" id="comentario"><b></b><span></span></div>
+    <article class="card" id="card" aria-live="polite"></article>
+    <div class="sub" id="sub"></div>
+  </div>
+
+  <div class="grini" id="grini"></div>
+</div>
+
+<div class="activar" id="activar">
+  <div>
+    <button type="button">Activar la voz del avatar</button>
+    <p>El navegador solo permite hablar después de un clic. Luego captura esta ventana en OBS o en TikTok LIVE Studio.</p>
+  </div>
+</div>
+<div class="estado" id="estado">Conectando…</div>
+
+<script src="/persona.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const fondo = params.get('fondo') || 'tienda';
+if (fondo === 'verde') document.body.classList.add('verde');
+else if (fondo !== 'azul') document.body.classList.add('tienda');
+
+const stage = $('stage'), grini = $('grini');
+const card = $('card'), sub = $('sub'), com = $('comentario'), estadoEl = $('estado');
+let rotar = null, ws, voces = [], persona = '', partes = {}, saludoHasta = 0, cejasHasta = 0, mirada = [0, 0], hablando = false, apertura = 0, objetivo = 0, ocultarCard = null, ocultarCom = null;
+
+const dinero = (n) => 'S/ ' + Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ── Voz ──
+function cargarVoces() { voces = speechSynthesis.getVoices(); }
+speechSynthesis.onvoiceschanged = cargarVoces; cargarVoces();
+function elegirVoz(nombre) {
+  if (nombre) { const v = voces.find((x) => x.name === nombre); if (v) return v; }
+  const genero = persona === 'hombre'
+    ? /alex|jorge|gerardo|alvaro|álvaro|raul|raúl|pablo|tomas|tomás|emilio|andres|andrés|lorenzo|federico|carlos|diego|male/i
+    : /camila|dalia|elvira|paloma|helena|laura|sabina|salome|salomé|elena|lucia|lucía|ximena|abril|female/i;
+  const todas = voces.filter((v) => /^es/i.test(v.lang));
+  const es = todas.some((v) => genero.test(v.name)) ? todas.filter((v) => genero.test(v.name)) : todas;
+  const natural = (v) => /natural|online|neural/i.test(v.name);
+  return es.find((v) => /es-PE/i.test(v.lang) && natural(v)) || es.find((v) => /es-(MX|US|419|CO)/i.test(v.lang) && natural(v))
+    || es.find(natural) || es.find((v) => /es-PE/i.test(v.lang)) || es[0] || null;
+}
+
+function decir(texto, voz, velocidad) {
+  return new Promise((resolve) => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    const v = elegirVoz(voz);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-PE';
+    u.rate = velocidad || 1.05;
+    u.pitch = persona === 'hombre' ? 0.98 : 1.06;
+    const palabras = texto.split(/(\s+)/);
+    pintarSub(palabras, 0);
+    let fin = false;
+    const terminar = () => { if (fin) return; fin = true; hablando = false; resolve(); };
+    u.onstart = () => { hablando = true; };
+    u.onboundary = (e) => {
+      objetivo = 1; // cada palabra abre la boca
+      if (e.name === 'word' || e.charIndex != null) {
+        let n = 0, i = 0;
+        while (i < palabras.length && n + palabras[i].length <= e.charIndex) { n += palabras[i].length; i++; }
+        pintarSub(palabras, i + 1);
+      }
+    };
+    u.onend = () => { pintarSub(palabras, palabras.length); terminar(); };
+    u.onerror = terminar;
+    // Por si el navegador nunca avisa el final: tiempo estimado por palabras.
+    setTimeout(terminar, 1500 + texto.split(/\s+/).length * 520 / (u.rate || 1));
+    speechSynthesis.speak(u);
+  });
+}
+
+// Parte el texto en frases cortas (corta en . ! ? o, si se alarga, en una coma o a las 13 palabras).
+function trozos(palabras) {
+  const lista = []; let ini = 0, n = 0;
+  palabras.forEach((t, i) => {
+    if (!t.trim()) return;
+    n++;
+    if (/[.!?…]$/.test(t) || (n >= 8 && /[,;:]$/.test(t)) || n >= 13) { lista.push([ini, i + 1]); ini = i + 1; n = 0; }
+  });
+  if (ini < palabras.length) lista.push([ini, palabras.length]);
+  return lista;
+}
+function pintarSub(palabras, hasta) {
+  const partes = trozos(palabras);
+  const [a, b] = partes.find(([, fin]) => hasta < fin) || partes[partes.length - 1] || [0, 0];
+  const dicha = palabras.slice(a, Math.max(a, hasta)).join('').trimStart(), resto = palabras.slice(Math.max(a, hasta), b).join('');
+  sub.innerHTML = `<span class="dicha">${esc(dicha)}</span><span class="pendiente">${esc(resto)}</span>`;
+  sub.classList.add('on');
+}
+
+// ── Persona: mujer u hombre (se elige en el panel o con ?persona=hombre) ──
+function ponerPersona(tipo) {
+  tipo = tipo === 'hombre' ? 'hombre' : 'mujer';
+  if (tipo === persona) return;
+  persona = tipo;
+  grini.innerHTML = personaSVG(tipo);
+  const todos = (sel) => [...grini.querySelectorAll(sel)];
+  partes = {
+    cabeza: todos('.cabeza'), torso: todos('.torso'), cejas: todos('.cejas'), iris: todos('.iris'),
+    parpados: todos('.parpado'), interior: todos('.boca-interior, .boca-clip'), labioInf: todos('.labio-inf'), dientes: todos('.dientes'),
+  };
+}
+ponerPersona(params.get('persona') || 'mujer');
+
+// Animación: boca con cada palabra, cabeza que se mueve al hablar, respiración, cejas y mirada.
+function animar(t) {
+  if (hablando) objetivo = Math.max(objetivo * 0.86, 0.2 + 0.5 * Math.abs(Math.sin(t / 85)) * Math.abs(Math.sin(t / 37)));
+  else objetivo = 0;
+  apertura += (objetivo - apertura) * 0.35;
+  const ry = 1 + apertura * 9;
+  partes.interior.forEach((el) => { el.setAttribute('ry', ry.toFixed(2)); el.setAttribute('cy', (269 + ry * 0.55).toFixed(2)); });
+  partes.labioInf.forEach((el) => el.setAttribute('transform', `translate(0 ${(apertura * 8).toFixed(2)})`));
+  partes.dientes.forEach((el) => el.setAttribute('opacity', apertura > 0.12 ? 1 : 0));
+
+  let giro = Math.sin(t / 1900) * 1.4, sube = Math.sin(t / 1400) * 1.5;
+  if (hablando) { giro += Math.sin(t / 520) * 1.6; sube += Math.sin(t / 330) * 1.2; }
+  if (t < saludoHasta) sube += Math.sin((saludoHasta - t) / 90) * 4; // asiente al leer un comentario
+  partes.cabeza.forEach((el) => el.setAttribute('transform', `translate(0 ${sube.toFixed(2)}) rotate(${giro.toFixed(2)} 200 330)`));
+  const respira = 1 + Math.sin(t / 1100) * 0.006;
+  partes.torso.forEach((el) => el.setAttribute('transform', `translate(0 ${(520 * (1 - respira)).toFixed(2)}) scale(1 ${respira.toFixed(4)})`));
+  const ceja = t < cejasHasta ? -3 : 0;
+  partes.cejas.forEach((el) => el.setAttribute('transform', `translate(0 ${ceja})`));
+  partes.iris.forEach((el) => el.setAttribute('transform', `translate(${mirada[0]} ${mirada[1]})`));
+  const cierre = grini.classList.contains('parpadeo') ? 1 : 0.001;
+  partes.parpados.forEach((el) => el.setAttribute('transform', `translate(0 201) scale(1 ${cierre}) translate(0 -201)`));
+  requestAnimationFrame(animar);
+}
+requestAnimationFrame(animar);
+
+// Parpadeo, mirada y cejas
+(function parpadear() {
+  grini.classList.add('parpadeo');
+  setTimeout(() => grini.classList.remove('parpadeo'), 130);
+  setTimeout(parpadear, 2400 + Math.random() * 3200);
+})();
+setInterval(() => {
+  // casi siempre mira a la cámara; a veces desvía un poco la mirada
+  mirada = Math.random() < 0.6 ? [0, 0] : [Number(((Math.random() - 0.5) * 5).toFixed(1)), Number(((Math.random() - 0.5) * 2).toFixed(1))];
+  if (hablando && Math.random() < 0.45) cejasHasta = performance.now() + 600;
+}, 1600);
+
+// ── Tarjeta y comentario ──
+// Muestra la tarjeta. Si el tóner viene en 4 colores, va pasando de un color a otro.
+// duracion: ms que queda en pantalla (0 = hasta que se cambie o se quite).
+const COLOR_PUNTO = { negro: '#1b1b1b', cyan: '#1ea7e1', magenta: '#e5007d', amarillo: '#ffd400' };
+const colorDe = (n) => { const m = String(n).match(/\b(negro|black|cyan|magenta|amarillo|yellow|yelow)\b/i); if (!m) return ''; const c = m[1].toLowerCase(); return c === 'black' ? 'negro' : /yel/.test(c) ? 'amarillo' : c; };
+function mostrarTarjeta(p, duracion = 60000) {
+  clearTimeout(ocultarCard); clearInterval(rotar);
+  if (!p) { card.classList.remove('on'); stage.classList.remove('con-card'); return; }
+  const lista = p.variantes && p.variantes.length > 1 ? p.variantes : [p];
+  let i = 0;
+  const pintar = () => {
+    const v = lista[i];
+    const stock = v.stock > 0 ? `<span class="tag stock">En stock</span>` : `<span class="tag agotado">Agotado · consulta</span>`;
+    const puntos = lista.length > 1 ? `<span class="puntos">${lista.map((x, k) => `<i class="${k === i ? 'on' : ''}" style="background:${COLOR_PUNTO[colorDe(x.nombre)] || '#ccc'}"></i>`).join('')}</span>` : '';
+    card.innerHTML = `
+      <img class="foto" src="${esc(v.imagen)}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="info">
+        <span class="cat">${esc(v.categoria || v.marca)}</span>
+        <span class="nombre">${esc(v.nombre)}</span>
+        <span class="precio">${dinero(v.precioFinal)}</span>
+        ${v.oferta ? `<span class="antes">${dinero(v.precio)}</span><span class="tag oferta">Oferta</span>` : stock}
+        ${puntos}
+      </div>
+      <div class="qr"><div class="code">${v.qr}</div><p>Escanea y cómpralo en grinsersac.com<small>Precio con IGV · Envíos a todo el Perú · WhatsApp 986 385 044</small></p></div>`;
+  };
+  pintar();
+  if (lista.length > 1) rotar = setInterval(() => { i = (i + 1) % lista.length; pintar(); }, 3500);
+  card.classList.remove('on'); void card.offsetWidth; // reinicia la animación de entrada
+  card.classList.add('on');
+  stage.classList.add('con-card');
+  if (duracion) ocultarCard = setTimeout(() => mostrarTarjeta(null), duracion);
+}
+function mostrarComentario(c) {
+  clearTimeout(ocultarCom);
+  if (!c) { com.classList.remove('on'); return; }
+  com.classList.remove('on'); void com.offsetWidth;
+  com.querySelector('b').textContent = '@' + c.usuario;
+  com.querySelector('span').textContent = c.texto;
+  com.classList.add('on');
+}
+
+// ── Conexión con el servidor local ──
+function conectar() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => { ws.send(JSON.stringify({ tipo: 'hola', rol: 'avatar' })); estadoEl.textContent = 'Conectado'; estadoEl.classList.add('ok'); };
+  ws.onclose = () => { estadoEl.textContent = 'Sin conexión con el servidor; reintentando…'; estadoEl.classList.remove('ok'); setTimeout(conectar, 2000); };
+  ws.onmessage = async (e) => {
+    const m = JSON.parse(e.data);
+    if (m.tipo === 'estado' && !params.get('persona')) ponerPersona(m.estado.persona);
+    if (m.tipo === 'tarjeta') mostrarTarjeta(m.producto);
+    if (m.tipo === 'callar') { speechSynthesis.cancel(); }
+    if (m.tipo === 'hablar') {
+      mostrarTarjeta(m.producto || null, 0); // si no trae producto, se quita la tarjeta anterior
+      mostrarComentario(m.comentario || null);
+      if (m.comentario) saludoHasta = performance.now() + 900;
+      await decir(m.texto, m.voz, m.velocidad);
+      ocultarCom = setTimeout(() => mostrarComentario(null), 2500);
+      setTimeout(() => { if (!hablando) sub.classList.remove('on'); }, 3000);
+      // al terminar, la tarjeta queda unos segundos para escanear el QR y luego desaparece
+      if (m.producto) { clearTimeout(ocultarCard); ocultarCard = setTimeout(() => mostrarTarjeta(null), 12000); }
+      if (ws.readyState === 1) ws.send(JSON.stringify({ tipo: 'termine-de-hablar' }));
+    }
+  };
+}
+
+// ?demo=1: muestra una tarjeta y subtítulos de ejemplo, para encuadrar la captura sin estar en vivo.
+if (params.get('demo')) {
+  $('activar').remove();
+  const qrDemo = '<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#0f2c4c"/><rect x="2" y="2" width="6" height="6" fill="#fff"/></svg>';
+  const recarga = (c, archivo) => ({ nombre: 'RECARGA RICOH ' + c, categoria: 'Tóner y recargas', precio: 115, precioFinal: 115, stock: 20, qr: qrDemo,
+    imagen: '/img/toner_recargas/ricoh/color/Envase_Ricoh_Color_' + archivo + '.webp' });
+  const colores = [recarga('NEGRO', 'Negro'), recarga('CYAN', 'Cyan'), recarga('MAGENTA', 'Magenta'), recarga('AMARILLO', 'Amarillo')];
+  mostrarTarjeta({ ...colores[0], variantes: colores }, 0);
+  mostrarComentario({ usuario: 'cliente', texto: '¿tienen recarga ricoh de color?' });
+  pintarSub('¡Claro que sí! La recarga Ricoh viene en negro, cian, magenta y amarillo, a 115 soles cada una con IGV. Escanea el código QR de la pantalla para verla en la tienda.'.split(/(\s+)/), 9);
+  hablando = true;
+}
+
+$('activar').addEventListener('click', () => {
+  $('activar').remove();
+  const u = new SpeechSynthesisUtterance('Hola, bienvenidos a Grinser.');
+  const v = elegirVoz(''); if (v) { u.voice = v; u.lang = v.lang; }
+  speechSynthesis.speak(u);
+  conectar();
+});
+</script>
+</body>
+</html>

@@ -166,7 +166,29 @@
       </section>`;
   }
 
+  // Tóner y recargas que vienen en 4 colores («TONER IMC 300 CYAN», «RECARGA RICOH NEGRO»…):
+  // los 4 colores del mismo modelo, en orden negro, cian, magenta, amarillo. [] si no es de color.
+  const COLOR = /\s*\b(negro|black|cyan|magenta|amarillo|yellow|yelow)\b\s*/i;
+  const ORDEN_COLOR = ['negro', 'cyan', 'magenta', 'amarillo'];
+  const colorDe = (p) => { const m = String(p.nombre || '').match(COLOR); if (!m) return ''; const c = m[1].toLowerCase(); return c === 'black' ? 'negro' : /yel/.test(c) ? 'amarillo' : c; };
+  const modeloColor = (p) => String(p.nombre || '').replace(COLOR, ' ').replace(/\s{2,}/g, ' ').trim().toLowerCase();
+  function coloresDelModelo(p) {
+    if (p.categoria !== 'toner' || !colorDe(p)) return [];
+    const modelo = modeloColor(p);
+    const list = GR.getProducts().filter((x) => x.activo !== false && x.categoria === 'toner' && colorDe(x) && modeloColor(x) === modelo);
+    return list.length > 1 ? list.sort((a, b) => ORDEN_COLOR.indexOf(colorDe(a)) - ORDEN_COLOR.indexOf(colorDe(b))) : [];
+  }
+
   function relatedHtml() {
+    const colores = coloresDelModelo(product);
+    if (colores.length) return `
+      <section class="pd-related" aria-labelledby="rel-title">
+        <div class="section-head">
+          <div><span class="kicker">Los ${colores.length} colores del mismo modelo</span><h2 id="rel-title">Productos relacionados</h2></div>
+          <a href="${GR.pagePath('productos.html')}?categoria=${encodeURIComponent(product.categoria)}" class="see-all">Ver más en ${GR.esc(GR.cat(product.categoria).nombre)} ${GR.icon('arrow-right', 16)}</a>
+        </div>
+        <div class="pc-grid pc-grid-4">${colores.map(GR.productCard).join('')}</div>
+      </section>`;
     const propias = new Set([product.id, ...GR.variantesDe(product).map((p) => p.id)]);
     const all = GR.unirVariantes(GR.getProducts().filter((p) => p.activo !== false && !propias.has(p.id)));
     const sameCat = all.filter((p) => p.categoria === product.categoria);

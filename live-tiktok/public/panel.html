@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grini · panel del live</title>
+<style>
+  :root { --navy:#0f2c4c; --blue:#215f9a; --line:#e3e8ef; --muted:#5d6b80; --ok:#138a4a; --danger:#c62839; --bg:#f5f7fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Poppins', 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: #14223a; font-size: 14px; }
+  header { background: var(--navy); color: #fff; padding: 14px 22px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header a { color: #ffd400; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.15); }
+  .pill.ok { background: #1f9d55; } .pill.mal { background: var(--danger); }
+  main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 18px; padding: 18px; max-width: 1300px; margin: auto; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=text], input[type=password], input[type=number], select, textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  textarea { resize: vertical; min-height: 64px; }
+  .fila { display: flex; gap: 8px; align-items: center; }
+  .fila > * { flex: 1; }
+  .fila > button { flex: none; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 8px 14px; background: var(--blue); color: #fff; cursor: pointer; }
+  button.sec { background: #eaf2fa; color: var(--blue); }
+  button.peligro { background: #fde8ea; color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; color: inherit; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .resultados { list-style: none; margin: 10px 0 0; padding: 0; max-height: 280px; overflow: auto; }
+  .resultados li { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .resultados li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .resultados li small { display: block; color: var(--muted); }
+  .resultados button { padding: 6px 10px; font-size: 12px; }
+  .chat { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; display: flex; flex-direction: column-reverse; }
+  .chat li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 4px; border-top: 1px solid var(--line); }
+  .chat li .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .chat li b { color: var(--blue); }
+  .chat li .est { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .chat li.respondido .est { color: var(--ok); }
+  .chat li button { padding: 4px 10px; font-size: 12px; }
+  .avisos { color: var(--danger); font-size: 13px; min-height: 1em; }
+  .dicho { background: #eaf2fa; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grini · panel del live</h1>
+  <span class="pill" id="pTiktok">TikTok: sin conectar</span>
+  <span class="pill" id="pCatalogo">Catálogo…</span>
+  <span class="pill" id="pAvatar">Avatar: cerrado</span>
+  <span class="pill" id="pCola">Cola: 0</span>
+  <a href="/avatar" target="_blank" rel="noopener">Abrir la ventana del avatar ↗</a>
+</header>
+<main>
+  <div>
+    <section id="secLlave" hidden>
+      <h2>Llave de Claude</h2>
+      <p class="muted" style="margin-top:0">Pégala una sola vez: se guarda en esta computadora (no dentro de Grini.exe). La creas en console.anthropic.com → API Keys.</p>
+      <div class="fila"><input type="password" id="llave" placeholder="sk-ant-…" autocomplete="off"><button id="btnLlave">Guardar</button></div>
+    </section>
+
+    <section>
+      <h2>1. Conectar con tu live</h2>
+      <label for="usuario">Tu usuario de TikTok (debes estar en vivo)</label>
+      <div class="fila"><input type="text" id="usuario" placeholder="@grinsersac" autocomplete="off"><button id="btnConectar">Conectar</button></div>
+      <p class="muted" id="msgTiktok">Sin conectar</p>
+      <button class="sec" id="btnDesconectar">Desconectar</button>
+    </section>
+
+    <section>
+      <h2>2. Cómo se comporta Grini</h2>
+      <label class="check"><input type="checkbox" id="auto" checked> Responder solo a los comentarios</label>
+      <label class="check"><input type="checkbox" id="presentar" checked> Presentar ofertas cuando el chat está tranquilo</label>
+      <label for="silencio">Segundos de silencio antes de presentar una oferta</label>
+      <input type="number" id="silencio" min="20" max="600" value="75">
+      <label for="persona">Avatar</label>
+      <select id="persona"><option value="mujer">Mujer con polo de Grinser</option><option value="hombre">Hombre con polo de Grinser</option></select>
+      <label for="voz">Voz (las «Natural» de Microsoft Edge suenan mejor)</label>
+      <select id="voz"><option value="">Automática (según el avatar)</option></select>
+      <label for="velocidad">Velocidad de la voz: <span id="velTxt">1.05</span></label>
+      <input type="range" id="velocidad" min="0.7" max="1.6" step="0.05" value="1.05" style="width:100%">
+      <p class="muted">Abre el panel y la ventana del avatar en el mismo navegador para que la voz elegida exista en los dos.</p>
+      <button class="sec" id="btnCambiarLlave">Cambiar la llave de Claude</button>
+    </section>
+
+    <section>
+      <h2>3. Hacer hablar a Grini</h2>
+      <label for="texto">Grini dirá exactamente esto</label>
+      <textarea id="texto" placeholder="¡Bienvenidos al live de Grinser! Hoy tenemos ofertas en fotocopiadoras Ricoh."></textarea>
+      <div class="fila" style="margin-top:8px"><button id="btnDecir">Decir</button><button class="peligro" id="btnCallar">Callar</button><button class="sec" id="btnVaciar">Vaciar cola</button></div>
+      <div class="dicho" id="ultimo" hidden></div>
+      <p class="avisos" id="avisos"></p>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>Mostrar un producto del catálogo</h2>
+      <div class="fila"><input type="text" id="buscar" placeholder="Busca: imc 2000, toner mp 2014, plotter…" autocomplete="off"><button class="sec" id="btnOcultar">Quitar tarjeta</button></div>
+      <ul class="resultados" id="resultados"></ul>
+      <p class="muted">«Mostrar» pone la tarjeta con el QR en pantalla. «Presentar» además hace que Grini lo presente con su voz.</p>
+    </section>
+
+    <section>
+      <h2>Comentario de prueba</h2>
+      <p class="muted" style="margin-top:0">Grini lo responde como si viniera del chat. Sirve para probar sin estar en vivo o para pasarle comentarios de otra plataforma (Kick, YouTube…).</p>
+      <div class="fila">
+        <input type="text" id="pruebaNombre" placeholder="Nombre" style="flex:0 0 130px" autocomplete="off">
+        <input type="text" id="pruebaTexto" placeholder="¿cuánto cuesta el tóner de la imc 2000?" autocomplete="off">
+        <button id="btnPrueba">Enviar</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Comentarios del live</h2>
+      <ul class="chat" id="chat"><li class="muted">Aquí aparecerán los comentarios cuando te conectes.</li></ul>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let ws, primeraVez = true, llaveRecienGuardada = false;
+const enviar = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+function llenarVoces(actual) {
+  const voces = speechSynthesis.getVoices().filter((v) => /^es/i.test(v.lang));
+  const sel = $('voz');
+  sel.innerHTML = '<option value="">Automática (según el avatar)</option>' + voces.map((v) => `<option value="${esc(v.name)}">${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
+  sel.value = actual || '';
+}
+speechSynthesis.onvoiceschanged = () => llenarVoces($('voz').value);
+llenarVoces('');
+
+function pintarEstado(e) {
+  const t = $('pTiktok');
+  t.textContent = e.tiktok.conectado ? `TikTok: @${e.tiktok.usuario}` : 'TikTok: sin conectar';
+  t.className = 'pill ' + (e.tiktok.conectado ? 'ok' : '');
+  $('msgTiktok').textContent = e.tiktok.mensaje;
+  const c = $('pCatalogo');
+  c.textContent = e.catalogo.error ? 'Catálogo: error' : `Catálogo: ${e.catalogo.productos} productos`;
+  c.className = 'pill ' + (e.catalogo.error ? 'mal' : e.catalogo.productos ? 'ok' : '');
+  c.title = e.catalogo.error || (e.catalogo.actualizado ? `Actualizado ${new Date(e.catalogo.actualizado).toLocaleTimeString()}` : '');
+  const a = $('pAvatar');
+  a.textContent = e.avatares ? 'Avatar: abierto' : 'Avatar: cerrado';
+  a.className = 'pill ' + (e.avatares ? 'ok' : 'mal');
+  $('pCola').textContent = `Cola: ${e.cola}${e.ocupado ? ' · hablando' : ''}`;
+  if (!e.llave) $('secLlave').hidden = false;
+  else if (llaveRecienGuardada) { $('secLlave').hidden = true; llaveRecienGuardada = false; }
+  if (primeraVez) {
+    primeraVez = false;
+    $('usuario').value = e.tiktok.usuario ? '@' + e.tiktok.usuario : '';
+    $('auto').checked = e.auto; $('presentar').checked = e.presentar;
+    $('persona').value = e.persona || 'mujer';
+    $('silencio').value = e.silencioSeg; $('velocidad').value = e.velocidad; $('velTxt').textContent = e.velocidad;
+    llenarVoces(e.voz);
+  }
+}
+
+function agregarComentario(m) {
+  const lista = $('chat');
+  if (lista.querySelector('.muted')) lista.innerHTML = '';
+  const li = document.createElement('li');
+  li.dataset.id = m.id;
+  li.innerHTML = `<span class="txt"><b>${esc(m.nombre)}</b> ${esc(m.comentario)}</span><span class="est"></span><button class="sec">Responder</button>`;
+  li.querySelector('button').onclick = () => { enviar({ tipo: 'responder', id: m.id, usuario: m.usuario, nombre: m.nombre, comentario: m.comentario }); li.querySelector('.est').textContent = 'en cola'; };
+  lista.prepend(li);
+  while (lista.children.length > 200) lista.lastChild.remove();
+}
+
+function conectar() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen = () => enviar({ tipo: 'hola', rol: 'panel' });
+  ws.onclose = () => { $('pTiktok').textContent = 'Servidor apagado'; $('pTiktok').className = 'pill mal'; setTimeout(conectar, 2000); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.tipo === 'estado') pintarEstado(m.estado);
+    if (m.tipo === 'comentario') agregarComentario(m);
+    if (m.tipo === 'comentario-procesado') {
+      const li = document.querySelector(`#chat li[data-id="${m.id}"]`);
+      if (li) { li.classList.toggle('respondido', m.respondido); li.querySelector('.est').textContent = m.respondido ? 'respondido' : m.descartado ? 'omitido (mucho chat)' : 'sin respuesta'; }
+    }
+    if (m.tipo === 'hablar') { $('ultimo').hidden = false; $('ultimo').textContent = 'Grini: ' + m.texto; }
+    if (m.tipo === 'aviso') { $('avisos').textContent = m.texto; setTimeout(() => { $('avisos').textContent = ''; }, 8000); }
+    if (m.tipo === 'resultados') {
+      $('resultados').innerHTML = m.productos.length ? m.productos.map((p) => `
+        <li><span>${esc(p.nombre)}<small>S/ ${Number(p.precio).toFixed(2)} · ${p.stock > 0 ? 'stock ' + p.stock : 'agotado'}</small></span>
+        <button class="sec" data-id="${esc(p.id)}" data-a="mostrar">Mostrar</button><button data-id="${esc(p.id)}" data-a="presentar">Presentar</button></li>`).join('')
+        : '<li class="muted">Sin resultados.</li>';
+    }
+  };
+}
+
+$('btnLlave').onclick = () => {
+  const llave = $('llave').value.trim();
+  if (!llave) return;
+  llaveRecienGuardada = true;
+  enviar({ tipo: 'guardar-llave', llave });
+  $('llave').value = '';
+};
+$('llave').onkeydown = (e) => { if (e.key === 'Enter') $('btnLlave').click(); };
+$('btnCambiarLlave').onclick = () => { $('secLlave').hidden = false; $('llave').focus(); };
+$('btnConectar').onclick = () => enviar({ tipo: 'conectar', usuario: $('usuario').value });
+$('usuario').onkeydown = (e) => { if (e.key === 'Enter') $('btnConectar').click(); };
+$('btnDesconectar').onclick = () => enviar({ tipo: 'desconectar' });
+const ajustes = () => enviar({ tipo: 'ajustes', auto: $('auto').checked, presentar: $('presentar').checked,
+  silencioSeg: Number($('silencio').value), persona: $('persona').value, voz: $('voz').value, velocidad: Number($('velocidad').value) });
+['auto', 'presentar', 'silencio', 'voz', 'persona'].forEach((id) => $(id).addEventListener('change', ajustes));
+$('velocidad').oninput = () => { $('velTxt').textContent = $('velocidad').value; };
+$('velocidad').onchange = ajustes;
+$('btnDecir').onclick = () => { enviar({ tipo: 'decir', texto: $('texto').value }); $('texto').value = ''; };
+$('btnPrueba').onclick = () => {
+  const comentario = $('pruebaTexto').value.trim();
+  if (!comentario) return;
+  enviar({ tipo: 'prueba', nombre: $('pruebaNombre').value.trim() || 'Invitado', comentario });
+  $('pruebaTexto').value = '';
+};
+$('pruebaTexto').onkeydown = (e) => { if (e.key === 'Enter') $('btnPrueba').click(); };
+$('btnCallar').onclick = () => enviar({ tipo: 'callar' });
+$('btnVaciar').onclick = () => enviar({ tipo: 'vaciar-cola' });
+$('btnOcultar').onclick = () => enviar({ tipo: 'ocultar-tarjeta' });
+let espera;
+$('buscar').oninput = () => { clearTimeout(espera); espera = setTimeout(() => enviar({ tipo: 'buscar', texto: $('buscar').value }), 250); };
+$('resultados').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  enviar({ tipo: 'mostrar', id: b.dataset.id, presentar: b.dataset.a === 'presentar' });
+};
+conectar();
+</script>
+</body>
+</html>

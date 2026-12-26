@@ -4,3 +4,5 @@ node_modules/
 # Lista con precios de técnico: el repositorio es público, no subir.
 datos-privados/
 .dev.vars
+# Llave de Claude del avatar de lives
+live-tiktok/.env
