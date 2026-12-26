@@ -16,7 +16,7 @@ if not exist node_modules (
 )
 
 rem Abre el panel y la ventana del avatar unos segundos despues de arrancar el servidor.
-start "" /b cmd /c "timeout /t 4 >nul & start msedge http://localhost:4800/panel & start msedge --app=http://localhost:4800/avatar --window-size=540,960 --disable-features=CalculateNativeWinOcclusion"
+start "" /b cmd /c "timeout /t 4 >nul & start msedge http://localhost:4800/panel & start msedge --app=http://localhost:4800/avatar --window-size=560,1000 --disable-features=CalculateNativeWinOcclusion"
 
 echo.
 echo  Grini se esta iniciando. NO cierres esta ventana mientras dure el live.

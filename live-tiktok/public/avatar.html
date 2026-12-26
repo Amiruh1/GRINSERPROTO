@@ -108,6 +108,22 @@ const fondo = params.get('fondo') || 'tienda';
 if (fondo === 'verde') document.body.classList.add('verde');
 else if (fondo !== 'azul') document.body.classList.add('tienda');
 
+// Al abrir la ventana del avatar (modo app de Edge), la agranda a todo el alto de la pantalla con el escenario
+// en 9:16 exacto: así la captura del live tiene más píxeles y se ve más nítida. En una pestaña normal el
+// navegador lo ignora. ?tam=libre lo desactiva.
+function agrandarVentana() {
+  if (params.get('tam') === 'libre' || !screen.availHeight) return;
+  const bordeAlto = Math.max(0, window.outerHeight - window.innerHeight);
+  const bordeAncho = Math.max(0, window.outerWidth - window.innerWidth);
+  const alto = screen.availHeight - bordeAlto;
+  const ancho = Math.round(alto * 9 / 16);
+  try {
+    window.resizeTo(ancho + bordeAncho, alto + bordeAlto);
+    window.moveTo((screen.availLeft || 0) + Math.round((screen.availWidth - ancho - bordeAncho) / 2), screen.availTop || 0);
+  } catch { /* el navegador no lo permite: queda el tamaño con que se abrió */ }
+}
+if (document.readyState === 'complete') agrandarVentana(); else window.addEventListener('load', agrandarVentana, { once: true });
+
 const stage = $('stage'), grini = $('grini');
 const card = $('card'), sub = $('sub'), com = $('comentario'), estadoEl = $('estado');
 let rotar = null, ws, voces = [], persona = '', partes = {}, saludoHasta = 0, cejasHasta = 0, mirada = [0, 0], hablando = false, apertura = 0, objetivo = 0, ocultarCard = null, ocultarCom = null;

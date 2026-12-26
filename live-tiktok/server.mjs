@@ -480,7 +480,7 @@ function abrirVentanas() {
   const abrir = (...args) => spawn('cmd', ['/c', `start "" ${args.map((x) => `"${x}"`).join(' ')}`],
     { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true }).unref();
   abrir('msedge', `http://localhost:${PORT}/panel`);
-  setTimeout(() => abrir('msedge', `--app=http://localhost:${PORT}/avatar`, '--window-size=540,960', '--disable-features=CalculateNativeWinOcclusion'), 1500);
+  setTimeout(() => abrir('msedge', `--app=http://localhost:${PORT}/avatar`, '--window-size=560,1000', '--disable-features=CalculateNativeWinOcclusion'), 1500);
 }
 
 servidor.on('error', (error) => {

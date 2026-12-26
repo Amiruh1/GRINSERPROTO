@@ -32,7 +32,7 @@ npm start
 
 1. Abre **http://localhost:4800/panel** en Edge.
 2. En el panel, haz clic en «Abrir la ventana del avatar». En esa ventana, haz clic en **Activar la voz de Grini** (el navegador solo deja hablar después de un clic).
-3. En **TikTok LIVE Studio**: *Agregar fuente → Captura de ventana* y elige la ventana del avatar. Ajusta la ventana a formato vertical (9:16). El audio sale por los parlantes de la PC: verifica en LIVE Studio que el **audio del sistema** esté activado.
+3. En **TikTok LIVE Studio**: *Agregar fuente → Captura de ventana* y elige la ventana del avatar. La ventana se abre sola a todo el alto de la pantalla en 9:16 (con `?tam=libre` no se agranda); ajusta la captura para que llene el lienzo. En una pantalla de 1920 × 1080, configura LIVE Studio en vertical 720 × 1280 a 30 fps (3.000 kbps aprox.): se ve más nítido que 1080 × 1920 estirado. El audio sale por los parlantes de la PC: verifica en LIVE Studio que el **audio del sistema** esté activado.
 4. **Inicia el live** y después, en el panel, escribe tu usuario y presiona **Conectar** (no se puede conectar antes de estar en vivo).
 
 El fondo es la tienda (cartel con la dirección, recargas de tóner por marca, un plotter y dos copiadoras dibujadas sin marca); se genera con `node crear-fondo.mjs`. Con `?fondo=azul` vuelve el fondo liso.

@@ -12,6 +12,9 @@
   header h1 { font-size: 18px; margin: 0; }
   header a { color: #ffd400; }
   .pill { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.15); }
+  header .recargar { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.35); cursor: pointer; }
+  header .recargar:hover { background: rgba(255,255,255,.28); }
+  header .recargar:disabled { opacity: .6; cursor: wait; }
   .pill.ok { background: #1f9d55; } .pill.mal { background: var(--danger); }
   main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 18px; padding: 18px; max-width: 1300px; margin: auto; }
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
@@ -50,6 +53,7 @@
   <h1>Grini · panel del live</h1>
   <span class="pill" id="pTiktok">TikTok: sin conectar</span>
   <span class="pill" id="pCatalogo">Catálogo…</span>
+  <button type="button" class="recargar" id="btnRecargar" title="Vuelve a leer la hoja de Google Sheets ahora (si no, se lee sola cada 10 minutos)">↻ Recargar catálogo</button>
   <span class="pill" id="pAvatar">Avatar: cerrado</span>
   <span class="pill" id="pCola">Cola: 0</span>
   <a href="/avatar" target="_blank" rel="noopener">Abrir la ventana del avatar ↗</a>
@@ -208,6 +212,13 @@ $('btnCambiarLlave').onclick = () => { $('secLlave').hidden = false; $('llave').
 $('btnConectar').onclick = () => enviar({ tipo: 'conectar', usuario: $('usuario').value });
 $('usuario').onkeydown = (e) => { if (e.key === 'Enter') $('btnConectar').click(); };
 $('btnDesconectar').onclick = () => enviar({ tipo: 'desconectar' });
+$('btnRecargar').onclick = () => {
+  const b = $('btnRecargar');
+  if (!ws || ws.readyState !== 1) return;
+  enviar({ tipo: 'recargar-catalogo' });
+  b.disabled = true; b.textContent = 'Recargando…';
+  setTimeout(() => { b.disabled = false; b.textContent = '↻ Recargar catálogo'; }, 4000);
+};
 const ajustes = () => enviar({ tipo: 'ajustes', auto: $('auto').checked, presentar: $('presentar').checked,
   silencioSeg: Number($('silencio').value), persona: $('persona').value, voz: $('voz').value, velocidad: Number($('velocidad').value) });
 ['auto', 'presentar', 'silencio', 'voz', 'persona'].forEach((id) => $(id).addEventListener('change', ajustes));
